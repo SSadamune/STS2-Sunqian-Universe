@@ -445,7 +445,7 @@ public sealed class NewPrisonerCardsTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task Float_does_not_pre_store_for_a_dead_and_resummoned_brother()
+    public async Task Float_retains_death_vigor_but_does_not_grant_more_while_brother_is_dead()
     {
         await PlayerCmd.GainEnergy(10, Player);
         await Play(await AddToHand<WhenFloatOneCup>());
@@ -455,12 +455,13 @@ public sealed class NewPrisonerCardsTests : SunqianCombatTestSuite
         Assert.Equal(3, first.GetPowerAmount<VigorPower>());
 
         await CreatureCmd.Kill(first);
+        await Play(await AddToHand<Wine>());
         var revived = (await CompanionSummons.SummonSpecific(
             Choice(), Player, CompanionSummons.SecondBrotherId, 20, null)).Creature!;
-        Assert.Equal(0, revived.GetPowerAmount<VigorPower>());
+        Assert.Equal(3, revived.GetPowerAmount<VigorPower>());
 
         await Play(await AddToHand<Wine>());
-        Assert.Equal(3, revived.GetPowerAmount<VigorPower>());
+        Assert.Equal(6, revived.GetPowerAmount<VigorPower>());
     }
 
     [Fact]

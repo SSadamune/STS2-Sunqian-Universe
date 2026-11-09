@@ -58,6 +58,8 @@ public static class CompanionSkillBook
         string? skill = power switch
         {
             MakeHolesPower => "MakeHoles",
+            MentalPollutionPower => "MentalPollution",
+            SwaggeringDisregardPower => "SwaggeringDisregard",
             SharedLifePower => "SharedLife", HardToRestrainPower => "HardToRestrain",
             SpareTheYoungAndOldPower => "SpareTheYoungAndOld", _ => null
         };

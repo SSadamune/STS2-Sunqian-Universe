@@ -45,7 +45,7 @@ public sealed class GreenDragonCrescentBlade : ModCardTemplate, IRowKeywordsCard
     }
     protected override void OnUpgrade()
     {
-        DynamicVars["CompanionDamage"].UpgradeValueBy(4);
+        DynamicVars["CompanionDamage"].UpgradeValueBy(3);
         DynamicVars["Strength"].UpgradeValueBy(1);
     }
 }

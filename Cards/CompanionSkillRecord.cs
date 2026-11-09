@@ -31,6 +31,8 @@ public sealed class CompanionSkillRecord : ModCardTemplate
     internal PowerModel Power => Skill switch
     {
         "MakeHoles" => ModelDb.Power<MakeHolesPower>(),
+        "MentalPollution" => ModelDb.Power<MentalPollutionPower>(),
+        "SwaggeringDisregard" => ModelDb.Power<SwaggeringDisregardPower>(),
         "HardToRestrain" => ModelDb.Power<HardToRestrainPower>(),
         "SpareTheYoungAndOld" => ModelDb.Power<SpareTheYoungAndOldPower>(),
         _ => ModelDb.Power<SharedLifePower>()

@@ -86,7 +86,7 @@ public sealed class MakeHolesPower : CompanionSkillPower
         if (dealer != Owner || !props.IsPoweredAttack() || result.TotalDamage <= 0 || !target.IsAlive) return;
         var command = _running.LastOrDefault();
         if (command != null && command.ModelSource == cardSource && Plans.TryGetValue(command, out var plan) && plan.Effect == Effect.Burn)
-            await PowerCmd.Apply<BurningPower>(context, target, 4, Owner.PetOwner!.Creature, cardSource);
+            await MentalPollutionPower.ApplyBurning(context, Owner, target, 4, cardSource);
     }
 
     public override async Task AfterAttack(PlayerChoiceContext context, AttackCommand command)

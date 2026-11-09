@@ -193,5 +193,9 @@
   "SUNQIAN_UNIVERSE_POWER_HEROES_SYMPATHY_POWER.title": "Heroes' Sympathy",
   "SUNQIAN_UNIVERSE_POWER_HEROES_SYMPATHY_POWER.description": "This turn, whenever you play an Attack, apply [blue]{Amount}[/blue] Weak to all enemies.",
   "SUNQIAN_UNIVERSE_POWER_WAKOKU_STUDENT_POWER.title": "Wakoku Student",
-  "SUNQIAN_UNIVERSE_POWER_WAKOKU_STUDENT_POWER.description": "Every {HpThreshold} HP you lose, gain 1 Dexterity and 1 Strength.\nAfter you suffer lethal HP loss, double the stats gained this way."
+  "SUNQIAN_UNIVERSE_POWER_WAKOKU_STUDENT_POWER.description": "Every {HpThreshold} HP you lose, gain 1 Dexterity and 1 Strength.\nAfter you suffer lethal HP loss, double the stats gained this way.",
+  "SUNQIAN_UNIVERSE_POWER_SWAGGERING_DISREGARD_POWER.title": "Swaggering Disregard",
+  "SUNQIAN_UNIVERSE_POWER_SWAGGERING_DISREGARD_POWER.description": "[gold]Companion Skill[/gold]: After you are attacked, if [gold]Second Brother[/gold] is still alive, it gains 1 [gold]Strength[/gold].",
+  "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.title": "Mental Pollution",
+  "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.description": "[gold]Companion Skill[/gold]: After Third Brother deals damage or applies Burning, that enemy loses 1 Strength until the end of the enemy turn."
 }

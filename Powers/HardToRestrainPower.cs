@@ -76,7 +76,7 @@ public sealed class HardToRestrainPower : CompanionSkillPower
                 var targets = CombatState.HittableEnemies;
                 var target = targets[rng.NextInt(targets.Count)];
                 await PowerCmd.Remove(tinder);
-                await PowerCmd.Apply<BurningPower>(context, target, amount, player.Creature, null);
+                await MentalPollutionPower.ApplyBurning(context, Owner, target, amount, null);
                 break;
             case Effect.StopLifeLoss:
                 UnstableFactorPower.DisableLifeLoss(player);

@@ -27,7 +27,7 @@ public sealed class GreenDragonCrescentBladeTests : SunqianCombatTestSuite
 
     [Theory]
     [InlineData(false, 9, 2)]
-    [InlineData(true, 13, 3)]
+    [InlineData(true, 12, 3)]
     public async Task Blade_attacks_all_enemies_before_granting_strength_without_summoning(bool upgraded, int damage, int strength)
     {
         var card = await AddToHand<GreenDragonCrescentBlade>();
@@ -109,7 +109,7 @@ public sealed class GreenDragonCrescentBladeTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task Revival_keeps_skill_but_does_not_restore_card_strength()
+    public async Task Revival_keeps_skill_and_restores_card_strength()
     {
         await SummonSecond();
         await Play(await AddToHand<GreenDragonCrescentBlade>());
@@ -118,9 +118,9 @@ public sealed class GreenDragonCrescentBladeTests : SunqianCombatTestSuite
         await CompanionSummons.SummonSpecific(new BlockingPlayerChoiceContext(), Player,
             CompanionSummons.SecondBrotherId, 3, null);
         Assert.Equal(1, pet.GetPower<SpareTheYoungAndOldPower>()!.Amount);
-        Assert.Null(pet.GetPower<StrengthPower>());
+        Assert.Equal(2, pet.GetPowerAmount<StrengthPower>());
         await CreatureCmd.GainMaxHp(pet, 10);
-        Assert.Null(pet.GetPower<StrengthPower>());
+        Assert.Equal(2, pet.GetPowerAmount<StrengthPower>());
     }
 
     [Theory]

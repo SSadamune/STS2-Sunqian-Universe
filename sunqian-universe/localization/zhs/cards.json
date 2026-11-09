@@ -424,5 +424,9 @@
   "SUNQIAN_UNIVERSE_CARD_HEROES_SYMPATHY.description": "获得1层虚弱。\n本回合你每打出一张攻击牌，给予所有敌人一层虚弱。",
   "SUNQIAN_UNIVERSE_SOVEREIGN_STRIKE.title": "君王打击",
   "SUNQIAN_UNIVERSE_CARD_WAKOKU_STUDENT.title": "倭国留学生",
-  "SUNQIAN_UNIVERSE_CARD_WAKOKU_STUDENT.description": "你每损失{HpThreshold:diff()}点生命，获得1点[gold]敏捷[/gold]和1点[gold]力量[/gold]。\n你受到致命的生命损失后，因此积累的属性翻倍。"
+  "SUNQIAN_UNIVERSE_CARD_WAKOKU_STUDENT.description": "你每损失{HpThreshold:diff()}点生命，获得1点[gold]敏捷[/gold]和1点[gold]力量[/gold]。\n你受到致命的生命损失后，因此积累的属性翻倍。",
+  "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.title": "目中无人",
+  "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.description": "{SummonText}\n[gold]二弟[/gold]解锁[gold]逼王无视[/gold]。",
+  "SUNQIAN_UNIVERSE_CARD_HUMANOID.title": "类人生物",
+  "SUNQIAN_UNIVERSE_CARD_HUMANOID.description": "{SelfHarmText}\n{SummonText}\n[gold]三弟[/gold]解锁[gold]精神污染[/gold]。"
 }

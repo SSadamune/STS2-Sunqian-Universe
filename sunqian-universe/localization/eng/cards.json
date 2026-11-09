@@ -424,5 +424,9 @@
   "SUNQIAN_UNIVERSE_CARD_HEROES_SYMPATHY.description": "Gain 1 Weak.\nThis turn, whenever you play an Attack, apply 1 Weak to all enemies.",
   "SUNQIAN_UNIVERSE_SOVEREIGN_STRIKE.title": "Sovereign Strike",
   "SUNQIAN_UNIVERSE_CARD_WAKOKU_STUDENT.title": "Wakoku Student",
-  "SUNQIAN_UNIVERSE_CARD_WAKOKU_STUDENT.description": "Every {HpThreshold:diff()} HP you lose, gain 1 Dexterity and 1 Strength.\nAfter you suffer lethal HP loss, double the stats gained this way."
+  "SUNQIAN_UNIVERSE_CARD_WAKOKU_STUDENT.description": "Every {HpThreshold:diff()} HP you lose, gain 1 Dexterity and 1 Strength.\nAfter you suffer lethal HP loss, double the stats gained this way.",
+  "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.title": "Haughty Gaze",
+  "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.description": "{SummonText}\n[gold]Second Brother[/gold] unlocks [gold]Swaggering Disregard[/gold].",
+  "SUNQIAN_UNIVERSE_CARD_HUMANOID.title": "Humanoid",
+  "SUNQIAN_UNIVERSE_CARD_HUMANOID.description": "{SelfHarmText}\n{SummonText}\n[gold]Third Brother[/gold] unlocks [gold]Mental Pollution[/gold]."
 }
