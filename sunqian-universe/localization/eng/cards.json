@@ -380,7 +380,7 @@
   "SUNQIAN_UNIVERSE_CARD_COMPANION_SKILL_RECORD.description": "{SkillDescription}",
   "SUNQIAN_UNIVERSE_CARD_COMPANION_SKILL_RECORD.selectionPrompt": "Choose a Soul Contract to summon an absent companion",
   "SUNQIAN_UNIVERSE_CARD_SERPENT_SPEAR.title": "Serpent Spear",
-  "SUNQIAN_UNIVERSE_CARD_SERPENT_SPEAR.description": "[gold]Third Brother[/gold] deals {CompanionDamage:diff()} damage to 2 random enemies.\n[gold]Third Brother[/gold] gains {Strength:diff()} [gold]Strength[/gold] and unlocks [gold]Make Holes[/gold].",
+  "SUNQIAN_UNIVERSE_CARD_SERPENT_SPEAR.description": "[gold]Third Brother[/gold] deals {CompanionDamage:diff()} damage twice.\n[gold]Third Brother[/gold] gains {Strength:diff()} [gold]Strength[/gold] and unlocks [gold]Make Holes[/gold].",
   "SUNQIAN_UNIVERSE_CARD_WORKPLACE_BULLYING.title": "Workplace Bullying",
   "SUNQIAN_UNIVERSE_CARD_WORKPLACE_BULLYING.description": "[gold]Summon[/gold] [gold]Second Brother[/gold] and [gold]Third Brother[/gold] {Summon:diff()}.\nEach deals damage equal to their current HP.",
   "SUNQIAN_UNIVERSE_CARD_DRAGON_EMPEROR_MARCH.title": "Dragon Emperor March",

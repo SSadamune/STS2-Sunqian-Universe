@@ -37,9 +37,9 @@ public sealed class SerpentSpearTests : SunqianCombatTestSuite
     }
 
     [Theory]
-    [InlineData(false, 11, 2)]
-    [InlineData(true, 15, 3)]
-    public async Task First_spear_attacks_two_distinct_random_enemies_then_gives_third_brother_strength_and_skill(bool upgraded, int damage, int strength)
+    [InlineData(false, 6, 2)]
+    [InlineData(true, 8, 3)]
+    public async Task First_spear_hits_selected_enemy_twice_then_grants_strength_and_skill(bool upgraded, int damage, int strength)
     {
         var card = await AddToHand<SerpentSpear>();
         if (upgraded) Upgrade(card);
@@ -50,13 +50,12 @@ public sealed class SerpentSpearTests : SunqianCombatTestSuite
         var pet = await Third();
         await PowerCmd.Apply<StrengthPower>(Choice(), Player.Creature, 30, Player.Creature, null);
         int[] hp = Enumerable.Range(0, 4).Select(i => EnemyAt(i).CurrentHp).ToArray();
-        await Play(card);
+        await Play(card, EnemyAt(2));
         int[] lost = Enumerable.Range(0, 4).Select(i => hp[i] - EnemyAt(i).CurrentHp).ToArray();
-        Assert.Equal(SquTargetTypes.RandomEnemies, card.TargetType);
-        Assert.Equal(2, card.GetRandomEnemyTargetCount());
-        Assert.Contains("随机两名敌人", card.GetDescriptionForPile(PileType.Hand));
-        Assert.Equal(2, lost.Count(value => value == damage));
-        Assert.Equal(2 * damage, lost.Sum());
+        Assert.Equal(TargetType.AnyEnemy, card.TargetType);
+        Assert.Contains("点伤害两次", card.GetDescriptionForPile(PileType.Hand));
+        Assert.Equal(2 * damage, lost[2]);
+        Assert.All(lost.Where((_, index) => index != 2), value => Assert.Equal(0, value));
         Assert.Equal(20, pet.MaxHp);
         Assert.Equal(strength, pet.GetPower<StrengthPower>()!.Amount);
         Assert.True(pet.GetPower<MakeHolesPower>()!.IsActive);
@@ -69,14 +68,15 @@ public sealed class SerpentSpearTests : SunqianCombatTestSuite
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task Spear_hits_each_remaining_enemy_once_when_fewer_than_three_are_alive(int count)
+    public async Task Spear_hits_selected_enemy_twice_regardless_of_remaining_enemy_count(int count)
     {
         await Third();
         for (int i = 3; i >= count; i--) await CreatureCmd.Kill(EnemyAt(i), force: true);
         var card = await AddToHand<SerpentSpear>();
         int[] hp = Enumerable.Range(0, count).Select(i => EnemyAt(i).CurrentHp).ToArray();
-        await Play(card);
-        for (int i = 0; i < count; i++) Assert.Equal(hp[i] - 11, EnemyAt(i).CurrentHp);
+        await Play(card, EnemyAt(0));
+        Assert.Equal(hp[0] - 12, EnemyAt(0).CurrentHp);
+        for (int i = 1; i < count; i++) Assert.Equal(hp[i], EnemyAt(i).CurrentHp);
     }
 
     [Fact]
