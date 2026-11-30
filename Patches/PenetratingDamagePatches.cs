@@ -47,13 +47,12 @@ internal static class PenetratingDamageMultiplierPatches
 		?? throw new MissingMethodException(typeof(T).FullName, name);
 }
 
-/// <summary>Skips damage caps from Hard to Kill and Intangible.</summary>
+/// <summary>Skips the damage cap from Intangible.</summary>
 [HarmonyPatch]
 internal static class PenetratingDamageCapPatches
 {
 	private static IEnumerable<MethodBase> TargetMethods()
 	{
-		yield return Method<HardToKillPower>(nameof(HardToKillPower.ModifyDamageCap));
 		yield return Method<IntangiblePower>(nameof(IntangiblePower.ModifyDamageCap));
 	}
 
@@ -77,9 +76,10 @@ internal static class PenetratingDamageCapPatches
 }
 
 /// <summary>
-/// Skips the HP-loss limits from Buffer, Intangible, Slippery, and Hardened Shell.
-/// Hardened Shell still observes the resulting damage in AfterDamageReceived, so the
-/// penetrating hit continues to count toward its per-turn allowance.
+/// Skips the HP-loss limits from Buffer, Intangible, Slippery, Hardened Shell, and
+/// Hard to Kill. Since game 0.114, Hard to Kill caps HP loss during this phase.
+/// Hardened Shell still observes damage in AfterDamageReceived, so the penetrating hit
+/// continues to count toward its per-turn allowance.
 /// </summary>
 [HarmonyPatch]
 internal static class PenetratingDamageHpLossPatches
@@ -90,6 +90,7 @@ internal static class PenetratingDamageHpLossPatches
 		yield return Method<IntangiblePower>(nameof(IntangiblePower.ModifyHpLostAfterOsty));
 		yield return Method<SlipperyPower>(nameof(SlipperyPower.ModifyHpLostAfterOsty));
 		yield return Method<HardenedShellPower>(nameof(HardenedShellPower.ModifyHpLostBeforeOstyLate));
+		yield return Method<HardToKillPower>(nameof(HardToKillPower.ModifyHpLostBeforeOstyLate));
 	}
 
 	private static bool Prefix(

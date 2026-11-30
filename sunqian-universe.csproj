@@ -19,8 +19,8 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <!-- 0.6.11 的编译程序集对应游戏 0.113.0，运行时由玩家安装的 RitsuLib 提供。 -->
-    <PackageReference Include="STS2.RitsuLib" Version="[0.6.11]">
+    <!-- 0.6.16 的编译程序集对应游戏 0.114.0，运行时由玩家安装的 RitsuLib 提供。 -->
+    <PackageReference Include="STS2.RitsuLib" Version="[0.6.16]">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
   </ItemGroup>
