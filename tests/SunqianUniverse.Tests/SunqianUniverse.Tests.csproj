@@ -55,6 +55,9 @@
       <Private>false</Private>
     </Reference>
     <ProjectReference Include="..\..\sunqian-universe.csproj" />
-    <PackageReference Include="TestTheSpire" Version="0.1.7" />
+    <PackageReference Include="TestTheSpire" Version="0.1.8" />
   </ItemGroup>
+
+  <Import Project="TestTheSpire.Compat.targets"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(MSBuildRuntimeType)' == 'Core'" />
 </Project>

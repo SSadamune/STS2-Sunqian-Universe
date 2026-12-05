@@ -8,9 +8,9 @@
 使用游戏 0.114.0 和 RitsuLib 0.6.16 验证了构建与 `-ListOnly` 启动，可发现
 601 个常规用例。孙乾宇宙初始化未报告 Harmony 补丁挂载失败。
 
-TestTheSpire 0.1.7 仍调用 `RunState.CreateForTest` 的旧签名。游戏的新签名新增了
-`isCustomGame` 参数。执行 `-Filter FlameStrike` 的 3 个用例均在创建战斗前抛出
-`MissingMethodException`，战斗断言尚待测试框架适配后验证。
+TestTheSpire 0.1.8 已适配 `RunState.CreateForTest` 的新签名。在 Windows 上使用
+`run-tests.ps1 -Filter FlameStrike` 运行了 3 个用例，全部通过。测试项目修复了
+.NET SDK 的 MSBuild 内联任务兼容问题，实测无关模组仍会在测试配置中禁用。
 
 ## 运行
 
