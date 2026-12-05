@@ -13,6 +13,7 @@ using Squ;
 using Squ.Cards;
 using Squ.Interop;
 using Squ.Powers;
+using Squ.Relics;
 using Squ.Tests.Events;
 using TestTheSpire;
 using Xunit;
@@ -64,7 +65,7 @@ public sealed class FamilyQuestCardTests : SunqianCombatTestSuite
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("family-quest-cards");
 
     [Fact]
-    public async Task Family_cards_show_each_keyword_once_and_skip_the_play_rate_explanation()
+    public async Task Family_cards_show_each_keyword_once_without_a_secondary_relic_tip()
     {
         CardModel[] cards =
         [
@@ -93,8 +94,8 @@ public sealed class FamilyQuestCardTests : SunqianCombatTestSuite
                 Assert.Contains(card.HoverTips, tip => tip.Id == keywordTipId);
             }
             Assert.DoesNotContain(
-                card.HoverTips.OfType<HoverTip>(),
-                tip => tip.Id.Contains(SquCommonL10n.PlayRateTitleKey, StringComparison.Ordinal));
+                card.HoverTips,
+                tip => tip.CanonicalModel is NeverHadTheseRelic);
         }
     }
 
