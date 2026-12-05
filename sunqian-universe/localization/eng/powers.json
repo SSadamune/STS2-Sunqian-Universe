@@ -147,5 +147,8 @@
   "SUNQIAN_UNIVERSE_POWER_FOUR_WHEELED_CART_POWER.smartDescriptionMulti": "Each stack increases [gold]Strength[/gold] and [gold]Dexterity[/gold] by 2 ([blue]{GrantedStrength}[/blue] Strength and [blue]{GrantedDexterity}[/blue] Dexterity total).\nIf this creature takes unblocked Attack damage, transfer 1 stack of [gold]Four-Wheeled Cart[/gold] to the damage source (after resolution). If the source is a player, they also gain {energyPrefix:energyIcons(1)}.",
   "SUNQIAN_UNIVERSE_POWER_GUAN_DI_FORM_POWER.title": "Guan Di Form",
   "SUNQIAN_UNIVERSE_POWER_GUAN_DI_FORM_POWER.description": "Your [gold]activation limit[/gold] increases by {Amount}.",
-  "SUNQIAN_UNIVERSE_POWER_GUAN_DI_FORM_POWER.smartDescription": "Your [gold]activation limit[/gold] increases by {Amount}."
+  "SUNQIAN_UNIVERSE_POWER_GUAN_DI_FORM_POWER.smartDescription": "Your [gold]activation limit[/gold] increases by {Amount}.",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.title": "Celebrate Mourning",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.description": "Whenever one of your cards is Exhausted this turn, gain [blue]{Amount}[/blue] [gold]Sadness[/gold].\nAfter this turn ends, transform every player's [gold]Sadness[/gold] into [gold]Joy[/gold].",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.smartDescription": "Whenever one of your cards is Exhausted this turn, gain [blue]{Amount}[/blue] [gold]Sadness[/gold].\nAfter this turn ends, transform every player's [gold]Sadness[/gold] into [gold]Joy[/gold]."
 }
