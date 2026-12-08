@@ -37,6 +37,7 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 	private static readonly Color BloodDark = new("5c0714");
 	private static readonly Color BloodGlow = new("ff7180");
 	private static readonly Color BloodPale = new("ffd7db");
+	private static readonly Color BloodWhite = new("fff2f3");
 
 	private readonly Vector2[] _corePoints = new Vector2[RibbonVertexCount];
 	private readonly Color[] _coreColors = new Color[RibbonVertexCount];
@@ -171,18 +172,77 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 
 	private void DrawComet(float progress, float flightElapsed)
 	{
-		// 起飞时短而细，飞行中舒展，临近命中再略收束，形成有呼吸感的彗尾。
+		// 起飞紧凑 → 中段前部隆起、细尾拉长 → 末段弹头收尖、尾端追上。
 		float launchStretch = Smooth01(flightElapsed / 0.11f);
-		float approach = Smooth01((progress - 0.70f) / 0.30f);
-		float tailSpan = Mathf.Lerp(0.10f, TrailSpan, launchStretch) * (1f - 0.34f * approach);
+		float approach = Smooth01((progress - 0.66f) / 0.34f);
+		float midStretch = Smooth01((progress - 0.08f) / 0.38f);
+		float tailSpan = Mathf.Lerp(0.09f, TrailSpan, launchStretch) * (1f - 0.42f * approach);
 		float tailStart = Mathf.Max(0f, progress - tailSpan);
-		float pulse = 1f + 0.035f * Mathf.Sin(flightElapsed * 19f);
-		float widthScale = Mathf.Lerp(0.58f, 1f, launchStretch) * (1f - 0.16f * approach) * pulse;
+		float pulse = 1f + 0.05f * Mathf.Sin(flightElapsed * 17f);
+		float widthScale = Mathf.Lerp(0.52f, 1f, launchStretch) * (1f - 0.13f * approach) * pulse;
+		float headScale = 1f - 0.15f * approach;
+
+		// 体态参数随时间演化：尾身变细、宽度峰值和亮带一起沿彗尾向后迁移。
+		CometShape shape = new(
+			bodyPower: Mathf.Lerp(Mathf.Lerp(0.60f, 0.94f, midStretch), 0.78f, approach),
+			bulge: Mathf.Lerp(0.08f, 0.46f, midStretch) * (1f - 0.62f * approach),
+			peakS: Mathf.Lerp(0.86f, 0.58f, Smooth01((progress - 0.18f) / 0.58f)),
+			bandS: Mathf.Lerp(0.82f, 0.44f, Smooth01((progress - 0.14f) / 0.62f)),
+			bandStrength: Mathf.Lerp(0.25f, 0.85f, launchStretch) * (1f - 0.45f * approach),
+			sway: 2.2f * widthScale,
+			swayPhase: flightElapsed * 9f + progress * 4.2f);
+
+		float noseCore = Mathf.Lerp(1.04f, 1.46f, approach);
+		float noseOuter = Mathf.Lerp(0.96f, 1.26f, approach);
 
 		// 暗红柔边比血红色主体更宽，两层共用同一条贝塞尔路径的法线采样。
-		DrawRibbonLayer(tailStart, progress, MaxOuterHalfWidth * widthScale, 1.12f, 0.74f, core: false);
-		DrawRibbonLayer(tailStart, progress, MaxCoreHalfWidth * widthScale, 1.12f, 1f, core: true);
+		DrawRibbonLayer(tailStart, progress, MaxOuterHalfWidth * widthScale * headScale, noseOuter, 0.74f, core: false, shape);
+		DrawRibbonLayer(tailStart, progress, MaxCoreHalfWidth * widthScale * headScale, noseCore, 1f, core: true, shape);
 		DrawTrailMotes(progress, flightElapsed);
+	}
+
+	private readonly struct CometShape
+	{
+		public readonly float BodyPower;
+		public readonly float Bulge;
+		public readonly float PeakS;
+		public readonly float BandS;
+		public readonly float BandStrength;
+		public readonly float Sway;
+		public readonly float SwayPhase;
+
+		public CometShape(float bodyPower, float bulge, float peakS, float bandS, float bandStrength, float sway, float swayPhase)
+		{
+			BodyPower = bodyPower;
+			Bulge = bulge;
+			PeakS = peakS;
+			BandS = bandS;
+			BandStrength = bandStrength;
+			Sway = sway;
+			SwayPhase = swayPhase;
+		}
+	}
+
+	/// <summary>沿尾长的基础 taper 叠加前部隆起；两端固定收敛，保证首尾轮廓连续。</summary>
+	private static float BodyProfile(float s, in CometShape shape)
+	{
+		s = Mathf.Clamp(s, 0f, 1f);
+		float bulk = Mathf.Pow(s, shape.BodyPower);
+		float centered = (s - shape.PeakS) / 0.24f;
+		float bulge = shape.Bulge * Mathf.Sin(Mathf.Pi * s) * Mathf.Exp(-centered * centered);
+		return Mathf.Clamp(bulk + bulge, 0f, 1.18f);
+	}
+
+	/// <summary>极小的横向摆动，只在尾身中段生效，不影响弹头和尾尖。</summary>
+	private static float SwayAt(float s, in CometShape shape)
+	{
+		return shape.Sway * Mathf.Sin(Mathf.Pi * s) * Mathf.Sin(s * 3.9f + shape.SwayPhase);
+	}
+
+	/// <summary>两侧各自的轻微宽度差，形成平滑不对称，端点仍与弹头帽重合。</summary>
+	private static float SideTaper(float s, float side, in CometShape shape)
+	{
+		return 1f + side * 0.09f * Mathf.Sin(Mathf.Pi * s) * Mathf.Sin(s * 5.3f + shape.SwayPhase);
 	}
 
 	private void DrawRibbonLayer(
@@ -191,7 +251,8 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 		float headHalfWidth,
 		float noseScale,
 		float alphaScale,
-		bool core)
+		bool core,
+		in CometShape shape)
 	{
 		Vector2[] points = core ? _corePoints : _outerPoints;
 		Color[] colors = core ? _coreColors : _outerColors;
@@ -205,9 +266,17 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 		{
 			float s = i / (float)TrailSegments;
 			float t = Mathf.Lerp(tailT, headT, s);
-			float halfWidth = Mathf.Lerp(tipWidth, headHalfWidth, TrailBulk(s));
-			points[i] = PointAt(t) + NormalAt(t) * halfWidth;
-			colors[i] = RibbonColor(s, 1f, core, alphaScale);
+			float body = BodyProfile(s, shape);
+			float halfWidth = Mathf.Lerp(tipWidth, headHalfWidth, Mathf.Clamp(body, 0f, 1f));
+			if (body > 1f)
+			{
+				halfWidth += (body - 1f) * headHalfWidth;
+			}
+
+			Vector2 normal = NormalAt(t);
+			float sway = SwayAt(s, shape);
+			points[i] = PointAt(t) + normal * (sway + halfWidth * SideTaper(s, 1f, shape));
+			colors[i] = RibbonColor(s, 1f, core, alphaScale, shape);
 		}
 
 		int index = TrailSegments + 1;
@@ -220,7 +289,7 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 				head
 				+ headTangent * (noseLength * Mathf.Cos(theta))
 				+ headNormal * (headHalfWidth * lateral);
-			colors[index] = RibbonColor(1f, lateral, core, alphaScale);
+			colors[index] = RibbonColor(1f, lateral, core, alphaScale, shape);
 			index++;
 		}
 
@@ -228,16 +297,22 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 		{
 			float s = i / (float)TrailSegments;
 			float t = Mathf.Lerp(tailT, headT, s);
-			float halfWidth = Mathf.Lerp(tipWidth, headHalfWidth, TrailBulk(s));
-			points[index] = PointAt(t) - NormalAt(t) * halfWidth;
-			colors[index] = RibbonColor(s, -1f, core, alphaScale);
+			float body = BodyProfile(s, shape);
+			float halfWidth = Mathf.Lerp(tipWidth, headHalfWidth, Mathf.Clamp(body, 0f, 1f));
+			if (body > 1f)
+			{
+				halfWidth += (body - 1f) * headHalfWidth;
+			}
+
+			Vector2 normal = NormalAt(t);
+			float sway = SwayAt(s, shape);
+			points[index] = PointAt(t) + normal * (sway - halfWidth * SideTaper(s, -1f, shape));
+			colors[index] = RibbonColor(s, -1f, core, alphaScale, shape);
 			index++;
 		}
 
 		DrawPolygon(points, colors);
 	}
-
-	private static float TrailBulk(float s) => Mathf.Pow(Mathf.Clamp(s, 0f, 1f), 0.62f);
 
 	private static float Smooth01(float value)
 	{
@@ -245,24 +320,28 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 		return t * t * (3f - 2f * t);
 	}
 
-	private static Color RibbonColor(float s, float lateral, bool core, float alphaScale)
+	private static Color RibbonColor(float s, float lateral, bool core, float alphaScale, in CometShape shape)
 	{
 		float along = Mathf.Clamp(s, 0f, 1f);
 		float light = 0.5f + 0.5f * lateral;
 		float fade = Mathf.Pow(along, core ? 0.58f : 0.68f);
+		float bandDistance = (along - shape.BandS) / 0.17f;
+		float band = Mathf.Exp(-bandDistance * bandDistance) * shape.BandStrength * Mathf.Sin(Mathf.Pi * along);
 		float alpha;
 		Color color;
 		if (core)
 		{
 			color = BloodMid.Lerp(BloodCore, Smooth01(along));
 			color = color.Lerp(BloodGlow, 0.18f * light * Smooth01((along - 0.55f) / 0.45f));
-			alpha = (0.72f + 0.26f * along) * fade * alphaScale;
+			color = color.Lerp(BloodPale, 0.42f * band * light);
+			alpha = Mathf.Clamp((0.72f + 0.26f * along) * fade * alphaScale + 0.10f * band, 0f, 1f);
 		}
 		else
 		{
 			color = BloodDark.Lerp(BloodMid, 0.34f * along);
 			color = color.Lerp(BloodDark, 0.20f * (1f - light) * along);
-			alpha = (0.30f + 0.38f * along) * fade * alphaScale;
+			color = color.Lerp(BloodCore, 0.34f * band * light);
+			alpha = Mathf.Clamp((0.30f + 0.38f * along) * fade * alphaScale + 0.06f * band, 0f, 1f);
 		}
 
 		return new Color(color, alpha);
@@ -271,21 +350,21 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 	private void DrawTrailMotes(float progress, float flightElapsed)
 	{
 		// 固定相位的火星，不用随机数，保证两段表现稳定可复现。
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < 4; i++)
 		{
-			float t = Mathf.Max(0f, progress - 0.07f * (i + 1));
+			float t = Mathf.Max(0f, progress - (0.055f + 0.018f * i) * (i + 1));
 			if (t <= 0f)
 			{
 				continue;
 			}
 
 			Vector2 drift = new(
-				Mathf.Sin(flightElapsed * 27f + i * 2.1f) * 3.2f,
-				Mathf.Cos(flightElapsed * 23f + i * 1.7f) * 3.2f);
+				Mathf.Sin(flightElapsed * 27f + i * 2.1f) * (2.6f + 0.4f * i),
+				Mathf.Cos(flightElapsed * 23f + i * 1.7f) * (2.6f + 0.4f * i));
 			DrawCircle(
 				PointAt(t) + drift,
-				1.7f - 0.25f * i,
-				new Color(BloodGlow, 0.6f - 0.13f * i));
+				1.8f - 0.26f * i,
+				new Color(i == 0 ? BloodPale : BloodGlow, 0.64f - 0.13f * i));
 		}
 	}
 
@@ -293,58 +372,106 @@ public partial class NChickenFootCheeseProjectileVfx : Node2D
 	{
 		Vector2 head = PointAt(progress);
 		Vector2 tangent = TangentAt(progress);
-		float pulse = 1f + 0.10f * Mathf.Sin(flightElapsed * 24f);
-		DrawCircle(head + tangent * 1.5f, 7f * pulse, new Color(BloodGlow, 0.09f));
-		DrawCircle(head + tangent * 1.5f, 2.1f * pulse, new Color(BloodPale, 0.62f));
+		float pulse = 1f + 0.12f * Mathf.Sin(flightElapsed * 24f);
+		DrawCircle(head + tangent * 2.2f, 7.5f * pulse, new Color(BloodGlow, 0.10f));
+		DrawCircle(head + tangent * 2.2f, 2.2f * pulse, new Color(BloodPale, 0.66f));
 	}
 
 	private void DrawImpact()
 	{
 		float progress = Mathf.Clamp((FlightElapsed - _impactStart) / ImpactSeconds, 0f, 1f);
 		float fade = 1f - progress;
-		float ease = 1f - (1f - progress) * (1f - progress) * (1f - progress);
+		float ease = 1f - Mathf.Pow(1f - progress, 3f);
 		Vector2 center = _targetLocal;
 
-		DrawCircle(center, 6f + 12f * ease, new Color(BloodGlow, 0.24f * fade));
-		DrawCircle(center, 3.2f + 4.5f * ease, new Color(BloodCore, 0.7f * fade));
+		// 底层血红辉光：局部扩散并随主环一起变淡，不做全屏闪烁。
+		DrawCircle(center, 9f + 24f * ease, new Color(BloodGlow, 0.20f * fade));
+		DrawCircle(center, 4f + 13f * ease, new Color(BloodMid, 0.32f * fade));
 
-		float ringRadius = 7f + 30f * ease;
-		DrawArc(center, ringRadius, 0f, Mathf.Tau, 40, new Color(BloodCore, 0.9f * fade), 2.6f * fade + 0.8f, true);
+		// 命中首几帧的白红爆芯：亮白核心 + 血红辉光，短促且集中在目标处。
+		float flash = 1f - Mathf.Clamp(progress / 0.24f, 0f, 1f);
 
-		float late = Mathf.Clamp((progress - 0.16f) / 0.84f, 0f, 1f);
+		// 滞后暗外环：起步更晚、更暗，在主环外缘继续撑开。
+		float late = Mathf.Clamp((progress - 0.10f) / 0.90f, 0f, 1f);
 		if (late > 0f)
 		{
 			float lateFade = 1f - late;
-			float lateEase = 1f - (1f - late) * (1f - late);
+			float lateEase = 1f - Mathf.Pow(1f - late, 2.2f);
 			DrawArc(
 				center,
-				10f + 44f * lateEase,
+				12f + 58f * lateEase,
 				0f,
 				Mathf.Tau,
-				48,
-				new Color(BloodMid, 0.5f * lateFade),
-				1.6f * lateFade + 0.6f,
+				56,
+				new Color(BloodMid, 0.46f * lateFade),
+				2.2f * lateFade + 0.5f,
 				true);
 		}
 
-		for (int i = 0; i < 8; i++)
+		// 主环：迅速外扩到约 68px，亮边从约 5.6px 起逐步收细渐隐。
+		float ringEase = 1f - Mathf.Pow(1f - progress, 2.6f);
+		float ringRadius = 5f + 63f * ringEase;
+		float ringWidth = 5.2f * Mathf.Pow(fade, 0.85f) + 0.45f;
+		float ringAlpha = 0.92f * Mathf.Pow(fade, 0.62f);
+		DrawArc(center, ringRadius, 0f, Mathf.Tau, 64, new Color(BloodCore, ringAlpha), ringWidth, true);
+		if (progress < 0.30f)
 		{
-			float angle = Mathf.Tau * i / 8f + 0.22f;
-			Vector2 direction = new(Mathf.Cos(angle), Mathf.Sin(angle));
-			float inner = 5f + 9f * ease;
-			float outer = inner + 10f + 20f * ease;
-			DrawLine(
-				center + direction * inner,
-				center + direction * outer,
-				new Color(BloodCore, 0.85f * fade),
-				2.2f * fade + 0.6f,
+			float hot = 1f - progress / 0.30f;
+			DrawArc(
+				center,
+				ringRadius + 1.2f,
+				0f,
+				Mathf.Tau,
+				64,
+				new Color(BloodWhite, 0.55f * hot),
+				ringWidth * 0.42f + 0.4f,
 				true);
 		}
 
-		if (progress < 0.3f)
+		// 短促放射闪光：固定相位，长度略有不齐。
+		float burst = 1f - Mathf.Clamp(progress / 0.30f, 0f, 1f);
+		if (burst > 0f)
 		{
-			float flash = 1f - progress / 0.3f;
-			DrawCircle(center, 2.5f + 5f * (1f - flash), new Color(BloodPale, 0.9f * flash));
+			for (int i = 0; i < 11; i++)
+			{
+				float angle = Mathf.Tau * i / 11f + 0.19f;
+				float variation = 0.55f + 0.45f * Mathf.Sin(i * 2.399f + 0.8f);
+				Vector2 direction = new(Mathf.Cos(angle), Mathf.Sin(angle));
+				float inner = 4f + 5f * (1f - burst);
+				float length = (7f + 17f * variation) * burst;
+				DrawLine(
+					center + direction * inner,
+					center + direction * (inner + length),
+					i % 2 == 0
+						? new Color(BloodWhite, 0.75f * burst)
+						: new Color(BloodCore, 0.80f * burst),
+					2.3f * burst + 0.5f,
+					true);
+			}
+		}
+
+		// 离散火星：固定角度和速度，向外抛出后缩小淡出。
+		float sparkT = Mathf.Clamp((progress - 0.02f) / 0.78f, 0f, 1f);
+		if (sparkT < 1f)
+		{
+			float sparkEase = 1f - (1f - sparkT) * (1f - sparkT);
+			for (int i = 0; i < 9; i++)
+			{
+				float angle = Mathf.Tau * i / 9f + 0.37f + 0.05f * (i % 3);
+				float speed = 30f + 9f * ((i * 5) % 4);
+				Vector2 position = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (8f + speed * sparkEase);
+				float alpha = Mathf.Pow(1f - sparkT, 1.3f) * (i % 2 == 0 ? 0.85f : 0.60f);
+				DrawCircle(position, 1.9f - 1.1f * sparkT, new Color(BloodCore, alpha));
+			}
+		}
+
+		// 爆芯最后绘制，确保亮白核心不被主环覆盖；半径仍限制在目标附近。
+		if (flash > 0f)
+		{
+			float bloom = 1f - flash;
+			DrawCircle(center, 16f + 10f * bloom, new Color(BloodGlow, 0.32f * flash));
+			DrawCircle(center, 8.5f + 6f * bloom, new Color(BloodCore, 0.66f * flash));
+			DrawCircle(center, 4.8f + 3f * bloom, new Color(BloodWhite, 0.96f * flash));
 		}
 	}
 }
