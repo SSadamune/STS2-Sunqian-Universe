@@ -51,6 +51,7 @@ public sealed class ChickenFootCheeseScriptStrikePreview : ModCardTemplate, IRan
 				cardPlay.Target);
 		SquVigorSnapshot.AttackSequence damageSequence =
 			SquVigorSnapshot.BeginAttackSequence(Owner.Creature, this);
+		BloodArcSequence bloodArcs = SquHitVfx.CreateBloodArcSequence(Owner.Creature);
 		await SquRandomEnemyTargeting.ExecuteDamageAgainstTargets(
 			this,
 			choiceContext,
@@ -58,7 +59,7 @@ public sealed class ChickenFootCheeseScriptStrikePreview : ModCardTemplate, IRan
 			damageSequence.ResolveNextAttackDamage(),
 			hitFx: null,
 			cardPlay: cardPlay,
-			beforeHit: SquHitVfx.SmallMagicMissiles);
+			beforeHit: bloodArcs.BeforeFirst);
 		await SquRandomEnemyTargeting.ExecuteDamageAgainstTargets(
 			this,
 			choiceContext,
@@ -66,7 +67,7 @@ public sealed class ChickenFootCheeseScriptStrikePreview : ModCardTemplate, IRan
 			damageSequence.ResolveNextAttackDamage(DynamicVars[FollowUpDamageVarName].BaseValue),
 			hitFx: null,
 			cardPlay: cardPlay,
-			beforeHit: SquHitVfx.SmallMagicMissiles);
+			beforeHit: bloodArcs.BeforeFollowUp);
 	}
 
 	protected override void OnUpgrade()

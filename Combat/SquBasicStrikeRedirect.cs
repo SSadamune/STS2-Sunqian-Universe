@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -30,15 +31,21 @@ public static class SquBasicStrikeRedirect
 
 		public required Creature? OriginalTarget { get; init; }
 
+		public required Creature Dealer { get; init; }
+
 		public required List<Creature> Targets { get; init; }
 
 		public required int FollowUpDamage { get; init; }
 
 		public required int VigorSnapshot { get; init; }
 
+		public required BloodArcSequence ProjectileSequence { get; init; }
+
 		public bool SawPoweredAttack { get; set; }
 
 		public bool IsAppendingFollowUp { get; set; }
+
+		public bool ProjectileFirstAttackPatched { get; set; }
 	}
 
 	private static readonly Dictionary<CardModel, List<RedirectScope>> ActiveScopes = [];
@@ -72,10 +79,12 @@ public static class SquBasicStrikeRedirect
 			Card = card,
 			CardPlay = cardPlay,
 			OriginalTarget = cardPlay.Target,
+			Dealer = dealer,
 			Targets = targets,
 			FollowUpDamage = power?.FollowUpDamage
 				?? ScriptChickenFootCheesePower.BaseFollowUpDamage,
 			VigorSnapshot = SquVigorSnapshot.GetEffectiveAmount(dealer, card),
+			ProjectileSequence = SquHitVfx.CreateBloodArcSequence(dealer),
 		};
 		SetCardPlayTarget(cardPlay, targets[0]);
 		if (!ActiveScopes.TryGetValue(card, out List<RedirectScope>? scopes))
@@ -88,7 +97,9 @@ public static class SquBasicStrikeRedirect
 		return scope;
 	}
 
-	internal static void TryRedirectAttack(AttackCommand command)
+	internal static void TryRedirectAttack(
+		AttackCommand command,
+		Func<Task>? originalBeforeDamage)
 	{
 		if (command.ModelSource is not CardModel card
 			|| !ActiveScopes.TryGetValue(card, out List<RedirectScope>? scopes))
@@ -110,6 +121,30 @@ public static class SquBasicStrikeRedirect
 		{
 			scope.SawPoweredAttack = true;
 		}
+
+		// 只给本次出牌的第一条原始攻击挂弹道序列，多段外模组卡牌后面的攻击不再重复启动。
+		if (scope.ProjectileFirstAttackPatched)
+		{
+			return;
+		}
+
+		scope.ProjectileFirstAttackPatched = true;
+		if (SquHitVfx.CanShowBloodArc(scope.Dealer, scope.Targets))
+		{
+			// 低弧会覆盖原版斩击图形；保留原卡命中音效和后续结算。
+			command.WithHitFx(null, command.HitSfx, command.TmpHitSfx);
+		}
+
+		BloodArcSequence sequence = scope.ProjectileSequence;
+		command.BeforeDamage(async () =>
+		{
+			if (originalBeforeDamage != null)
+			{
+				await originalBeforeDamage();
+			}
+
+			await sequence.BeforeFirst(scope.Targets);
+		});
 	}
 
 	internal static async Task CompleteRedirectedBasicStrike(
@@ -137,7 +172,7 @@ public static class SquBasicStrikeRedirect
 				scope.FollowUpDamage + carriedVigor,
 				hitFx: null,
 				cardPlay: scope.CardPlay,
-				beforeHit: SquHitVfx.SmallMagicMissiles);
+				beforeHit: scope.ProjectileSequence.BeforeFollowUp);
 		}
 		finally
 		{
