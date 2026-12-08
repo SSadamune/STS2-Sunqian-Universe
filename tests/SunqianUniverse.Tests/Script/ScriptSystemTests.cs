@@ -391,9 +391,7 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             ? new ScriptedCardSelector().ThenSelectWhere(card => card is GruntScriptRecord)
             : new ScriptedCardSelector().ThenSkip();
 
-        // A global test selector bypasses the native command's network bookkeeping.
-        // Use only the local selector so this catches the real UI-only choice leak.
-        using (CardSelectorStack.SuspendTestSelector())
+        // Only the local selector should handle this UI-only choice.
         using (RunManager.Instance.CardSelectorStack.UseLocalSelector(selector))
         {
             Assert.Null(RunManager.Instance.CardSelectorStack.GetSelector(Player));

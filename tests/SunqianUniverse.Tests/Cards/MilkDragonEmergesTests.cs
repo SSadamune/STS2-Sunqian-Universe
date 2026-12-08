@@ -37,7 +37,7 @@ public sealed class MilkDragonEmergesTests : SunqianCombatTestSuite
         var card = await AddToHand<MilkDragonEmerges>();
         if (upgraded) Upgrade(card);
         Assert.Equal(1, card.EnergyCost.GetResolved());
-        Assert.Contains("牌；或者获得", card.GetDescriptionForPile(PileType.Hand));
+        Assert.Contains("牌；或获得", card.GetDescriptionForPile(PileType.Hand));
         Assert.Equal(CardType.Skill, card.Type);
         Assert.Equal(CardRarity.Uncommon, card.Rarity);
         Assert.Contains(SquCardTags.Dragon, card.Tags);
