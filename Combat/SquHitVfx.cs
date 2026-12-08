@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.Nodes.Vfx.Utilities;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.TestSupport;
+using Squ.Character;
 
 #nullable enable
 
@@ -297,7 +298,13 @@ internal static class SquHitVfx
 			return false;
 		}
 
-		Vector2 sourcePosition = sourceNode.VfxSpawnPosition;
+		// 龙套角色 1024×1024 的 Longtao.png 居中绘制，面部像素 (596,396) 对应 Sprite2D 本地 (84,-116)。
+		// 其余角色没有逐角色面部坐标，取判定框顶部向下 18% 作为头部高度回退。
+		Vector2 sourcePosition =
+			source.Player?.Character is SunqianCharacter
+			&& sourceNode.Body is Sprite2D sprite
+				? sprite.ToGlobal(new Vector2(84f, -116f))
+				: sourceNode.GetTopOfHitbox().Lerp(sourceNode.GetBottomOfHitbox(), 0.18f);
 		float arcOffset = highArc
 			? NChickenFootCheeseProjectileVfx.HighArcOffset
 			: NChickenFootCheeseProjectileVfx.LowArcOffset;
