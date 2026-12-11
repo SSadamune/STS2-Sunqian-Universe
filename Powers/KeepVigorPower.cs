@@ -90,7 +90,7 @@ public class KeepVigorPower : ModPowerTemplate
 			Card = cardPlay.Card,
 			ReservesStack = reservesStack,
 			ResourceSpend = reservesStack
-				? new AttackResourceSpendTransaction(Owner, cardPlay.Card)
+				? new AttackResourceSpendTransaction(cardPlay)
 				: null,
 		});
 		return Task.CompletedTask;
@@ -149,7 +149,7 @@ public class KeepVigorPower : ModPowerTemplate
 		}
 
 		// Each refund effect restores its own recorded debit, independently of other refunds.
-		decimal vigorToRestore = resourceSpend.VigorSpent;
+		decimal vigorToRestore = resourceSpend.TotalVigorSpent;
 		if (vigorToRestore > 0m)
 		{
 			await PowerCmd.Apply<VigorPower>(

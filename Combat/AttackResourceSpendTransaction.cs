@@ -18,6 +18,7 @@ namespace Squ.Combat;
 public sealed class AttackResourceSpendTransaction
 {
 	private readonly Creature _owner;
+	private readonly CardPlay? _openingPlay;
 	private readonly HashSet<CardModel> _sources = [];
 	private readonly decimal _vigorBudget;
 	private readonly decimal _drunkenMightBudget;
@@ -30,11 +31,22 @@ public sealed class AttackResourceSpendTransaction
 		_sources.Add(rootCard);
 	}
 
+	public AttackResourceSpendTransaction(CardPlay openingPlay)
+		: this(openingPlay.Player.Creature, openingPlay.Card)
+	{
+		_openingPlay = openingPlay;
+	}
+
 	public decimal VigorSpent { get; private set; }
 
 	public decimal DrunkenMightSpent { get; private set; }
 
-	public bool SpentAny => VigorSpent > 0m || DrunkenMightSpent > 0m;
+	// Vigorous is spent on the first play of a series. Nested cards have their own debit.
+	private int EnchantmentSpent => _openingPlay is null ? 0 : SquVigorSnapshot.GetSpentEnchantmentAmount(_openingPlay);
+
+	public decimal TotalVigorSpent => VigorSpent + EnchantmentSpent;
+
+	public bool SpentAny => TotalVigorSpent > 0m || DrunkenMightSpent > 0m;
 
 	/// <summary>
 	/// Amount that can safely be restored without raising Vigor above its opening value.

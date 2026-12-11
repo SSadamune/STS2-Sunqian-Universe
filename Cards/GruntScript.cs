@@ -57,6 +57,7 @@ public sealed class GruntScript : ScriptCardTemplate<GruntScriptRecord>
 		ArgumentNullException.ThrowIfNull(cardPlay.Target, nameof(cardPlay.Target));
 		Creature owner = Owner.Creature;
 		int vigorBefore = SquVigorSnapshot.GetAmount(owner);
+		int enchantedVigor = SquVigorSnapshot.GetEnchantmentAmount(this);
 
 		await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
 			.FromCard(this, cardPlay)
@@ -64,7 +65,7 @@ public sealed class GruntScript : ScriptCardTemplate<GruntScriptRecord>
 			.WithHitFx("vfx/vfx_attack_blunt")
 			.Execute(choiceContext);
 
-		int spentVigor = Math.Max(0, vigorBefore - SquVigorSnapshot.GetAmount(owner));
+		int spentVigor = Math.Max(0, vigorBefore - SquVigorSnapshot.GetAmount(owner)) + enchantedVigor;
 		if (spentVigor > 0)
 		{
 			await PowerCmd.Apply<VigorPower>(

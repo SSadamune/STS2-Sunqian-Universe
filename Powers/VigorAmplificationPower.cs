@@ -40,7 +40,6 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		public CardModel? ActiveCard { get; set; }
 
 		public AttackResourceSpendTransaction? ResourceSpend { get; set; }
-		public bool SpentEnchantment { get; set; }
 	}
 
 	public override PowerType Type => PowerType.Buff;
@@ -109,8 +108,7 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		}
 
 		data.ActiveCard = cardPlay.Card;
-		data.SpentEnchantment = false;
-		data.ResourceSpend = new AttackResourceSpendTransaction(Owner, cardPlay.Card);
+		data.ResourceSpend = new AttackResourceSpendTransaction(cardPlay);
 		return Task.CompletedTask;
 	}
 
@@ -172,16 +170,12 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		CardPlay cardPlay)
 	{
 		Data data = GetInternalData<Data>();
-		if (!ReferenceEquals(data.ActiveCard, cardPlay.Card))
+		if (!cardPlay.IsLastInSeries || !ReferenceEquals(data.ActiveCard, cardPlay.Card))
 		{
 			return;
 		}
 
-		data.SpentEnchantment |= SquVigorSnapshot.GetSpentEnchantmentAmount(cardPlay) > 0;
-		if (!cardPlay.IsLastInSeries)
-			return;
-
-		bool spentResource = data.SpentEnchantment || data.ResourceSpend is { SpentAny: true };
+		bool spentResource = data.ResourceSpend is { SpentAny: true };
 		data.ActiveCard = null;
 		data.ResourceSpend = null;
 		if (spentResource || OnlyFirstAttackThisTurn)
