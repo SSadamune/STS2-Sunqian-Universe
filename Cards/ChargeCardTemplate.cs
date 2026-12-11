@@ -82,27 +82,8 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 			Creature? target,
 			bool runGlobalHooks)
 		{
-			decimal printed = ApplyEnchantment(card, printedValue(card));
-			decimal preview = ApplyEnchantment(card, BaseValue);
-			EnchantedValue = printed;
-
-			if (runGlobalHooks)
-			{
-				preview = Hook.ModifyDamage(
-					card.Owner.RunState,
-					card.CombatState,
-					target,
-					card.Owner.Creature,
-					BaseValue,
-					Props,
-					card,
-					null,
-					ModifyDamageHookType.All,
-					previewMode,
-					out _);
-			}
-
-			PreviewValue = preview;
+			base.UpdateCardPreview(card, previewMode, target, runGlobalHooks);
+			EnchantedValue = ApplyEnchantment(card, printedValue(card));
 		}
 
 		private decimal ApplyEnchantment(CardModel card, decimal value)

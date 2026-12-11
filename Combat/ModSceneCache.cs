@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using MegaCrit.Sts2.Core.Modding;
 
 #nullable enable
 
@@ -21,13 +22,7 @@ internal static class ModSceneCache
 			return cached;
 		}
 
-		if (!ResourceLoader.Exists(path))
-		{
-			Scenes.Remove(path);
-			return null;
-		}
-
-		PackedScene? scene = ResourceLoader.Load<PackedScene>(path);
+		PackedScene? scene = ModStorage.For(SquMod.ModId).Load<PackedScene>(path);
 		if (scene == null)
 		{
 			Scenes.Remove(path);

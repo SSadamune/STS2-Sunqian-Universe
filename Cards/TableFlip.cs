@@ -33,7 +33,7 @@ public sealed class TableFlip : ModCardTemplate
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
 		new PowerVar<WeakPower>(WeakAmount),
-		new DamageVar(DamageAmount, ValueProp.Move),
+		new DamageVar(DamageAmount, ValueProp.Move | ValueProp.IsAoe),
 	];
 
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>

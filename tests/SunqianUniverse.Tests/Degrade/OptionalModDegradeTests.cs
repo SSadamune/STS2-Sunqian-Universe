@@ -42,7 +42,8 @@ public sealed class OptionalModDegradeTests : SunqianCombatTestSuite
         HealthBarForecastSegment[] segments =
             burning.GetHealthBarForecastSegments(new(enemy)).ToArray();
 
-        Assert.Equal(4, poison.CalculateTotalDamageNextTurn());
+        Assert.Equal(1, poison.CalculateTotalDamageNextTurn());
+        Assert.Equal(1, GetOrderedPoisonSegment(poison).Amount);
         Assert.Equal(4, Assert.Single(segments).Amount);
     }
 

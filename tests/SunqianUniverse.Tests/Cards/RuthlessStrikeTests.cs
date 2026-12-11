@@ -1,9 +1,11 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Cards;
 using TestTheSpire;
@@ -32,6 +34,26 @@ public sealed class RuthlessStrikeTests : SunqianCombatTestSuite
         Assert.Equal(hp - RuthlessStrike.UpgradedDamage * 2, EnemyAt(0).CurrentHp);
         Assert.Equal(100, EnemyAt(0).Block);
         Assert.Equal(RuthlessStrike.BaseHits, card.DynamicVars.Repeat.IntValue);
+    }
+
+    [Fact]
+    public async Task Piercing_preview_and_hit_bypass_buffer_without_spending_it()
+    {
+        var enemy = EnemyAt(0);
+        var card = Upgrade(await AddToHand<RuthlessStrike>());
+        await ApplyPower<BufferPower>(enemy, 1);
+        int hp = enemy.CurrentHp;
+
+        var preview = CreatureCmd.GetDamageResultsPreview(
+            Player.RunState, enemy.CombatState, enemy, RuthlessStrike.UpgradedDamage,
+            ValueProp.Move | ValueProp.Unblockable, Player.Creature, card, DamagePreviewTiming.Immediate);
+
+        Assert.Equal(RuthlessStrike.UpgradedDamage, Assert.Single(preview).TotalDamage);
+        Assert.Equal(hp, enemy.CurrentHp);
+        Assert.Equal(1, enemy.GetPower<BufferPower>()?.Amount);
+        await Play(card, enemy);
+        Assert.Equal(hp - RuthlessStrike.UpgradedDamage, enemy.CurrentHp);
+        Assert.Equal(1, enemy.GetPower<BufferPower>()?.Amount);
     }
 
     [Fact]

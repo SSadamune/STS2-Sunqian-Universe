@@ -24,7 +24,7 @@ namespace Squ.Combat;
 /// </summary>
 internal static class SquHitVfx
 {
-	public const string FinaleAnticipationScenePath = "res://scenes/vfx/vfx_grand_finale_anticipation.tscn";
+	public const string FinaleAnticipationScenePath = "scenes/vfx/vfx_grand_finale_anticipation.tscn";
 
 	private static readonly Color FireMissileTint = new("FF8B57");
 	private static readonly Color BlackTint = Colors.Black;

@@ -48,7 +48,7 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 	[
 		new ChargedDamageVar(
 			CanonicalDamage,
-			ValueProp.Move,
+			ValueProp.Move | ValueProp.IsAoe,
 			card => card.IsUpgraded ? UpgradedDamage : CanonicalDamage),
 		new RepeatVar(CanonicalHits),
 	];

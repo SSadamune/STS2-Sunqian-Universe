@@ -29,7 +29,7 @@ public sealed class HateTheHeavensStrike : ModCardTemplate
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
-		new DamageVar(DamageAmount, ValueProp.Move),
+		new DamageVar(DamageAmount, ValueProp.Move | ValueProp.IsAoe),
 		new ScryVar(ScryAmount),
 	];
 

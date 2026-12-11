@@ -4,10 +4,10 @@ Place `sts2.dll` and `0Harmony.dll` from your Slay the Spire 2 installation in
 this directory before building. Use the versions matching your installed game.
 These local dependency binaries are ignored by Git.
 
-The current target is **0.114.0**. Copy both DLLs from the game's
+The current target is **0.115.0**. Copy both DLLs from the game's
 `data_sts2_windows_x86_64` directory after updating the game; building against an
 old local DLL does not verify compatibility with the updated game.
 
-RitsuLib is restored from NuGet at exactly **0.6.16**. Install the matching
+RitsuLib is restored from NuGet at exactly **0.6.19**. Install the matching
 RitsuLib runtime in the game (including its `compat/0.114.0` and `shared`
 directories). Do not distribute its DLLs with Sunqian Universe.

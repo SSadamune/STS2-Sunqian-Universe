@@ -85,6 +85,12 @@ public sealed class TwoWordPoetScript : ScriptCardTemplate<TwoWordPoetScriptReco
 		return Math.Max(0, vigorous.Amount);
 	}
 
+	protected override void OnUpgrade()
+	{
+		base.OnUpgrade();
+		DynamicVars.Damage.Props |= ValueProp.IsAoe;
+	}
+
 	private void StoreConsumedVigor(TwoWordPoetScriptRecord record, int amount)
 	{
 		record.AddConsumedVigor(amount);
