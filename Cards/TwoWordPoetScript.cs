@@ -3,10 +3,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Enchantments;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ;
 using Squ.Audio;
@@ -52,9 +50,8 @@ public sealed class TwoWordPoetScript : ScriptCardTemplate<TwoWordPoetScriptReco
 	protected override async Task PlayScriptAsync(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
 		SquSfx.Play(SquSfx.TwoWordWineAndSongEvent);
-		int vigorToStore = SquVigorSnapshot.GetEffectiveAmount(Owner.Creature, this);
+		int vigorToStore = SquVigorSnapshot.GetCardBonus(Owner.Creature, this);
 		int drunkenMightToStore = NewsanguoDrunkenMightEffect.ConsumedByAttack(Owner.Creature);
-		int enchantedVigorToStore = GetVigorousEnchantmentAmount();
 		var attack = DamageCmd.Attack(DynamicVars.Damage.BaseValue).WithHitCount(CanonicalHits).FromCard(this, cardPlay);
 		if (IsUpgraded)
 		{
@@ -72,17 +69,7 @@ public sealed class TwoWordPoetScript : ScriptCardTemplate<TwoWordPoetScriptReco
 			CanonicalDamage,
 			configureRecord: record => StoreConsumedVigor(
 				record,
-				vigorToStore + drunkenMightToStore + enchantedVigorToStore));
-	}
-
-	private int GetVigorousEnchantmentAmount()
-	{
-		if (Enchantment is not Vigorous { Status: EnchantmentStatus.Normal } vigorous)
-		{
-			return 0;
-		}
-
-		return Math.Max(0, vigorous.Amount);
+				vigorToStore + drunkenMightToStore));
 	}
 
 	protected override void OnUpgrade()

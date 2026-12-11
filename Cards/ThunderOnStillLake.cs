@@ -71,7 +71,8 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 
 	protected override ChargeHooks Charge => new(
 		OnRetained: null,
-		OnPowerAmountChanged: GainDamageFromSpentVigor,
+		OnPowerAmountChanged: null,
+		OnVigorSpent: GainDamageFromSpentVigor,
 		Clear: ResetDamageUntilPlayed,
 		OnAttacked: ReduceCostUntilPlayed);
 
@@ -127,22 +128,11 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 		return Task.CompletedTask;
 	}
 
-	private Task GainDamageFromSpentVigor(
-		PlayerChoiceContext choiceContext,
-		PowerModel power,
-		decimal amount,
-		Creature? applier,
-		CardModel? cardSource)
+	private void GainDamageFromSpentVigor(decimal amount)
 	{
-		if (!NewsanguoDrunkenMightEffect.IsEffectResource(power, Owner.Creature) || amount >= 0m)
-		{
-			return Task.CompletedTask;
-		}
-
-		DynamicVars.Damage.BaseValue += -amount;
+		DynamicVars.Damage.BaseValue += amount;
 		SquSfx.Play(SquSfx.ThunderOnStillLakeVigorChargeEvent);
 		RefreshCardVisuals();
-		return Task.CompletedTask;
 	}
 
 	private void ResetDamageUntilPlayed()

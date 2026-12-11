@@ -5,10 +5,8 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Enchantments;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -81,7 +79,7 @@ public sealed class SupremeGeneralKeywordSystem : HookedSingletonModel
 				parent.NestedVigorWindows.Add(new NestedVigorWindow
 				{
 					Play = cardPlay,
-					VigorousEnchantmentBonus = GetVigorousEnchantmentBonus(cardPlay.Card),
+					VigorousEnchantmentBonus = SquVigorSnapshot.GetEnchantmentAmount(cardPlay.Card),
 				});
 			}
 			return Task.CompletedTask;
@@ -101,7 +99,7 @@ public sealed class SupremeGeneralKeywordSystem : HookedSingletonModel
 			RootPlay = cardPlay,
 			RootCard = cardPlay.Card,
 			DrunkenMightSnapshot = NewsanguoDrunkenMightEffect.GetAmount(cardPlay.Player.Creature),
-			VigorousEnchantmentBonus = GetVigorousEnchantmentBonus(cardPlay.Card),
+			VigorousEnchantmentBonus = SquVigorSnapshot.GetEnchantmentAmount(cardPlay.Card),
 		});
 
 		return Task.CompletedTask;
@@ -177,21 +175,15 @@ public sealed class SupremeGeneralKeywordSystem : HookedSingletonModel
 			return false;
 		}
 
-		if (window.ConsumedVigor > 0m)
-		{
-			inheritedVigor = SquVigorSnapshot.ApplyBonusPercentage(
-				window.RootCard.Owner.Creature,
-				window.RootCard,
-				window.ConsumedVigor);
-		}
-
-		inheritedVigor += window.VigorousEnchantmentBonus;
+		inheritedVigor = SquVigorSnapshot.ApplyBonusPercentage(
+			window.RootCard.Owner.Creature, window.RootCard,
+			window.ConsumedVigor + window.VigorousEnchantmentBonus);
 		foreach (NestedVigorWindow nested in window.NestedVigorWindows)
 		{
 			if (ReferenceEquals(nested.Play.Card, card)) continue;
 			inheritedVigor += SquVigorSnapshot.ApplyBonusPercentage(
-				nested.Play.Player.Creature, nested.Play.Card, nested.ConsumedVigor);
-			inheritedVigor += nested.VigorousEnchantmentBonus;
+				nested.Play.Player.Creature, nested.Play.Card,
+				nested.ConsumedVigor + nested.VigorousEnchantmentBonus);
 		}
 		return inheritedVigor > 0m;
 	}
@@ -343,15 +335,6 @@ public sealed class SupremeGeneralKeywordSystem : HookedSingletonModel
 
 	private static decimal GetVigorAmount(Creature creature) =>
 		creature.GetPower<VigorPower>()?.Amount ?? 0m;
-
-	private static decimal GetVigorousEnchantmentBonus(CardModel card) =>
-		card.Enchantment is Vigorous
-		{
-			Status: EnchantmentStatus.Normal,
-			Amount: > 0,
-		} vigorous
-			? vigorous.Amount
-			: 0m;
 
 	private static bool TryGetOutermostWindow(
 		ulong playerId,

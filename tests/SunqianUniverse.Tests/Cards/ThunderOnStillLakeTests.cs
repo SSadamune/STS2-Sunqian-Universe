@@ -1,4 +1,6 @@
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -13,6 +15,25 @@ namespace Squ.Tests.Cards;
 public sealed class ThunderOnStillLakeTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) => battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("thunder-on-still-lake");
+
+    [Fact]
+    public async Task Vigorous_multi_hit_charges_each_waiting_card_once_and_disabled_replay_gives_no_charge()
+    {
+        var thunder = await AddToHand<ThunderOnStillLake>();
+        var balance = await AddToHand<WorkLifeBalance>();
+        var attack = await AddToHand<TwoWordPoetScript>();
+        CardCmd.Enchant<Vigorous>(attack, 3);
+        await ApplyPower<VigorPower>(Player.Creature, 2);
+
+        await Play(attack, EnemyAt(0));
+        Assert.Equal(ThunderOnStillLake.CanonicalDamage + 5, thunder.DynamicVars.Damage.IntValue);
+        Assert.Equal(WorkLifeBalance.CanonicalBlock + 5, balance.DynamicVars.Block.IntValue);
+
+        await CardPileCmd.Add(attack, PileType.Hand);
+        await Play(attack, EnemyAt(0));
+        Assert.Equal(ThunderOnStillLake.CanonicalDamage + 5, thunder.DynamicVars.Damage.IntValue);
+        Assert.Equal(WorkLifeBalance.CanonicalBlock + 5, balance.DynamicVars.Block.IntValue);
+    }
 
     [Fact]
     public async Task Playing_charged_card_hits_twice_then_resets_damage_and_cost()

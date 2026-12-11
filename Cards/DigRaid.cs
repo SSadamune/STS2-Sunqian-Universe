@@ -73,6 +73,7 @@ public sealed class DigRaid : ModCardTemplate
 			}
 
 			return SquVigorSnapshot.GetAmount(owner) > 0
+				|| SquVigorSnapshot.GetEnchantmentAmount(this) > 0
 				|| NewsanguoDrunkenMightEffect.GetAmount(owner) > 0
 				|| (IsUpgraded && GetTinderAmount(owner) > 0);
 		}
@@ -89,7 +90,7 @@ public sealed class DigRaid : ModCardTemplate
 
 		SquSfx.Play(SquSfx.DigRaidEvent);
 		Creature owner = Owner.Creature;
-		int vigor = SquVigorSnapshot.GetEffectiveAmount(owner, this)
+		int vigor = SquVigorSnapshot.GetCardBonus(owner, this)
 			+ NewsanguoDrunkenMightEffect.GetBonus(owner, this);
 		decimal tinderBonus = IsUpgraded ? GetTinderAmount(owner) : 0m;
 

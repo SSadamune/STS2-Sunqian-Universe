@@ -40,6 +40,7 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		public CardModel? ActiveCard { get; set; }
 
 		public AttackResourceSpendTransaction? ResourceSpend { get; set; }
+		public bool SpentEnchantment { get; set; }
 	}
 
 	public override PowerType Type => PowerType.Buff;
@@ -108,6 +109,7 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		}
 
 		data.ActiveCard = cardPlay.Card;
+		data.SpentEnchantment = false;
 		data.ResourceSpend = new AttackResourceSpendTransaction(Owner, cardPlay.Card);
 		return Task.CompletedTask;
 	}
@@ -136,7 +138,7 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 			&& command.ModelSource is CardModel card
 			&& AppliesToActiveCard(card)
 			&& command.DamageProps.IsPoweredAttack()
-			&& (GetVigorAmount() > 0m || NewsanguoDrunkenMightEffect.GetAmount(Owner) > 0))
+			&& GetAmplifiableAmount(card) > 0m)
 		{
 			Flash();
 		}
@@ -155,14 +157,14 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		int bonusMultiplier = card is null
 			? 0
 			: GetAppliedMultiplier(card, cardPlay);
-		if (dealer != Owner
+		if (card is null || dealer != Owner
 			|| bonusMultiplier <= 0
 			|| !props.IsPoweredAttack())
 		{
 			return 0m;
 		}
 
-		return (GetVigorAmount() + NewsanguoDrunkenMightEffect.GetAmount(Owner)) * bonusMultiplier;
+		return GetAmplifiableAmount(card) * bonusMultiplier;
 	}
 
 	public override async Task AfterCardPlayedLate(
@@ -170,13 +172,16 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 		CardPlay cardPlay)
 	{
 		Data data = GetInternalData<Data>();
-		if (!cardPlay.IsLastInSeries
-			|| !ReferenceEquals(data.ActiveCard, cardPlay.Card))
+		if (!ReferenceEquals(data.ActiveCard, cardPlay.Card))
 		{
 			return;
 		}
 
-		bool spentResource = data.ResourceSpend is { SpentAny: true };
+		data.SpentEnchantment |= SquVigorSnapshot.GetSpentEnchantmentAmount(cardPlay) > 0;
+		if (!cardPlay.IsLastInSeries)
+			return;
+
+		bool spentResource = data.SpentEnchantment || data.ResourceSpend is { SpentAny: true };
 		data.ActiveCard = null;
 		data.ResourceSpend = null;
 		if (spentResource || OnlyFirstAttackThisTurn)
@@ -212,6 +217,7 @@ public sealed class VigorAmplificationPower : ModPowerTemplate
 				: 0;
 	}
 
-	private decimal GetVigorAmount() =>
-		Owner.GetPower<VigorPower>()?.Amount ?? 0m;
+	private decimal GetAmplifiableAmount(CardModel card) =>
+		SquVigorSnapshot.GetAmount(Owner) + SquVigorSnapshot.GetEnchantmentAmount(card)
+			+ NewsanguoDrunkenMightEffect.GetAmount(Owner);
 }

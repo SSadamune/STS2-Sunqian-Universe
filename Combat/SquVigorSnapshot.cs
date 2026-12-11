@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -25,6 +27,31 @@ public static class SquVigorSnapshot
 	public static int GetEnchantmentAmount(CardModel card) =>
 		card.Enchantment is Vigorous { Status: EnchantmentStatus.Normal, Amount: > 0 } vigor
 			? vigor.Amount : 0;
+
+	private sealed record EnchantmentSpend(int Amount);
+	private static readonly ConditionalWeakTable<CardPlay, EnchantmentSpend> EnchantmentSpends = new();
+
+	public static int GetSpentEnchantmentAmount(CardPlay play) =>
+		EnchantmentSpends.TryGetValue(play, out var spend) ? spend.Amount : 0;
+
+	// The native enchantment disables itself after its card resolves, without changing a power.
+	// Key the debit to this individual play so replays and nested attacks cannot claim it twice.
+	[HarmonyPatch(typeof(Vigorous), nameof(Vigorous.AfterCardPlayed))]
+	private static class VigorousSpendPatch
+	{
+		private static void Prefix(Vigorous __instance, CardPlay cardPlay, out int __state) =>
+			__state = ReferenceEquals(cardPlay.Card.Enchantment, __instance)
+				? GetEnchantmentAmount(cardPlay.Card) : 0;
+
+		private static void Postfix(Vigorous __instance, CardPlay cardPlay, int __state)
+		{
+			if (__state > 0 && __instance.Status == EnchantmentStatus.Disabled)
+				EnchantmentSpends.AddOrUpdate(cardPlay, new EnchantmentSpend(__state));
+		}
+	}
+
+	public static int GetCardBonus(Creature creature, CardModel card) =>
+		(int)ApplyBonusPercentage(creature, card, GetAmount(creature) + GetEnchantmentAmount(card));
 
 	/// <summary>
 	/// Returns the Vigor bonus actually granted to this card, including additive percentage
@@ -75,7 +102,7 @@ public static class SquVigorSnapshot
 	/// </summary>
 	public static int GetAmountForCardPreview(CardModel card) =>
 		card.Pile?.Type is PileType.Hand or PileType.Play && card.Owner?.Creature is { } owner
-			? GetEffectiveAmount(owner, card)
+			? GetCardBonus(owner, card)
 			: 0;
 
 	/// <summary>
