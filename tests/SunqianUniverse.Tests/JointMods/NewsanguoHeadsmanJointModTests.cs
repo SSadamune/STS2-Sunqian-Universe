@@ -50,12 +50,15 @@ public sealed class NewsanguoHeadsmanJointModTests : SunqianCombatTestSuite
 		await PlayerCmd.GainEnergy(1, Player);
 		await CardPileCmd.Add(PileType.Hand.GetPile(Player).Cards.ToArray(), PileType.Exhaust);
 		await CardPileCmd.Add(PileType.Draw.GetPile(Player).Cards.ToArray(), PileType.Exhaust);
-		await AddCardToPile<StrikeIronclad>(PileType.Hand);
+		var strike = await AddCardToPile<StrikeIronclad>(PileType.Hand);
 		await ApplyDrunkenMight(4);
-		await CreatureCmd.SetCurrentHp(EnemyAt(0), 20);
+		var victim = EnemyAt(0);
+		await CreatureCmd.SetCurrentHp(victim, 20);
 
-		await Play(await AddToHand<Blitzkrieg>(), EnemyAt(0));
+		await Play(await AddToHand<Blitzkrieg>(), victim);
 
+		Assert.True(victim.IsDead);
+		AssertInPile(strike, PileType.Discard);
 		Assert.Equal(HeadsmanScript.BaseVigor, (int)(Player.Creature.GetPower<VigorPower>()?.Amount ?? 0));
 		Assert.Equal(4, NewsanguoPublicApiInterop.GetDrunkenMight(Player));
 	}

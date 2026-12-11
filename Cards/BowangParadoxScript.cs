@@ -15,6 +15,7 @@ using Squ.Character;
 using Squ.Powers;
 using Squ.Script;
 using Squ.Combat;
+using Squ.Interop;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -41,6 +42,7 @@ public sealed class BowangParadoxScript : ScriptCardTemplate<BowangParadoxAdvanc
 	protected override IEnumerable<IHoverTip> AdditionalScriptHoverTips =>
 	[
 		HoverTipFactory.FromKeyword(SquKeywords.ScriptCollection),
+		..YjcmTinderInterop.HuoGongHoverTips(),
 	];
 
 	public override IEnumerable<CardKeyword> CanonicalKeywords =>

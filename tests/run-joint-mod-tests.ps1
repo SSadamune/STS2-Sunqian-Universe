@@ -61,7 +61,7 @@ Sync-WorkshopMod -SourceDir $NewsanguoDir -ManifestName "newsanguo.json" -Expect
 $RunArgs = @{
     GameDir = $GameDir
     RitsuLibDir = $RitsuLibDir
-    Filter = "JointModTests"
+    Filter = "JointMod"
     TimeoutSeconds = $TimeoutSeconds
     JointModTests = $true
 }

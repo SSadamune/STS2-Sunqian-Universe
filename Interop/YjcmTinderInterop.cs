@@ -18,7 +18,7 @@ internal static class YjcmTinderInterop
 		YjcmPublicApiInterop.IsReady
 		&& YjcmPublicApiInterop.IsHuoGongPower(power);
 
-	public static IEnumerable<IHoverTip> HuoGongHoverTips(PowerModel power)
+	public static IEnumerable<IHoverTip> HuoGongHoverTips()
 	{
 		JointModPresentationMode mode = PresentationMode;
 		if (mode == JointModPresentationMode.HoverOnly)

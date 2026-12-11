@@ -220,6 +220,11 @@ public sealed class SupremeGeneralKeywordSystem : HookedSingletonModel
 		TryGetSupremeGeneralChildWindow(card, cardPlay, out ResolutionWindow window)
 		&& card.Owner == window.RootCard.Owner;
 
+	internal static bool SharesDrunkenMightWithRoot(CardModel card, CardPlay root) =>
+		card.Owner == root.Player
+		&& TryGetSupremeGeneralChildWindow(card, null, out ResolutionWindow window)
+		&& ReferenceEquals(root, window.RootPlay);
+
 	/// <summary>
 	/// Lets a non-damaging Supreme General root card consume Vigor and Drunken Might as though it
 	/// had issued its own powered Attack, then exposes the snapshotted bonuses to its nested

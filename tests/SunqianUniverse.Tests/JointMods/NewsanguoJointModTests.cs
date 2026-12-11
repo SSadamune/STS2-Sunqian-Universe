@@ -178,6 +178,7 @@ public sealed class NewsanguoJointModTests : SunqianCombatTestSuite
     [Fact]
     public async Task Xiliang_savage_keeps_vigor_and_drunken_might_on_the_card()
     {
+        await PlayerCmd.SetEnergy(4, Player);
         await PlayAndActivateScript(await AddToHand<XiliangSavageScript>());
         await ApplyDrunkenMight(4);
         var strike = await AddToHand<StrikeIronclad>();
@@ -190,6 +191,7 @@ public sealed class NewsanguoJointModTests : SunqianCombatTestSuite
     [Fact]
     public async Task Xiliang_savage_retains_scaled_vigor_and_drunken_might_bonuses()
     {
+        await PlayerCmd.SetEnergy(4, Player);
         await PlayAndActivateScript(await AddToHand<XiliangSavageScript>());
         await ApplyPower<CrossTheRiverPower>(Player.Creature, 1);
         await ApplyPower<VigorAmplificationPower>(Player.Creature, 1);
@@ -246,10 +248,12 @@ public sealed class NewsanguoJointModTests : SunqianCombatTestSuite
 		await AddCardToPile<StrikeIronclad>(PileType.Draw);
 		await ApplyPower<KeepVigorPower>(Player.Creature, 2);
 		await ApplyPower<VigorPower>(Player.Creature, 4);
+		await ApplyDrunkenMight(4);
 
 		await Play(await AddToHand<Blitzkrieg>(), EnemyAt(0));
 
 		Assert.Equal(4, (int)(Player.Creature.GetPower<VigorPower>()?.Amount ?? 0));
+		Assert.Equal(4, NewsanguoPublicApiInterop.GetDrunkenMight(Player));
 		Assert.Equal(1, (int)(Player.Creature.GetPower<KeepVigorPower>()?.Amount ?? 0));
 	}
 

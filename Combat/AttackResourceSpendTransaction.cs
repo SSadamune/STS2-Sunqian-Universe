@@ -98,11 +98,17 @@ public sealed class AttackResourceSpendTransaction
 
 		if (amount >= 0m
 			|| cardSource is null
-			|| !_sources.Contains(cardSource)
 			|| !NewsanguoDrunkenMightEffect.IsEffectResource(power, _owner))
 		{
 			return;
 		}
+
+		// A same-owner Supreme General child can post the shared Drunken Might debit
+		// before the root settles at the same half amount, leaving no second debit to record.
+		if (!_sources.Contains(cardSource)
+			&& (power is VigorPower || _openingPlay is null
+				|| !SupremeGeneralKeywordSystem.SharesDrunkenMightWithRoot(cardSource, _openingPlay)))
+			return;
 
 		decimal debit = -amount;
 		if (power is VigorPower)

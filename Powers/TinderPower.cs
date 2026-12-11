@@ -46,7 +46,7 @@ public sealed class TinderPower : ModPowerTemplate
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
 	[
 		HoverTipFactory.FromPower<BurningPower>(),
-		..YjcmTinderInterop.HuoGongHoverTips(this),
+		..YjcmTinderInterop.HuoGongHoverTips(),
 	];
 
 	public override LocString Description
