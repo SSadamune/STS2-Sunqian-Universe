@@ -24,7 +24,7 @@ using STS2RitsuLib.Scaffolding.Content;
 
 namespace Squ.Cards;
 
-/// <summary>迁都：对所有敌人造成伤害，并按本牌实际消耗的活力获得格挡；升级后也获得等量火种。</summary>
+/// <summary>迁都：攻击一名敌人，按本次消耗的活力获得等量格挡和火种。</summary>
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "relocate_capital")]
 public sealed class RelocateCapital : SlightRevisionCardTemplate<BurnCity>
 {
@@ -68,6 +68,7 @@ public sealed class RelocateCapital : SlightRevisionCardTemplate<BurnCity>
 	protected override bool ShouldGlowGoldInternal =>
 		Owner?.Creature is Creature owner
 		&& (SquVigorSnapshot.GetAmount(owner) > 0
+			|| SquVigorSnapshot.GetEnchantmentAmount(this) > 0
 			|| NewsanguoDrunkenMightEffect.ConsumedByAttack(owner) > 0);
 
 	public RelocateCapital()
@@ -80,7 +81,8 @@ public sealed class RelocateCapital : SlightRevisionCardTemplate<BurnCity>
 		ArgumentNullException.ThrowIfNull(cardPlay.Target, nameof(cardPlay.Target));
 		Creature owner = Owner.Creature;
 		int vigorBefore = SquVigorSnapshot.GetAmount(owner);
-		SquSfx.Play(vigorBefore >= HighVigorThreshold
+		int enchantmentVigor = SquVigorSnapshot.GetEnchantmentAmount(this);
+		SquSfx.Play(vigorBefore + enchantmentVigor >= HighVigorThreshold
 			? SquSfx.RelocateCapitalHighVigorEvent
 			: SquSfx.RelocateCapitalEvent);
 
@@ -95,7 +97,7 @@ public sealed class RelocateCapital : SlightRevisionCardTemplate<BurnCity>
 			})
 			.Execute(choiceContext);
 
-		int spent = vigorBefore - SquVigorSnapshot.GetAmount(owner)
+		int spent = Math.Max(0, vigorBefore - SquVigorSnapshot.GetAmount(owner)) + enchantmentVigor
 			+ NewsanguoDrunkenMightEffect.ConsumedByAttack(owner);
 		if (spent <= 0)
 		{

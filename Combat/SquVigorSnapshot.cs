@@ -2,8 +2,10 @@ using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Enchantments;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Powers;
 
@@ -19,6 +21,10 @@ public static class SquVigorSnapshot
 {
 	public static int GetAmount(Creature creature) =>
 		creature.GetPower<VigorPower>() is { Amount: > 0 } vigor ? vigor.Amount : 0;
+
+	public static int GetEnchantmentAmount(CardModel card) =>
+		card.Enchantment is Vigorous { Status: EnchantmentStatus.Normal, Amount: > 0 } vigor
+			? vigor.Amount : 0;
 
 	/// <summary>
 	/// Returns the Vigor bonus actually granted to this card, including additive percentage
