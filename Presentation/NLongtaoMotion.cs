@@ -23,6 +23,8 @@ internal partial class NLongtaoMotion : Node2D
 	private Vector2[] _ghostBody = null!, _bodyUv = null!, _ghostWeapon = null!, _weaponUv = null!;
 	private Sprite2D _sprite = null!;
 	private Polygon2D _torso = null!, _weapon = null!, _rear = null!, _front = null!;
+	private ArmourMesh _armour = null!;
+	private Node2D _shadow = null!;
 	private Polygon2D _rearBoot = null!, _frontBoot = null!, _upperArm = null!, _forearm = null!, _hand = null!;
 	private Node2D _lining = null!;
 	private Node2D _sleeve = null!;
@@ -37,7 +39,7 @@ internal partial class NLongtaoMotion : Node2D
 	private bool _releaseOnAttack;
 
 	internal Vector2? TipPosition => _showing ? _weapon.ToGlobal(Tip) : null;
-	internal Vector2? FacePosition => _showing ? _torso.ToGlobal(new(596, 396)) : null;
+	internal Vector2? FacePosition => _showing ? _torso.ToGlobal(_armour.Face) : null;
 
 	internal static NLongtaoMotion Attach(Sprite2D sprite)
 	{
@@ -51,17 +53,25 @@ internal partial class NLongtaoMotion : Node2D
 		_ink = new(this);
 		Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
 		Position = new(-512, -512);
+		_shadow = new Node2D { ShowBehindParent = true };
+		AddChild(_shadow);
+		_shadow.Draw += () =>
+		{
+			for (int i = 0; i < 8; i++)
+				_shadow.DrawCircle(Vector2.Zero, 150 - i * 13, new(0, 0, 0, .085f));
+		};
 		// Overlap the tops of the boots under the skirt. The angled cut follows the
 		// transparent gap between the cape and the lower end of the spear.
 		_rear = Cut(new(399, 850), new(479, 850), new(479, 931), new(399, 931));
 		_front = Cut(new(501, 850), new(573, 850), new(573, 931), new(501, 931));
 		_rearBoot = Cut(new(380, 912), new(491, 912), new(491, 1024), new(380, 1024));
-		_frontBoot = Cut(new(491, 912), new(615, 912), new(615, 1024), new(491, 1024));
+		_frontBoot = Cut(new(497, 912), new(615, 912), new(615, 1024), new(497, 1024));
 		_sleeve = new Node2D();
 		AddChild(_sleeve);
 		_sleeve.Draw += DrawSleeve;
-		_torso = Cut(new(0, 0), new(650, 0), new(650, 664), new(630, 700), new(630, 872),
-			new(493, 872), new(492, 884), new(0, 884));
+		_armour = new();
+		_torso = Cut(_armour.Vertices);
+		_torso.Polygons = _armour.Cells;
 		// Reveal the cape and side of the cuirass as the near arm lifts. Sample the
 		// adjacent folds and plates of the same texture, behind the moving elbow.
 		_lining = new Node2D();
@@ -76,7 +86,7 @@ internal partial class NLongtaoMotion : Node2D
 		_upperArm = Cut(new(352, 568), new(445, 584), new(426, 660), new(385, 689), new(349, 665), new(339, 627));
 		_forearm = Cut(new(349, 645), new(390, 632), new(421, 646), new(428, 722), new(371, 737));
 		_weapon = Cut(new(650, 0), new(1024, 0), new(1024, 1024), new(623, 1024),
-			new(623, 870), new(630, 700), new(648, 664));
+			new(623, 870), new(630, 700), new(648, 664), new(648, 634), new(668, 602), new(650, 597));
 		_hand = Cut(new(365, 717), new(419, 709), new(436, 743), new(431, 767), new(407, 778),
 			new(379, 773), new(366, 757));
 		_ghostBody = [new(230, 0), new(650, 0), new(650, 664), new(624, 700), new(624, 990), new(230, 990)];
@@ -120,8 +130,10 @@ internal partial class NLongtaoMotion : Node2D
 	internal void Aim(Vector2 target)
 	{
 		if (_move != Gesture.Dash) return;
-		// Limit the dash by the distance to the actual target in sprite pixels.
-		_advance = Mathf.Clamp((_sprite.ToLocal(target).X - 1020) / 544, .18f, 2.1f);
+		// Keep the head to the left of the card shown at the centre during auto-play.
+		float leftEdge = GetViewportRect().GetCenter().X - 157;
+		float room = (_sprite.GetGlobalTransformWithCanvas().AffineInverse() * new Vector2(leftEdge, 0)).X;
+		_advance = SpearPose.DashScale(_sprite.ToLocal(target).X, room);
 	}
 
 	internal void Charge(float duration, bool releaseOnAttack)
@@ -141,7 +153,7 @@ internal partial class NLongtaoMotion : Node2D
 		{
 			if (_releaseOnAttack) Play(_move, _light);
 		}
-		else if (_elapsed > .18f && trigger == "Attack")
+		else if (_elapsed >= SpearPose.Contact && trigger == "Attack")
 		{
 			bool chaining = _elapsed < SpearPose.Duration;
 			Gesture next = !chaining ? Gesture.Thrust : _move switch
@@ -153,7 +165,7 @@ internal partial class NLongtaoMotion : Node2D
 			};
 			Play(next, chaining ? _light : Motif.Spear.Tint());
 		}
-		else if (_elapsed > .18f && trigger is "Cast" or "PowerUp") Play(Gesture.Invoke, Motif.Fan.Tint());
+		else if (_elapsed >= SpearPose.Contact && trigger is "Cast" or "PowerUp") Play(Gesture.Invoke, Motif.Fan.Tint());
 	}
 
 	public override void _Process(double delta)
@@ -179,7 +191,7 @@ internal partial class NLongtaoMotion : Node2D
 			var crouch = new SpearPose(new(-35, 41), .075f, new(15, -19),
 				1.04f + Mathf.Sin(_time * 7) * .03f, 68);
 			_pose = SpearPose.Mix(_start, crouch, Mathf.SmoothStep(0, .32f, _chargeTime));
-			Apply(_pose);
+			Apply(_pose, (float)delta);
 			QueueRedraw();
 			if (_chargeTime >= _charge) Play(_move, _light);
 			return;
@@ -188,16 +200,21 @@ internal partial class NLongtaoMotion : Node2D
 		_elapsed += (float)delta * StagePlayback.Speed;
 		var idle = SpearPose.Idle(_time);
 		_pose = moving ? Sample(_elapsed) : idle;
-		Apply(_pose);
+		Apply(_pose, (float)delta);
 		if (moving) QueueRedraw();
 	}
 
 	private SpearPose Sample(float time) =>
 		SpearPose.Sample(_move, time, _start, SpearPose.Idle(_time), _advance);
 
-	private void Apply(SpearPose p)
+	private void Apply(SpearPose p, float delta)
 	{
 		Position = p.Travel - new Vector2(512, 512);
+		_shadow.Position = new(493 + p.Step * .5f, 963 - p.Travel.Y);
+		_shadow.Scale = new(1.1f + p.Step * .002f, .2f);
+		_shadow.Modulate = new(Colors.White, Mathf.Clamp(1 + p.Travel.Y * .005f, .35f, 1));
+		_armour.Update(p, _time, delta);
+		_torso.Polygon = _armour.Vertices;
 		var stride = new Vector2(p.Step, -p.Lift);
 		_rear.Transform = Leg(435, p.Hip, Vector2.Zero);
 		_front.Transform = Leg(538, p.Hip, stride);
@@ -270,7 +287,9 @@ internal partial class NLongtaoMotion : Node2D
 		{
 			// Draw behind the weapon. Sample the same curved tip path as the blade.
 			Vector2 prev = tip;
-			Vector2 edge = (Tip - Grip).Rotated(_pose.Spear).Normalized() * 90;
+			// At a reversal both sides meet at a point, avoiding a square cap on the arc.
+			Vector2 edge = Vector2.Zero;
+			Vector2 direction = Vector2.Zero;
 			for (int i = 1; i <= 24; i++)
 			{
 				float sampleTime = Mathf.Max(0, _elapsed - i * .004f);
@@ -278,8 +297,12 @@ internal partial class NLongtaoMotion : Node2D
 				Vector2 point = Around(Waist, p.Lean, Waist + p.Hip) * Grip + p.Reach +
 					(Tip - Grip).Rotated(p.Spear) + p.Travel - _pose.Travel;
 				float fade = (1 - i / 25f) * Mathf.SmoothStep(0, .055f, sampleTime);
-				Vector2 next = (Tip - Grip).Rotated(p.Spear).Normalized() * 90 * fade;
-				if (point.DistanceSquaredTo(prev) < .01f) break;
+				Vector2 segment = point - prev;
+				if (segment.LengthSquared() < .01f) continue;
+				if (segment.Dot(direction) < 0) edge = Vector2.Zero;
+				direction = segment;
+				float speed = Mathf.SmoothStep(0, 12, segment.Length());
+				Vector2 next = (Tip - Grip).Rotated(p.Spear).Normalized() * (90 * fade * speed);
 				_ink.Ribbon(prev, point, edge, next, new(_light, alpha * .75f * fade));
 				_ink.Ribbon(prev, point, edge * .13f, next * .13f, new(Colors.FloralWhite, alpha * fade));
 				prev = point;
@@ -344,5 +367,58 @@ internal partial class NLongtaoMotion : Node2D
 		_charge = 0;
 		_elapsed = SpearPose.Duration;
 		if (GodotObject.IsInstanceValid(_sprite)) _sprite.SelfModulate = _original;
+	}
+}
+
+/// <summary>A continuous UV grid keeps the neck and cape attached while the helmet tracks the target.</summary>
+internal sealed class ArmourMesh
+{
+	private readonly Vector2[] _rest;
+	internal readonly Vector2[] Vertices;
+	internal readonly Godot.Collections.Array Cells = new();
+	internal Vector2 Face { get; private set; }
+	private float _previous, _drag;
+
+	internal ArmourMesh()
+	{
+		int[] columns = [0, 278, 330, 384, 492, 590, 650];
+		int[] rows = [0, 171, 332, 440, 488, 574, 664, 700, 795, 872, 884];
+		// The final row stops at the slit between the legs.
+		int stride = columns.Length;
+		_rest = new Vector2[(rows.Length - 1) * stride + 5];
+		for (int i = 0; i < _rest.Length; i++)
+		{
+			int x = columns[i % stride], y = rows[i / stride];
+			_rest[i] = new(y >= 700 ? Mathf.Min(630, x) : x, y);
+			if (i >= stride && i % stride != 0)
+				Cells.Add(new int[] { i - stride - 1, i - stride, i, i - 1 });
+		}
+		Vertices = (Vector2[])_rest.Clone();
+	}
+
+	internal void Update(SpearPose pose, float time, float delta)
+	{
+		float x = pose.Travel.X + pose.Hip.X + pose.Lean * 360;
+		float wind = Mathf.Clamp((x - _previous) / Mathf.Max(.001f, delta) * .022f, -34, 76);
+		_previous = x;
+		_drag = Mathf.Lerp(_drag, wind, 1 - Mathf.Exp(-delta * 17));
+		float nod = -.42f * pose.Lean + .009f * Mathf.Sin(time * 2.4f - 1.2f);
+		Vector2 neck = new(498, 467);
+		var tilt = new Transform2D(nod, neck - neck.Rotated(nod));
+		Face = tilt * new Vector2(596, 396);
+		for (int i = 0; i < Vertices.Length; i++)
+		{
+			var v = _rest[i];
+			var point = v.Lerp(tilt * v, 1 - Mathf.SmoothStep(431, 521, v.Y));
+			if (v.X < 384)
+			{
+				float cloth = Mathf.SmoothStep(632, 884, v.Y);
+				float hair = Mathf.SmoothStep(154, 551, v.Y) * (1 - Mathf.SmoothStep(574, 663, v.Y));
+				float weight = (cloth + hair * .65f) * (1 - Mathf.SmoothStep(278, 384, v.X));
+				point.X -= weight * (_drag + 9 * Mathf.Sin(time * 3.3f - v.Y * .013f));
+				point.Y -= weight * Mathf.Abs(_drag) * .46f;
+			}
+			Vertices[i] = point;
+		}
 	}
 }

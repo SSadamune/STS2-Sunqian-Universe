@@ -31,6 +31,9 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			0.012f * Mathf.Sin(time * 2.4f - 0.65f), 0);
 	}
 
+	internal static float DashScale(float targetX, float cardEdgeX) =>
+		Mathf.Clamp(Mathf.Min(targetX - 1020, cardEdgeX - 375) / 544, .18f, 2.1f);
+
 	internal static SpearPose Mix(SpearPose a, SpearPose b, float t) =>
 		new(a.Hip.Lerp(b.Hip, t), Mathf.Lerp(a.Lean, b.Lean, t), a.Reach.Lerp(b.Reach, t),
 			Mathf.Lerp(a.Spear, b.Spear, t), Mathf.Lerp(a.Step, b.Step, t),
@@ -74,8 +77,8 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		follow = follow with { Travel = new(Mathf.Max(carry, follow.Travel.X * advance), follow.Travel.Y) };
 		if (seconds < WindUp) return Mix(start, wind, Ease(seconds / WindUp));
 		if (seconds < Contact) return Mix(wind, hit, Ease((seconds - WindUp) / (Contact - WindUp)));
-		if (seconds < .255f) return Mix(hit, follow, Ease((seconds - Contact) / (.255f - Contact)));
-		float recover = Ease((seconds - .255f) / (Duration - .255f));
+		if (seconds < Follow) return Mix(hit, follow, Ease((seconds - Contact) / (Follow - Contact)));
+		float recover = Ease((seconds - Follow) / (Duration - Follow));
 		var pose = Mix(follow, idle, recover);
 		// Push off the front foot on withdrawal, then settle. Both feet end exactly at rest.
 		float spring = recover * (1 - recover) * 4;
@@ -83,9 +86,10 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			Lift = pose.Lift + follow.Step * .23f * spring };
 	}
 
-	internal const float WindUp = .067f;
-	internal const float Contact = .155f;
-	internal const float Duration = .56f;
+	internal const float WindUp = .098f;
+	internal const float Contact = .195f;
+	private const float Follow = .29f;
+	internal const float Duration = .63f;
 	private static readonly SpearPose LowGuard = new(new(-28, 39), .035f, new(-25, -17), .96f, 32, default, 42);
 	private static readonly SpearPose DrawBack = new(new(-12, 10), -.029f, new(6, -19), .09f, 6);
 	private static float Ease(float t) => Mathf.SmoothStep(0, 1, t);

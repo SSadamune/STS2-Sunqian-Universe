@@ -69,6 +69,16 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public void Dash_respects_both_the_target_and_the_centre_card()
+    {
+        float room = SpearPose.DashScale(3000, 1300);
+        Assert.InRange(room * 544 + 375, 1299.9f, 1300.1f);
+        Assert.True(SpearPose.DashScale(1390, 1300) < room);
+        Assert.InRange(SpearPose.DashScale(0, -1), 0, .2f);
+        Assert.Equal(2.1f, SpearPose.DashScale(9000, 9000));
+    }
+
+    [Fact]
     public void Fully_blocked_attacks_spark_instead_of_showing_a_damaging_hit()
     {
         foreach (var card in ModelDb.AllCards.Where(CardMotif.Owns))
