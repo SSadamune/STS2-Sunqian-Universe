@@ -18,6 +18,7 @@ internal readonly struct SoldierPose
 
 	// The right hand closes over the haft before the step. Keep its
 	// silhouette through the passing elbow and the return to two hands.
+	internal bool RearGrip => _palm >= .64f;
 	internal bool ThrustGrip => _catchTurn > 0 && _overhead == 0;
 
 	// The thumb runs towards the blade. With the forearm pointing right

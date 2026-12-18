@@ -612,6 +612,14 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True(hit.RightHand.X - hit.RightShoulder.X > 240);
         Assert.InRange(MathF.Abs(hit.RightHand.Y - hit.RightShoulder.Y), 0, 9);
         Assert.True(hit.RightHand.Y > hit.Elbow(true).Y);
+        // The left hand is seen from the back once the shaft emerges
+        // past the far shoulder, including the first half of recovery.
+        for (int i = 120; i <= 400; i++)
+        {
+            var rear = SoldierStage.GripAt(At(i * .001f), false);
+            Assert.Equal(SoldierStage.Grasp.RearBack, rear.Cel);
+            Assert.False(rear.Mirror);
+        }
         for (int i = 1; i <= 630; i++)
         {
             var before = At((i - 1) * .001f);

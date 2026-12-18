@@ -399,12 +399,12 @@ internal sealed class SoldierStage
 	// The palm rotates about the actual haft. Its radial direction is
 	// determined before projection, including when we see past the fist
 	// straight down the forearm. Keep the thumb end fixed through guard.
-	internal enum Grasp { Palm, Back, AlongPalm, AlongBack, Knuckles }
+	internal enum Grasp { Palm, Back, AlongPalm, AlongBack, Knuckles, RearBack }
 
-	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right, bool Thrust)
+	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right, bool Thrust, bool Rear)
 	{
 		internal bool Lengthwise => Thrust || Reach > .77f && Arm.Dot(Axis) > .72f && Abs(Facing) > .22f;
-		internal Grasp Cel => Thrust ? Grasp.AlongBack : Lengthwise
+		internal Grasp Cel => Rear ? Grasp.RearBack : Thrust ? Grasp.AlongBack : Lengthwise
 			? (Facing >= 0 ? Grasp.AlongPalm : Grasp.AlongBack)
 			: Abs(Facing) < .51f || Abs(Arm.Cross(Axis)) < .44f ? Grasp.Knuckles
 			: Facing > 0 ? Grasp.Palm : Grasp.Back;
@@ -428,7 +428,7 @@ internal sealed class SoldierStage
 		var axis = (Project(hand + body.Axis * 10) - pos).Normalized();
 		var forearm = (hand - elbow).Normalized();
 		float facing = body.GripNormal(right).Dot(TowardEye(hand));
-		return new(axis, arm, forearm.Dot(body.Axis), facing, right, right && body.ThrustGrip);
+		return new(axis, arm, forearm.Dot(body.Axis), facing, right, right && body.ThrustGrip, !right && body.RearGrip);
 	}
 
 	// Mirror *across* the pole. Flipping a world-space axis instead
@@ -516,7 +516,7 @@ internal sealed class SoldierStage
 			// Plant the wrist against the bracer, then extend the fingers
 			// vertically as the palm heel drives along the line of attack.
 			float spread = 2 * SmoothStep(.42f, .78f, _pose.Palm);
-			float tilt = Lerp(.63f + wrist * .45f, .055f, SmoothStep(.42f, .92f, _pose.Palm));
+			float tilt = Lerp(.42f + wrist * .32f, .025f, SmoothStep(.42f, .92f, _pose.Palm));
 			_canvas.DrawSetTransformMatrix(new Transform2D(tilt - Pi / 2, Vector2.One * scale * .88f, 0, pos)
 				.TranslatedLocal(new Vector2(-48, -26)));
 			_canvas.DrawTextureRectRegion(Art.Grasp, new Rect2(0, 0, 160, 96), new Rect2(Round(spread) * 640, 384, 640, 384));
