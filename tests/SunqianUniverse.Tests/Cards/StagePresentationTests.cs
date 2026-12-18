@@ -110,8 +110,18 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
                 var shoulder = right ? body.RightShoulder : body.LeftShoulder;
                 var hand = right ? body.RightHand : body.LeftHand;
                 var ankle = right ? body.RightAnkle : body.LeftAnkle;
-                Assert.Equal(133, shoulder.DistanceTo(body.Elbow(right)), 2);
-                Assert.Equal(133, hand.DistanceTo(body.Elbow(right)), 2);
+                var upper = shoulder.DistanceTo(body.Elbow(right));
+                var lower = hand.DistanceTo(body.Elbow(right));
+                if (move == Gesture.Slam && sample.Overhead > 0)
+                {
+                    Assert.InRange(upper, 132.99f, 205f);
+                    Assert.InRange(MathF.Abs(upper - lower), 0, .001f);
+                }
+                else
+                {
+                    Assert.Equal(133, upper, 2);
+                    Assert.Equal(133, lower, 2);
+                }
                 Assert.Equal(127, body.Socket(right).DistanceTo(body.Knee(right)), 2);
                 Assert.Equal(127, ankle.DistanceTo(body.Knee(right)), 2);
             }
@@ -187,15 +197,6 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         var plant = SpearPose.Sample(Gesture.Thrust, SpearPose.Contact - .015f, default, default);
         Assert.Equal(0, plant.RearLift);
         Assert.True(hit.Tip.X - plant.Tip.X > 40);
-        foreach (Gesture move in new[] { Gesture.Brace, Gesture.Recoil })
-        {
-            var guard = SpearPose.Sample(move, SpearPose.Contact, default, default);
-            Assert.Equal(1, guard.Hold);
-            var block = new SoldierPose(guard);
-            Assert.True(block.LeftHand.Y > block.RightHand.Y + 100);
-            Assert.True(block.LeftHand.X > block.RightHand.X + 100);
-            Assert.True(block.RightHand.IsEqualApprox(block.Shaft(-202)));
-        }
         var cast = SpearPose.Sample(Gesture.Invoke, SpearPose.Contact, default, default);
         Assert.Equal(1, cast.Palm);
         Assert.Equal(0, cast.Hold);
@@ -203,6 +204,73 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True(spell.RightHand.X > spell.RightShoulder.X + 210);
         Assert.True(spell.Skull.Z.X > .9f && spell.Torso.Z.X > .9f);
         Assert.True(spell.LeftHand.IsEqualApprox(spell.Grip));
+    }
+
+    [Fact]
+    public void Resting_soldier_breathes_with_a_loose_arm_and_both_boot_soles_and_spear_planted()
+    {
+        var first = new SoldierPose(SpearPose.Idle(0));
+        for (int i = 1; i <= 60; i++)
+        {
+            var body = new SoldierPose(SpearPose.Idle(i * .05f));
+            Assert.True(body.RightAnkle.IsEqualApprox(first.RightAnkle));
+            Assert.True(body.LeftAnkle.IsEqualApprox(first.LeftAnkle));
+            Assert.Equal(0, body.Shaft(-343).Y, 3);
+            Assert.True(body.Shaft(-343).DistanceTo(first.Shaft(-343)) < .01f);
+            Assert.InRange(MathF.Abs(body.RightHand.X - body.RightShoulder.X), 0, 20);
+            Assert.True(body.RightHand.Y < body.Hip.Y - 70);
+            Assert.InRange(MathF.Abs(body.Knee(true).X - body.RightAnkle.X), 0, 20);
+            Assert.InRange(MathF.Abs(body.Knee(false).X - body.LeftAnkle.X), 0, 20);
+        }
+        Assert.True(new SoldierPose(SpearPose.Idle(.65f)).Neck.Y > first.Neck.Y + 3);
+    }
+
+    [Fact]
+    public void Guard_catches_on_the_middle_of_the_haft_and_yields_before_the_hips()
+    {
+        static SoldierPose At(Gesture move, float time) =>
+            new(SpearPose.Sample(move, time, SpearPose.Idle(0), SpearPose.Idle(1)));
+        foreach (var move in new[] { Gesture.Brace, Gesture.Recoil })
+        for (int i = 0; i <= 40; i++)
+        {
+            var body = At(move, SpearPose.WindUp + (SpearPose.Follow - SpearPose.WindUp) * i / 40);
+            // The rear hand crosses X = 0. Compare absolute registration in
+            // art pixels instead of using component-relative float epsilon.
+            Assert.InRange(body.LeftHand.DistanceTo(body.Shaft(260)), 0, .001f);
+            Assert.InRange(body.RightHand.DistanceTo(body.Shaft(-46)), 0, .001f);
+            Assert.True(body.LeftHand.Y > body.RightHand.Y + 225);
+            Assert.True(body.LeftHand.X > body.RightHand.X + 100);
+            Assert.True(body.RightHand.Y < body.Hip.Y + 110 && body.LeftHand.Y > body.Neck.Y);
+            Assert.True(body.Shaft(-343).Y > 0 && body.Shaft(-343).X < body.Hip.X);
+            Assert.True(body.Shaft(SpearPose.Blade).Y > body.Head.Y);
+        }
+        var ready = At(Gesture.Recoil, SpearPose.WindUp);
+        var caught = At(Gesture.Recoil, SpearPose.WindUp + .035f);
+        Assert.True(caught.RightHand.X < ready.RightHand.X - 35);
+        Assert.True(caught.Hip.X > ready.Hip.X - 10);
+        Assert.True(At(Gesture.Brace, SpearPose.Contact).Hip.X > ready.Hip.X + 20);
+    }
+
+    [Fact]
+    public void Slam_takes_both_hands_over_the_crown_and_the_blade_behind_the_back()
+    {
+        var sweep = SpearPose.Sample(Gesture.Sweep, SpearPose.Follow, default, default);
+        foreach (var start in new[] { SpearPose.Idle(1), SpearPose.Charge, sweep })
+        {
+            SoldierPose At(float time) => new(SpearPose.Sample(Gesture.Slam, time, start, default));
+            var apex = At(SpearPose.WindUp);
+            Assert.True(apex.LeftHand.Y > apex.Head.Y + 215);
+            Assert.True(apex.RightHand.Y > apex.Head.Y + 215);
+            Assert.True(apex.Shaft(SpearPose.Blade).X < apex.Head.X - 500);
+            Assert.True(At(SpearPose.WindUp + .02f).Axis.X < 0);
+            for (int i = 0; i <= 80; i++)
+            {
+                var body = At(SpearPose.WindUp + (SpearPose.Contact - SpearPose.WindUp) * i / 80);
+                Assert.True(body.LeftHand.IsEqualApprox(body.Grip));
+                Assert.True(body.RightHand.IsEqualApprox(body.Shaft(-202)));
+                Assert.True((body.Grip - body.Head).Slide(body.Axis).Length() > 175);
+            }
+        }
     }
 
     [Fact]

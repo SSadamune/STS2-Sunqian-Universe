@@ -14,6 +14,7 @@ internal sealed class SoldierStage
 	private static readonly Basis View = new(Vector3.Right, -.105f);
 	private static readonly Vector3 Focus = new(300, 460, 0);
 	private static readonly Vector2 Centre = new(800, 509);
+	private static readonly Vector2 CanvasCentre = new(782, 322);
 	private readonly Node2D _canvas;
 	private readonly Texture2D _weapon;
 	private SoldierPose _body;
@@ -59,7 +60,7 @@ internal sealed class SoldierStage
 		_weapon = weapon;
 		var viewport = new SubViewport
 		{
-			Size = new(1152, 800),
+			Size = new(1152, 874),
 			TransparentBg = true,
 			Disable3D = true,
 			RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible
@@ -68,12 +69,12 @@ internal sealed class SoldierStage
 		_canvas = new Node2D
 		{
 			Scale = Vector2.One * .5f,
-			Position = ((Vector2)viewport.Size - Centre) * .5f,
+			Position = ((Vector2)viewport.Size - CanvasCentre) * .5f,
 			TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps
 		};
 		viewport.AddChild(_canvas);
 		_canvas.Draw += Draw;
-		Illustration = new Sprite2D { Texture = viewport.GetTexture(), Position = Centre, Scale = Vector2.One * 2 };
+		Illustration = new Sprite2D { Texture = viewport.GetTexture(), Position = CanvasCentre, Scale = Vector2.One * 2 };
 		parent.AddChild(Illustration);
 	}
 
@@ -116,6 +117,9 @@ internal sealed class SoldierStage
 		bool farPole = _body.Grip.Z < -10 && _pose.Hold < .3f;
 		bool hideButt = _pose.Pass > .54f;
 		if (back < 1) Cape(1 - back * back);
+		// The far wrist must pass in front of the trailing plume when
+		// both fists clear the helmet.
+		if (_pose.Overhead > 0) Head(plumeOnly: true);
 		Arm(!rightNear, false);
 		if (farPole) Pole();
 		bool farHand = farPole || _pose.Pass > .15f && _body.LeftHand.Z < -45;
@@ -201,25 +205,36 @@ internal sealed class SoldierStage
 		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(_body.Neck), new(131, 108), Roll(_body.Torso));
 		Turn(Chest, Abs(yaw), hip, new(SignNonZero(yaw) * width, 267), Roll(_body.Torso), .88f);
 		var near = yaw < 0 ? _body.LeftShoulder : _body.RightShoulder;
+		if (_pose.Overhead > 0)
+		{
+			var underarm = _body.Hip + _body.Torso * new Vector3(-107, 166, 0);
+			Limb(new(900, 29, 282, 366), underarm, near, 137, 56, 51, .94f);
+		}
 		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(near), new(141, 125), Roll(_body.Torso));
 	}
 
 	private static float SignNonZero(float x) => x < 0 ? -1 : 1;
 
-	private void Head()
+	private void Head(bool plumeOnly = false)
 	{
 		float yaw = Yaw(_body.Skull);
 		Vector2 pos = Project(_body.Head);
 		float angle = Roll(_body.Skull);
 		float turn = Sin(yaw);
 		// The plume attaches to the skull, independent of the drawing index.
-		Vector2 pin = pos + new Vector2(-10 * turn, -217).Rotated(angle);
+		float tuck = 1 - .105f * _pose.Overhead;
+		Vector2 pin = pos + new Vector2(-10 * turn, -217).Rotated(angle) * tuck;
+		if (plumeOnly || _pose.Overhead == 0) Plume(pin, pos, turn);
+		if (!plumeOnly) Turn(Faces, yaw, pin, new Vector2((336 - 19 * turn) * 1.22f, 409) * tuck, angle, .027f);
+	}
+
+	private void Plume(Vector2 pin, Vector2 pos, float turn)
+	{
 		Vector2 drift = (_crest - pos - _pose.Travel).LimitLength(134);
 		Vector2 trail = new(-118 - 32 * turn + drift.X + 13 * Sin(_time * 3),
 			509 - 116 * _pose.Pass - .6f * drift.Length() + drift.Y * .35f);
 		Vector2 start = pin - trail * .15f - new Vector2(3, 0);
 		Cloth(new(908, 791, 259, 444), start, start + trail, 268, .74f, .32f, -36);
-		Turn(Faces, yaw, pin, new((336 - 19 * turn) * 1.22f, 409), angle, .027f);
 	}
 
 	private void Cape(float opacity)
@@ -276,11 +291,16 @@ internal sealed class SoldierStage
 	{
 		var knee = _body.Knee(right);
 		var foot = right ? _body.RightAnkle : _body.LeftAnkle;
-		float shade = right ? 1 : .83f;
-		Limb(new(899, 13, 284, 401), _body.Socket(right), knee, 130, 49, 51, shade);
+		float rest = _pose.Rest;
+		float shade = right ? 1 : .83f + .1f * rest;
+		Limb(new(899, 13, 284, 401), _body.Socket(right), knee, 130 + 13 * rest, 49, 51, shade);
 		float lift = right ? _pose.RearLift : _pose.Lift;
-		Stamp(Art.Limbs, new(461, 486, 335, 288), Project(foot), new(136, 87), lift * .003f, .31f, .49f, shade);
+		// In the relaxed stance the trouser folds hang over the greaves
+		// and the far boot stands flat just behind the near sole.
+		var boot = Project(foot) + Vector2.Down * (right ? 0 : 13 * rest);
 		Limb(new(112, 432, 215, 386), knee, foot, 103, 43, 27, shade);
+		Stamp(Art.Limbs, new(461, 486, 335, 288), boot, new(136 - 17 * rest, 87 + 12 * rest),
+			lift * .003f, .31f, .49f, shade);
 	}
 
 	private void Arm(bool right, bool front)
@@ -289,8 +309,11 @@ internal sealed class SoldierStage
 		var shoulder = right ? _body.RightShoulder : _body.LeftShoulder;
 		var elbow = _body.Elbow(right);
 		float shade = shoulder.Z < 0 ? .86f : 1;
-		if (!front)
-			Limb(new(85, 15, 266, 396), shoulder, elbow, 142, 68, 47, shade, -.21f);
+		bool raised = right && _pose.Overhead > .29f;
+		if (front == raised)
+		{
+			Limb(new(85, 15, 266, 396), shoulder, elbow, 142, 68, 47, shade, -.21f * (1 - _pose.Overhead));
+		}
 		if (front == (hand.Z > 0 || elbow.Z > 0 || _pose.Sweep > .5f && hand.Z > -85))
 			Limb(new(519, 12, 210, 403), elbow, hand, 99, 53, 23, Max(shade, .91f));
 	}

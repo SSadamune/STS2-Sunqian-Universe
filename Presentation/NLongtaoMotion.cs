@@ -232,7 +232,7 @@ internal partial class NLongtaoMotion : Node2D
 		_foot = SoldierStage.Project((_move == Gesture.Thrust ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
 		_face = SoldierStage.Project(body.Head + body.Skull * new Vector3(0, -85, 141));
 		_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
-			(p.Palm > 0 || _move == Gesture.Slam || _move == Gesture.Sweep);
+			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Brace or Gesture.Recoil);
 		if (_frontLight.Visible) _frontLight.QueueRedraw();
 	}
 
@@ -250,6 +250,8 @@ internal partial class NLongtaoMotion : Node2D
 			DrawFootfall();
 		if (_elapsed is < .022f or >= .32f || _move == Gesture.Recoil) return;
 		float alpha = Mathf.Sin((_elapsed - .022f) * Mathf.Pi / .298f);
+		if (_move == Gesture.Slam)
+			alpha *= .24f + .76f * Mathf.SmoothStep(SpearPose.WindUp, .157f, _elapsed);
 		Vector2 tip = _pose.Tip;
 		if (_move is Gesture.Invoke or Gesture.Brace or Gesture.Sweep) return;
 		if (_move is Gesture.Thrust or Gesture.RisingCut && _elapsed < SpearPose.WindUp) return;
@@ -270,12 +272,15 @@ internal partial class NLongtaoMotion : Node2D
 			for (int i = 1; i <= 24; i++)
 			{
 				float sampleTime = Mathf.Max(0, _elapsed - i * .004f);
-				if (sampleTime < SpearPose.WindUp && _move is Gesture.Thrust or Gesture.RisingCut) break;
+				if (sampleTime < SpearPose.WindUp && (_move is Gesture.Thrust or Gesture.RisingCut ||
+					_move == Gesture.Slam && _elapsed >= SpearPose.WindUp)) break;
 				var p = Sample(sampleTime);
 				var body = new SoldierPose(p);
 				Vector2 blade = SoldierStage.Project(body.Shaft(SpearPose.Blade));
 				Vector2 point = blade + p.Travel - _pose.Travel;
 				float fade = (1 - i / 25f) * Mathf.SmoothStep(0, .055f, sampleTime);
+				if (_move == Gesture.Slam && _elapsed >= SpearPose.WindUp)
+					fade *= Mathf.SmoothStep(SpearPose.WindUp, SpearPose.WindUp + .028f, sampleTime);
 				Vector2 segment = point - prev;
 				if (segment.LengthSquared() < .01f) continue;
 				if (segment.Dot(direction) < 0) edge = Vector2.Zero;
@@ -292,9 +297,32 @@ internal partial class NLongtaoMotion : Node2D
 		_ink.Spark(tip, 55 * alpha, new(Colors.White, alpha), _elapsed * 4 + .8f);
 	}
 
+	private void DrawParry()
+	{
+		float age = (_elapsed - SpearPose.WindUp) / (SpearPose.Follow - SpearPose.WindUp);
+		bool recoil = _move == Gesture.Recoil;
+		float flash = recoil ? 1 - age : Mathf.Sin(age * Mathf.Pi);
+		var body = new SoldierPose(_pose);
+		Vector2 a = SoldierStage.Project(body.RightHand), b = SoldierStage.Project(body.LeftHand);
+		Vector2 catchPoint = a.Lerp(b, .58f);
+		_frontInk.Taper(a, b, 24 * flash, new(_light, .79f * flash), .58f);
+		_frontInk.Spark(catchPoint, (recoil ? 116 : 62) * flash, new(Colors.White, flash), (b - a).Angle());
+		if (recoil)
+		{
+			for (int i = 0; i < 6; i++)
+			{
+				Vector2 ray = Vector2.FromAngle(-1.25f + i * .43f);
+				Vector2 point = catchPoint + ray * (Mathf.Sqrt(age) * (155 + i % 3 * 58));
+				_frontInk.Taper(point - ray * 66 * flash, point, 8 * flash, new(_light, flash));
+			}
+		}
+	}
+
 	private void DrawForeground()
 	{
 		if (!StagePlayback.Effects) return;
+		if (_move is Gesture.Brace or Gesture.Recoil && _elapsed >= SpearPose.WindUp && _elapsed < SpearPose.Follow)
+			DrawParry();
 		if (_pose.Palm > .55f)
 		{
 			float strength = Mathf.SmoothStep(.55f, 1, _pose.Palm);

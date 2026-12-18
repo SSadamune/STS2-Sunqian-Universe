@@ -11,7 +11,7 @@ internal enum Gesture { Thrust, Sweep, Volley, Brace, Invoke, Flourish, Recoil, 
 internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach, float Spear, float Step,
 	Vector2 Travel = default, float Lift = 0, float Hold = 0, float Yaw = 0,
 	float Turn = 0, float Pass = 0, float RearStep = 0, float RearLift = 0, float Palm = 0, float Sweep = 0,
-	float Crouch = 0)
+	float Crouch = 0, float Rest = 0, float Breath = 0, float Overhead = 0, float Block = 0)
 {
 	internal static Gesture For(CardModel card) => card switch
 	{
@@ -30,8 +30,13 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	internal static SpearPose Idle(float time)
 	{
 		float breath = Mathf.Sin(time * 2.4f);
-		return new(new(0, 4 * breath), 0.004f * breath, new(0, 3 * breath),
-			0.012f * Mathf.Sin(time * 2.4f - 0.65f), 0);
+		// Let the fingers ride the planted spear. Breathe from the chest
+		// without pumping the knees or lifting the ferrule off the ground.
+		float sway = Mathf.Sin(time * 2.4f - .65f);
+		float angle = .009f * sway;
+		var grip = Vector2.FromAngle(angle - Level) * 343;
+		return new(new(-5 + 2 * sway, -12), .012f + .006f * breath,
+			new Vector2(146, Ground) + grip - new Vector2(184, 638), angle, 0, Rest: 1, Breath: 4 * breath);
 	}
 
 	internal static float DashScale(float targetX, float cardEdgeX) =>
@@ -68,7 +73,9 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			Mathf.Lerp(a.Turn, b.Turn, t), Mathf.Lerp(a.Pass, b.Pass, t),
 			Mathf.Lerp(a.RearStep, b.RearStep, t), Mathf.Lerp(a.RearLift, b.RearLift, t),
 			Mathf.Lerp(a.Palm, b.Palm, t), Mathf.Lerp(a.Sweep, b.Sweep, t),
-			Mathf.Lerp(a.Crouch, b.Crouch, t));
+			Mathf.Lerp(a.Crouch, b.Crouch, t), Mathf.Lerp(a.Rest, b.Rest, t),
+			Mathf.Lerp(a.Breath, b.Breath, t), Mathf.Lerp(a.Overhead, b.Overhead, t),
+			Mathf.Lerp(a.Block, b.Block, t));
 
 	internal const float Level = 1.446f;
 	internal const float Blade = 627;
@@ -106,15 +113,15 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			Gesture.RisingCut => (new SpearPose(new(-23, 51), .15f, new(-7, 87), 1.8f, 0, Hold: 1),
 				new SpearPose(new(24, 16), .06f, new(60, -12), 1.23f, 0, Hold: 1),
 				new SpearPose(new(16, -12), -.172f, new(-20, -181), .31f, 0, Hold: 1)),
-			Gesture.Slam => (new SpearPose(new(8, -9), -.16f, new(-52, -180), .36f, 82, new(0, -182), 59, 1,
-					Turn: .25f, RearLift: 23),
+			Gesture.Slam => (new SpearPose(new(8, -9), -.445f, new(-52, -180), Level - 2.89f, 103, new(0, -211), 112, 1,
+					Turn: .54f, RearLift: 34, Overhead: 1),
 				Land, Land with { Hip = new(121, 158), Lean = 1.15f }),
 			Gesture.Volley => (DrawBack, new SpearPose(new(21, 7), .074f, new(92, -67), .78f, 34, Hold: .9f),
 				new SpearPose(new(9, 5), .03f, new(61, -51), .55f, 30, Hold: .7f)),
-			Gesture.Brace => (Guard, Guard with { Hip = new(-16, 32), Reach = new(-49, -113), Step = 49 },
-				Guard with { Hip = new(-21, 28), Reach = new(-54, -105), Step = 49 }),
-			Gesture.Recoil => (Guard, Guard with { Hip = new(-52, 32), Lean = -.304f, Reach = new(-122, -97) },
-				Guard with { Hip = new(-45, 43), Lean = -.163f, Reach = new(-101, -85) }),
+			Gesture.Brace => (Guard, Guard with { Hip = new(14, 52), Lean = .084f, Reach = new(62, -227), Spear = .44f },
+				Guard with { Hip = new(5, 55), Lean = .056f, Reach = new(44, -220), Spear = .47f }),
+			Gesture.Recoil => (Guard, Guard with { Hip = new(-53, 51), Lean = -.32f, Reach = new(-64, -205), Spear = .49f },
+				Guard with { Hip = new(-42, 63), Lean = -.135f, Reach = new(-34, -198), Spear = .54f }),
 			Gesture.Flourish => (DrawBack, new SpearPose(new(5, -10), -.03f, new(36, -103), .21f, 16),
 				new SpearPose(new(8, 23), .018f, new(23, 4), -.07f, 22)),
 			Gesture.Rise => (new SpearPose(new(-10, 48), .11f, new(4, -10), .38f, 6),
@@ -146,16 +153,21 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 				var push = Charge with { Travel = new(carry, 0) };
 				if (start.Sweep > 0)
 				{
+					float lift = DrawBackArc((t - .17f) / .83f);
 					var gather = Blend(start, push, Ease(t / .6f));
 					var jump = Blend(gather, wind, 1 - Mathf.Pow(Mathf.Clamp((1 - t) / .66f, 0, 1), 2));
 					return jump with
 					{
 						Yaw = start.Yaw * (1 - Ease(t / .64f)),
 						Sweep = start.Sweep * (1 - Ease((t - .3f) / .4f)),
-						Spear = Mathf.Lerp(start.Spear, wind.Spear, Ease((t - .25f) / .75f))
+						Spear = Mathf.Lerp(start.Spear, wind.Spear, lift),
+						Overhead = lift
 					};
 				}
-				return t < .28f ? Mix(start, push, Ease(t / .28f)) : Mix(push, wind, 1 - Mathf.Pow((1 - t) / .72f, 2));
+				if (t < .24f) return Mix(start, push, Ease(t / .24f));
+				float draw = DrawBackArc((t - .24f) / .76f);
+				var takeoff = Blend(push, wind, 1 - Mathf.Pow((1 - t) / .76f, 2));
+				return takeoff with { Turn = wind.Turn * draw, Spear = Mathf.Lerp(push.Spear, wind.Spear, draw), Overhead = draw };
 			}
 			if (move == Gesture.Sweep)
 				return anticipation with { Yaw = Mathf.Lerp(start.Yaw, wind.Yaw, Ease(t * 1.66f)) };
@@ -171,6 +183,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 				float feet = Ease(t / .79f);
 				float fall = Mathf.Min(1, t * t / (.79f * .79f));
 				var cut = Blend(wind, hit, t * t);
+				float swing = t * t * (1.8f - .8f * t);
 				return cut with
 				{
 					Travel = wind.Travel.Lerp(hit.Travel, fall),
@@ -178,11 +191,23 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 					RearStep = hit.RearStep * feet,
 					Lift = wind.Lift * (1 - feet), RearLift = wind.RearLift * (1 - feet),
 					Hip = wind.Hip.Lerp(hit.Hip, t * t * (1.7f - .7f * t)),
-					Spear = Mathf.Lerp(wind.Spear, hit.Spear, t * t * t)
+					Overhead = 1 - swing,
+					Spear = Mathf.Lerp(wind.Spear, hit.Spear, swing)
 				};
 			}
 			if (move == Gesture.Invoke)
 				return Blend(wind, hit, Ease(t)) with { Palm = Ease(.5f + .5f * t) };
+			if (move == Gesture.Recoil)
+			{
+				// Catch the blow on the shaft. The elbows yield before the
+				// shoulders and the hips stop the backward travel last.
+				var rock = Blend(wind, hit, Ease(t));
+				return rock with
+				{
+					Reach = wind.Reach.Lerp(hit.Reach, Ease(t * 1.65f)),
+					Hip = wind.Hip.Lerp(hit.Hip, Ease((t - .18f) / .82f))
+				};
+			}
 			if (move == Gesture.Thrust)
 			{
 				// Plant before the arm locks. Lead with the hips and send the
@@ -268,8 +293,20 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	internal const float HeavyContact = .36f;
 	internal const float Follow = .29f;
 	internal const float Duration = .63f;
-	private static readonly SpearPose Guard = new(new(-9, 21), -.04f, new(-39, -100), .69f, 49, Hold: 1);
+	private static readonly SpearPose Guard = new(new(-17, 46), .052f, new(22, -214), .51f, 91,
+		Hold: 1, Yaw: -.666f, Block: 1);
 	private static readonly SpearPose LowGuard = new(new(-28, 39), .035f, new(-25, -17), .96f, 32, default, 42, 1);
 	private static readonly SpearPose DrawBack = new(new(-12, 10), -.029f, new(6, -19), .09f, 6);
+	// A broad, constant-speed middle keeps the hands from snapping past
+	// the helmet in a single frame. Brake to zero at the crest.
+	private static float DrawBackArc(float t)
+	{
+		const float ramp = .155f;
+		t = Mathf.Clamp(t, 0, 1);
+		if (t < ramp) return t * t / (2 * ramp * (1 - ramp));
+		if (t > 1 - ramp) return 1 - (1 - t) * (1 - t) / (2 * ramp * (1 - ramp));
+		return (t - ramp * .5f) / (1 - ramp);
+	}
+
 	private static float Ease(float t) => Mathf.SmoothStep(0, 1, t);
 }
