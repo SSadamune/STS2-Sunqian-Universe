@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using Squ.Cards;
+using Squ.Patches;
 
 namespace Squ.Presentation;
 
@@ -26,7 +27,7 @@ internal partial class NCardInlay : Node2D
 	}
 
 	internal static NCardFoil? Foil(NCard? card) =>
-		card != null && CardMotif.Owns(card.Model) && card.Visibility == ModelVisibility.Visible
+		card != null && card.Model is not ScriptRecordCardTemplate && CardMotif.Owns(card.Model) && card.Visibility == ModelVisibility.Visible
 			? Find(card)?._foil : null;
 
 	internal void Clear()
@@ -57,8 +58,14 @@ internal partial class NCardInlay : Node2D
 			layer.AddToGroup(Group);
 			card.Body.AddChild(layer);
 		}
-		bool active = model is ScriptRecordCardTemplate { IsMutable: true, ShouldGlowGold: true };
-		bool border = model is not ScriptRecordCardTemplate && model.Rarity != CardRarity.Ancient;
+		if (model is ScriptRecordCardTemplate)
+		{
+			layer.Clear();
+			layer.Show();
+			ScriptRecordCardHighlight.Refresh(card);
+			return;
+		}
+		bool border = model.Rarity != CardRarity.Ancient;
 		if (border && layer._frame == null)
 		{
 			var frame = card.GetNode<TextureRect>("%Frame");
@@ -77,7 +84,7 @@ internal partial class NCardInlay : Node2D
 			layer.AddChild(layer._foil);
 		}
 		if (card.DisplayingPile != PileType.Hand) layer._highlighted = false;
-		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), active, layer.Light());
+		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), layer.Light());
 	}
 
 	private HandLight Light()

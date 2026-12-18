@@ -6,7 +6,6 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
-using Squ.Cards;
 
 namespace Squ.Presentation;
 
@@ -37,17 +36,17 @@ internal partial class NCardFoil : Node2D
 		}
 
 		void fragment() {
-			// Distance inside the rounded card stock or the inset scroll binding.
+			// Distance inside the rounded card stock.
 			float x = abs(pos.x);
-			vec2 extent = shape == 3.0 ? vec2(135.0, 193.0) : vec2(147.0, 209.0);
-			float radius = shape == 3.0 ? 9.0 : 20.0;
+			vec2 extent = vec2(147.0, 209.0);
+			float radius = 20.0;
 			vec2 q = abs(pos) - extent + radius;
 			float bevel = radius - length(max(q, vec2(0.0))) - min(max(q.x, q.y), 0.0);
 			float mask = smoothstep(.0, 2.0, bevel);
 
 			// One reflection crosses the full sheet. Soften it on the lettering,
 			// bring it back up across the painting and the narrow metal edges.
-			float top = shape == 3.0 ? -134.0 : -158.0 + .00136 * x*x;
+			float top = -158.0 + .00136 * x*x;
 			float base = 9.0;
 			if (shape == 1.0) base -= x * .30;
 			if (shape == 2.0) base -= pow(max(0.0, x - 56.0), 2.0) * .017;
@@ -132,7 +131,7 @@ internal partial class NCardFoil : Node2D
 	private readonly ShaderMaterial _material;
 	private CardModel? _model;
 	private PileType _pile;
-	private bool _focused, _active, _special, _unplayable;
+	private bool _focused, _special, _unplayable;
 	private HandLight _light;
 	private float _sweep = 1;
 	private float _intensity;
@@ -145,7 +144,7 @@ internal partial class NCardFoil : Node2D
 		SetProcess(false);
 	}
 
-	internal void Bind(CardModel card, PileType pile, Motif mark, bool active, HandLight light)
+	internal void Bind(CardModel card, PileType pile, Motif mark, HandLight light)
 	{
 		if (_model != card)
 		{
@@ -153,7 +152,6 @@ internal partial class NCardFoil : Node2D
 			_model = card;
 			float shape = card switch
 			{
-				ScriptRecordCardTemplate => 3,
 				{ Rarity: CardRarity.Ancient } => 0,
 				{ Type: CardType.Attack } => 1,
 				{ Type: CardType.Power } => 2,
@@ -174,7 +172,6 @@ internal partial class NCardFoil : Node2D
 		bool playing = _pile != pile && pile == PileType.Play;
 		_pile = pile;
 		_unplayable = pile != PileType.Play && card.Keywords.Contains(CardKeyword.Unplayable);
-		_active = active;
 		_special = card.IsUpgraded || card.Rarity is CardRarity.Rare or CardRarity.Ancient;
 		SetLight(light);
 		if (playing) Flash();
@@ -184,7 +181,7 @@ internal partial class NCardFoil : Node2D
 	{
 		_model = null;
 		_pile = PileType.None;
-		_active = _special = _focused = Visible = false;
+		_special = _focused = Visible = false;
 		_sweep = 1;
 		_material.SetShaderParameter("sweep", 1f);
 		SetProcess(false);
@@ -193,7 +190,6 @@ internal partial class NCardFoil : Node2D
 	internal void SetLight(HandLight light)
 	{
 		if (_model == null) return;
-		if (_active) light = new(HandSignal.Ready, 0);
 		bool newlyReady = light.Signal == HandSignal.Ready && _light.Signal != HandSignal.Ready;
 		if (_light != light)
 		{
@@ -208,7 +204,7 @@ internal partial class NCardFoil : Node2D
 
 	private void UpdateIntensity()
 	{
-		float intensity = _pile == PileType.Hand || _active ? _light.Intensity(_focused, _special)
+		float intensity = _pile == PileType.Hand ? _light.Intensity(_focused, _special)
 			: _focused ? .79f : _special ? .47f : .17f;
 		if (_intensity != intensity)
 		{

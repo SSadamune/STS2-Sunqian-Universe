@@ -644,20 +644,44 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public void Selected_script_highlight_blue_takes_priority_over_active_white()
+    public async Task Script_grid_keeps_activation_ink_when_selection_changes()
     {
-        Assert.Equal(
-            ScriptRecordCardHighlight.ActiveColor,
-            ScriptRecordCardHighlight.ResolveColor(isActive: true, isSelected: false));
-        Assert.Equal(
-            NCardHighlight.playableColor,
-            ScriptRecordCardHighlight.ResolveColor(isActive: true, isSelected: true));
-        Assert.Equal(1f, ScriptRecordCardHighlight.ActiveColor.R);
-        Assert.Equal(1f, ScriptRecordCardHighlight.ActiveColor.G);
-        Assert.Equal(1f, ScriptRecordCardHighlight.ActiveColor.B);
-        Assert.True(ScriptRecordCardHighlight.KeepVisibleOnHide(isActive: true, isSelected: false));
-        Assert.False(ScriptRecordCardHighlight.KeepVisibleOnHide(isActive: true, isSelected: true));
-        Assert.False(ScriptRecordCardHighlight.KeepVisibleOnHide(isActive: false, isSelected: false));
+        await PlayScript<SunqianScript>();
+        await PlayScript<ExecutionCommanderScript>();
+        var pile = ScriptSystem.ScriptCollectionPile.GetPile(Player);
+        var active = Assert.Single(pile.Cards, card => card.ShouldGlowGold);
+        var idle = Assert.Single(pile.Cards, card => !card.ShouldGlowGold);
+        var screen = OpenScriptGrid(() => NCardPileScreen.ShowScreen(pile, []));
+        try
+        {
+            var grid = screen.GetNode<NCardGrid>("CardGrid");
+            var warm = grid.GetCardNode(active)!.GetNode<TextureRect>("%Frame");
+            var plain = grid.GetCardNode(idle)!.GetNode<TextureRect>("%Frame");
+            AssertInk(warm, activated: true, selected: false);
+            Assert.Null(plain.Material);
+
+            grid.HighlightCard(idle);
+            AssertInk(plain, activated: false, selected: true);
+            AssertInk(warm, activated: true, selected: false);
+            grid.UnhighlightCard(idle);
+            Assert.Null(plain.Material);
+
+            grid.HighlightCard(active);
+            AssertInk(warm, activated: true, selected: true);
+            grid.UnhighlightCard(active);
+            AssertInk(warm, activated: true, selected: false);
+        }
+        finally
+        {
+            NCapstoneContainer.Instance!.Close();
+        }
+
+        static void AssertInk(TextureRect frame, bool activated, bool selected)
+        {
+            var wash = Assert.IsType<ShaderMaterial>(frame.Material);
+            Assert.Equal(activated, wash.GetShaderParameter("activated").AsBool());
+            Assert.Equal(selected, wash.GetShaderParameter("selected").AsBool());
+        }
     }
 
     [Fact]

@@ -152,6 +152,9 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             var originalPortrait = new Rect2(portrait.Position, portrait.Size);
             var plaque = node.GetNode<Control>("%TypePlaque");
             var originalPlaqueScale = plaque.Scale;
+            var originalPlaqueColor = plaque.SelfModulate;
+            var originalHighlight = node.CardHighlight.Visible;
+            var originalMaterial = title.Material;
             node.Model = record;
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             var frame = node.GetNode<TextureRect>("%Frame");
@@ -162,8 +165,10 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.Equal(dividerCenterY, plaque.Position.Y + plaque.Size.Y * 0.5f, 3);
             Assert.Equal(130, node.GetNode<Control>("%DescriptionLabel").Size.Y);
             Assert.Equal(ScriptRecordCardFrame.TitleBandCenterY, title.Position.Y + title.Size.Y * 0.5f);
-            Assert.Equal((ScriptRecordCardFrame.PortraitWindowTopY + dividerCenterY) * 0.5f,
-                portrait.Position.Y + portrait.Size.Y * 0.5f, 3);
+            Assert.Equal(ScriptRecordCardFrame.PortraitTopY, portrait.Position.Y);
+            Assert.Same(ScriptRecordCardInk.Print, title.Material);
+            Assert.Equal(0f, plaque.SelfModulate.A);
+            Assert.False(node.CardHighlight.Visible);
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             Assert.Equal(dividerCenterY, plaque.Position.Y + plaque.Size.Y * 0.5f, 3);
             Assert.Equal(ScriptRecordCardFrame.TitleBandCenterY, title.Position.Y + title.Size.Y * 0.5f);
@@ -172,6 +177,9 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             node.Model = await AddToHand<SunqianScript>();
             Assert.NotEqual(ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Assert.Equal(originalPlaqueScale, plaque.Scale);
+            Assert.Equal(originalPlaqueColor, plaque.SelfModulate);
+            Assert.Equal(originalHighlight, node.CardHighlight.Visible);
+            Assert.Same(originalMaterial, title.Material);
             Assert.Equal(originalTitle, new Rect2(title.Position, title.Size));
             Assert.Equal(originalPortrait, new Rect2(portrait.Position, portrait.Size));
             Assert.True(node.GetNode<TextureRect>("%TitleBanner").Visible);

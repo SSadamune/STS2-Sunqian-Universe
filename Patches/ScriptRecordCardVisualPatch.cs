@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -8,6 +7,7 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.addons.mega_text;
 using Squ.Cards;
+using Squ.Presentation;
 using STS2RitsuLib.Keywords;
 
 #nullable enable
@@ -16,24 +16,6 @@ namespace Squ.Patches;
 
 internal static class ScriptRecordCardHighlight
 {
-	internal static readonly Color ActiveColor = new(1f, 1f, 1f, 0.98f);
-
-	internal static bool ShouldHighlight(CardModel? model) =>
-		model is ScriptRecordCardTemplate { ShouldGlowGold: true };
-
-	internal static Color ResolveColor(bool isActive, bool isSelected) =>
-		isActive && !isSelected
-			? ActiveColor
-			: NCardHighlight.playableColor;
-
-	/// <summary>
-	/// Active white is the same <see cref="NCardHighlight"/> node as the selection glow.
-	/// Hiding that node to clear blue also clears white, so an active record that is no
-	/// longer selected must stay visible.
-	/// </summary>
-	internal static bool KeepVisibleOnHide(bool isActive, bool isSelected) =>
-		isActive && !isSelected;
-
 	private static readonly FieldInfo? HighlightedCardsField =
 		AccessTools.Field(typeof(NCardGrid), "_highlightedCards");
 
@@ -65,225 +47,42 @@ internal static class ScriptRecordCardHighlight
 		return false;
 	}
 
-	internal static NCard? FindCard(Node node)
+	internal static void Refresh(NCard? card)
 	{
-		for (Node? current = node; current != null; current = current.GetParent())
-		{
-			if (current is NCard card)
-			{
-				return card;
-			}
-		}
-
-		return null;
-	}
-
-	internal static NCardGrid? FindGrid(Node node)
-	{
-		for (Node? current = node; current != null; current = current.GetParent())
-		{
-			if (current is NCardGrid grid)
-			{
-				return grid;
-			}
-		}
-
-		return null;
-	}
-
-	/// <summary>
-	/// The grid has only one highlight node. Selection uses its default blue, so an
-	/// active record switches to that color while it is in <c>_highlightedCards</c>.
-	/// </summary>
-	internal static bool ApplyColor(NCard? card)
-	{
-		if (card is null)
-		{
-			return false;
-		}
-		if (card.Model is not ScriptRecordCardTemplate record)
-		{
-			card.CardHighlight.Modulate = NCardHighlight.playableColor;
-			return false;
-		}
-
-		bool isActive = ShouldHighlight(record);
-		bool isSelected = IsSelectionHighlighted(card);
-		card.CardHighlight.Modulate = ResolveColor(isActive, isSelected);
-		return KeepVisibleOnHide(isActive, isSelected);
-	}
-
-	internal static void ShowSelected(NCard? card)
-	{
-		if (card is null)
-		{
-			return;
-		}
-
-		card.CardHighlight.Modulate = ResolveColor(
-			ShouldHighlight(card.Model),
-			isSelected: true);
-		card.CardHighlight.AnimShow();
-	}
-
-	internal static void ShowIfActive(NCard? card)
-	{
-		if (ApplyColor(card))
-		{
-			card!.CardHighlight.AnimShow();
-		}
-	}
-
-	internal static void RestoreHighlights(
-		IEnumerable<NGridCardHolder> holders,
-		ICollection<CardModel> selectedCards)
-	{
-		foreach (NGridCardHolder holder in holders)
-		{
-			if (selectedCards.Contains(holder.CardModel))
-			{
-				ShowSelected(holder.CardNode);
-			}
-			else
-			{
-				ShowIfActive(holder.CardNode);
-			}
-		}
+		if (card?.Model is not ScriptRecordCardTemplate record || !card.IsNodeReady()) return;
+		card.GetNode<TextureRect>("%Frame").Material = ScriptRecordCardInk.Wash(
+			record.IsMutable && record.ShouldGlowGold, IsSelectionHighlighted(card));
 	}
 }
 
-/// <summary>
-/// The first grid allocation creates NCard instances directly and never calls
-/// ReassignToCard or AssignCardsToRow. Apply active-script highlights after that
-/// initial allocation has finished.
-/// </summary>
-[HarmonyPatch(typeof(NCardGrid), "InitGrid", new Type[] { })]
-internal static class ScriptRecordCardGridInitialHighlightPatch
-{
-	[HarmonyPostfix]
-	[HarmonyPriority(Priority.Last)]
-	private static void Postfix(
-		NCardGrid __instance,
-		List<CardModel> ____highlightedCards) =>
-		ScriptRecordCardHighlight.RestoreHighlights(
-			__instance.CurrentlyDisplayedCardHolders,
-			____highlightedCards);
-}
-
-/// <summary>
-/// Pile and selection grids recycle card holders. Reset the color whenever a holder
-/// receives a card; the grid still makes the final visibility decision afterwards.
-/// </summary>
-[HarmonyPatch(typeof(NCardHolder), nameof(NCardHolder.ReassignToCard))]
-internal static class ScriptRecordCardHolderHighlightPatch
-{
-	[HarmonyPostfix]
-	private static void Postfix(NCardHolder __instance) =>
-		ScriptRecordCardHighlight.ApplyColor(__instance.CardNode);
-}
-
-/// <summary>
-/// In 0.111.0 AssignCardsToRow calls ReassignToCard and then immediately hides any
-/// card absent from NCardGrid's private selection list. Reapply the persistent active
-/// script highlight after that final grid-owned show/hide step.
-/// </summary>
+// Reassignment can replace a displayed card with its upgraded preview.
+// Read selection from the original holder in that case.
 [HarmonyPatch(typeof(NCardGrid), "AssignCardsToRow")]
 internal static class ScriptRecordCardGridRowHighlightPatch
 {
 	[HarmonyPostfix]
-	[HarmonyPriority(Priority.Last)]
-	private static void Postfix(
-		List<NGridCardHolder> row,
-		List<CardModel> ____highlightedCards) =>
-		ScriptRecordCardHighlight.RestoreHighlights(row, ____highlightedCards);
+	private static void Postfix(List<NGridCardHolder> row)
+	{
+		foreach (var holder in row)
+			ScriptRecordCardHighlight.Refresh(holder.CardNode);
+	}
 }
 
-/// <summary>Vanilla selection blue takes priority over the persistent active-script white.</summary>
-[HarmonyPatch(typeof(NCardGrid), nameof(NCardGrid.HighlightCard))]
+[HarmonyPatch]
 internal static class ScriptRecordCardGridHighlightPatch
 {
+	[HarmonyTargetMethods]
+	private static IEnumerable<MethodBase> TargetMethods()
+	{
+		yield return AccessTools.Method(typeof(NCardGrid), nameof(NCardGrid.HighlightCard));
+		yield return AccessTools.Method(typeof(NCardGrid), nameof(NCardGrid.UnhighlightCard));
+	}
+
 	[HarmonyPostfix]
 	private static void Postfix(NCardGrid __instance, CardModel card)
 	{
 		if (card is ScriptRecordCardTemplate)
-		{
-			ScriptRecordCardHighlight.ShowSelected(__instance.GetCardNode(card));
-		}
-	}
-}
-
-/// <summary>An active script remains marked after the selection UI toggles it off.</summary>
-[HarmonyPatch(typeof(NCardGrid), nameof(NCardGrid.UnhighlightCard))]
-internal static class ScriptRecordCardGridUnhighlightPatch
-{
-	[HarmonyPostfix]
-	private static void Postfix(NCardGrid __instance, CardModel card)
-	{
-		if (ScriptRecordCardHighlight.ShouldHighlight(card))
-		{
-			ScriptRecordCardHighlight.ShowIfActive(__instance.GetCardNode(card));
-		}
-	}
-}
-
-/// <summary>
-/// <see cref="NCardHighlight.AnimShow"/> only changes the shader width, so every show
-/// has to reapply white or the default selection blue.
-/// </summary>
-[HarmonyPatch(typeof(NCardHighlight), nameof(NCardHighlight.AnimShow))]
-internal static class ScriptRecordCardHighlightShowPatch
-{
-	[HarmonyPostfix]
-	[HarmonyPriority(Priority.Last)]
-	private static void Postfix(NCardHighlight __instance)
-	{
-		NCard? card = ScriptRecordCardHighlight.FindCard(__instance);
-		if (card?.Model is ScriptRecordCardTemplate)
-		{
-			ScriptRecordCardHighlight.ApplyColor(card);
-		}
-	}
-}
-
-/// <summary>
-/// UnhighlightCard and AssignCardsToRow hide the shared highlight node. Skipping that
-/// hide keeps an active script's white glow when the player clears the blue selection.
-/// </summary>
-[HarmonyPatch(typeof(NCardHighlight), nameof(NCardHighlight.AnimHide))]
-internal static class ScriptRecordCardHighlightHidePatch
-{
-	private static bool _restoringActiveHighlight;
-
-	[HarmonyPrefix]
-	private static bool Prefix(NCardHighlight __instance)
-	{
-		if (_restoringActiveHighlight)
-		{
-			return true;
-		}
-
-		NCard? card = ScriptRecordCardHighlight.FindCard(__instance);
-		if (card?.Model is not ScriptRecordCardTemplate
-			|| ScriptRecordCardHighlight.FindGrid(__instance) is null
-			|| !ScriptRecordCardHighlight.KeepVisibleOnHide(
-				ScriptRecordCardHighlight.ShouldHighlight(card.Model),
-				ScriptRecordCardHighlight.IsSelectionHighlighted(card)))
-		{
-			return true;
-		}
-
-		_restoringActiveHighlight = true;
-		try
-		{
-			ScriptRecordCardHighlight.ApplyColor(card);
-			__instance.AnimShow();
-		}
-		finally
-		{
-			_restoringActiveHighlight = false;
-		}
-
-		return false;
+			ScriptRecordCardHighlight.Refresh(__instance.GetCardNode(card));
 	}
 }
 
@@ -325,4 +124,106 @@ internal static class ScriptRecordCardEnergyVisualPatch
 		__instance.GetNode<TextureRect>("%EnergyIcon").Visible = false;
 		__instance.GetNode<TextureRect>("%UnplayableEnergyIcon").Visible = false;
 	}
+}
+
+// Ink is printed into the paper. Each state has a shared, immutable material,
+// so selecting one page never changes another copy of the same record.
+internal static class ScriptRecordCardInk
+{
+	private static readonly ShaderMaterial?[] Washes = new ShaderMaterial[8];
+	private static Shader? _wash;
+	private static ShaderMaterial? _print;
+	private static ShaderMaterial? _caption;
+
+	internal static ShaderMaterial Print => _print ??= MakePrint(false);
+	internal static ShaderMaterial Caption => _caption ??= MakePrint(true);
+
+	private static ShaderMaterial MakePrint(bool caption)
+	{
+		var ink = new ShaderMaterial { Shader = new Shader { Code = PrintShader } };
+		ink.SetShaderParameter("caption", caption);
+		return ink;
+	}
+
+	// Preserve the game's text, inline icons and dynamic color changes.
+	// Only tint the glyphs. Remove the dark stock's outline and drop shadow.
+	private const string PrintShader = """
+		shader_type canvas_item;
+		render_mode unshaded;
+		uniform bool caption = false;
+		varying vec3 dye;
+		void vertex() { dye = COLOR.rgb; }
+		void fragment() {
+			// The energy cup is an untinted inline image. One local ink stroke
+			// surrounds its transparent silhouette even when the grid is scaled.
+			vec2 dx = dFdx(UV);
+			vec2 dy = dFdy(UV);
+			if (caption) {
+				COLOR.rgb = vec3(.49, .12, .055);
+			} else if (max(dye.r, max(dye.g, dye.b)) < .46) {
+				COLOR.a = 0.0;
+			} else if (dye.g > dye.r * 1.12) {
+				COLOR.rgb = vec3(.035, .29, .19);
+			} else if (dye.r > dye.b * 1.5) {
+				COLOR.rgb = vec3(.57, .105, .026);
+			} else if (dye.b > dye.r * 1.15) {
+				COLOR.rgb = vec3(.06, .22, .36);
+			} else if (min(dye.r, min(dye.g, dye.b)) < .997) {
+				COLOR.rgb = vec3(.145, .072, .038);
+			} else {
+				float rim = 0.;
+				for (int i = 0; i < 8; i++) {
+					float angle = float(i) * .78539816;
+					vec2 tap = UV + 1.45 * (cos(angle) * dx + sin(angle) * dy);
+					rim = max(rim, texture(TEXTURE, tap).a);
+				}
+				COLOR.rgb = mix(vec3(.17,.063,.026), COLOR.rgb, COLOR.a);
+				COLOR.a = max(COLOR.a, rim);
+			}
+		}
+		""";
+
+	internal static ShaderMaterial? Wash(bool active, bool selected)
+	{
+		if (!active && !selected) return null;
+		bool animated = StagePlayback.Effects;
+		int key = (active ? 1 : 0) | (selected ? 2 : 0) | (animated ? 4 : 0);
+		if (Washes[key] is { } cached) return cached;
+		var material = new ShaderMaterial { Shader = _wash ??= new Shader { Code = WashShader } };
+		material.SetShaderParameter("activated", active);
+		material.SetShaderParameter("selected", selected);
+		material.SetShaderParameter("moving", animated);
+		return Washes[key] = material;
+	}
+
+	// Normal alpha blending keeps the original torn silhouette and fibres.
+	// Warm pigment soaks inward, while selection stains only the deckle.
+	private const string WashShader = """
+		shader_type canvas_item;
+		render_mode unshaded;
+		uniform bool activated;
+		uniform bool selected;
+		uniform bool moving;
+		void fragment() {
+			vec2 p = (UV - .5) * vec2(300.0, 422.0);
+			vec2 margin = vec2(142., 201.) - abs(p);
+			float d = min(margin.x, margin.y);
+			float grain = dot(COLOR.rgb, vec3(.3,.5,.2)) - .61;
+			float pulse = moving ? sin(TIME * 2.2 + p.y * .014 + p.x * .01) : 0.0;
+			float feather = d + grain * 13. + 1.5 * sin(.11*p.y + .07*p.x);
+			if (activated) {
+				float blot = 1.0 - smoothstep(21.0, 46.0 + pulse*4., feather);
+				vec3 terra = vec3(.87,.255,.055) + grain * .79;
+				vec3 honey = vec3(1.,.72,.26) + grain * .64;
+				COLOR.rgb = mix(COLOR.rgb, mix(honey, terra, smoothstep(4.,16.,d)),
+					blot * (.83 + .055 * pulse));
+			}
+			if (selected) {
+				float blot = 1.0 - smoothstep(15., 26. + pulse*2., feather);
+				vec3 indigo = vec3(.04,.34,.37) + grain * .56;
+				vec3 celadon = vec3(.55,.93,.85) + grain * .55;
+				COLOR.rgb = mix(COLOR.rgb, mix(celadon, indigo, smoothstep(1.,9.,d)), blot);
+			}
+		}
+		""";
 }
