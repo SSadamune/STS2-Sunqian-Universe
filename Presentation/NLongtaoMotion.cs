@@ -361,19 +361,22 @@ internal partial class NLongtaoMotion : Node2D
 				_frontInk.Arc(center, 68 * strength, _time * 6 + i * 2.094f, 1.71f, 7, new(_light, strength));
 		}
 		bool order = _move == Gesture.Volley;
-		float begin = order && !_start.CanRepeatOrder ? SpearPose.AcrossChest : SpearPose.WindUp;
-		if ((_move == Gesture.Sweep || order) && _elapsed >= begin && _elapsed < SpearPose.Follow + .09f)
+		// Light the outgoing arc once the spear clears the face.
+		float begin = order ? SpearPose.Contact - .018f : SpearPose.WindUp;
+		float trail = order ? .065f : .112f;
+		float fadeOut = order ? .056f : .09f;
+		if ((_move == Gesture.Sweep || order) && _elapsed >= begin && _elapsed < SpearPose.Follow + fadeOut)
 		{
 			// A ribbon swept out by a radial interval of the blade in the XZ plane.
 			float end = Mathf.Min(_elapsed, SpearPose.Follow);
-			float start = Mathf.Max(begin, _elapsed - (order ? .065f : .112f));
+			float start = Mathf.Max(begin, _elapsed - trail);
 			var prior = Sample(start);
 			var lastBody = new SoldierPose(prior);
 			for (int i = 1; i <= 32; i++)
 			{
 				float t = i / 32f;
 				var next = Sample(Mathf.Lerp(start, end, t));
-				float fade = t * (1 - Mathf.SmoothStep(SpearPose.Follow, SpearPose.Follow + .09f, _elapsed));
+				float fade = t * (1 - Mathf.SmoothStep(SpearPose.Follow, SpearPose.Follow + fadeOut, _elapsed));
 				var body = new SoldierPose(next);
 				Vector2 a = SoldierStage.Project(lastBody.Shaft(SpearPose.Blade)) + prior.Travel - _pose.Travel;
 				Vector2 b = SoldierStage.Project(body.Shaft(SpearPose.Blade)) + next.Travel - _pose.Travel;

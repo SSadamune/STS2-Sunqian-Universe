@@ -23,8 +23,9 @@ internal readonly struct SoldierPose
 		float sweep = p.Sweep;
 		float yaw = Lerp(.64f + 1.91f * p.Turn + 1.18f * p.Palm, .30f - .75f * p.Yaw, sweep);
 		float command = SmoothStep(.4f, 1, p.Order);
+		float open = command * SmoothStep(.05f, .94f, -p.Yaw);
 		yaw -= .08f * p.Crouch + .285f * p.Block + .27f * p.Order;
-		yaw += command * (.47f - .40f * p.Yaw);
+		yaw += command * (.47f - .40f * p.Yaw) + .21f * open;
 		// Look into the turn early, then keep the enemy in sight as the
 		// shoulders pass through profile. The neck follows the rotating ribs.
 		float look = .61f + 1.79f * p.Turn + .96f * p.Palm + .115f * Sin(Tau * p.Turn);
@@ -53,12 +54,15 @@ internal readonly struct SoldierPose
 		pitch += .50f * p.Palm;
 		float clear = Sin(Pi * p.Block);
 		float yawPole = p.Yaw + high * .66f - .43f * clear;
+		// Keep the point raised across the near shoulder. The wrist leads
+		// the turn, leaving the long counterweight behind the far shoulder.
+		yawPole += command * Lerp(.63f, .54f, SmoothStep(.31f, 1.84f, p.Yaw));
 		Axis = new(Cos(pitch) * Cos(yawPole), Sin(pitch), Cos(pitch) * Sin(yawPole));
 		float held = p.RightGrip;
 		Vector3 fore = new(p.Wrist.X - 500, SpearPose.Ground - p.Wrist.Y, Lerp(-55, 161, p.Hold) - 68 * p.Block);
 		// Fold across the breastplate towards the near side. Lead the
 		// reverse sweep with the shoulder, then open the elbow into depth.
-		fore.Z += command * (5 + 245 * Sin(.9f * p.Yaw + .14f));
+		fore.Z += command * (5 + 245 * Sin(.9f * p.Yaw + .14f)) - 100 * open;
 		// Stay outside the breastplate as the butt passes across the belt.
 		fore.X += p.Hold * (1 - p.Pass) * (1 - p.Block) * Max(0, 169 - (fore.X - p.Hip.X)) * .68f;
 		fore.X += 92 * Sin(Pi * p.Hold);
@@ -73,7 +77,9 @@ internal readonly struct SoldierPose
 		fore = fore.Lerp(wheel, sweep);
 		// In reverse guard the left fist stays low at the ferrule end.
 		// Let the free hand catch the upper half only after the pole clears.
-		float slide = -85 * p.Block - 262 * command;
+		// On lifting the planted spear, take its midpoint and keep that
+		// same material point under the fist until the return to rest.
+		float slide = -85 * p.Block + SpearPose.Balance * SmoothStep(0, .4f, p.Order);
 		Vector3 spacing = Axis * (202 - 508 * SmoothStep(0, .46f, p.Block));
 		// During the handoff the reach target drives the rear hand.
 		fore += spacing * p.Pass;
@@ -94,6 +100,7 @@ internal readonly struct SoldierPose
 		}
 		Vector3 freeRight = RightShoulder + Torso * new Vector3(-19 - 7 * p.Rest, -206 - 39 * p.Rest, 42 - 13 * p.Rest);
 		freeRight += new Vector3(-24, 79, 32) * p.Order;
+		freeRight.X -= 31 * open;
 		Vector3 cast = RightShoulder + new Vector3(247, 31, 28);
 		Vector3 freeLeft = LeftShoulder + new Vector3(1, -128, -93);
 		for (int i = 0; i < 3; i++)

@@ -115,14 +115,18 @@ internal sealed class SoldierStage
 		float back = SmoothStep(1.62f, 2.23f, Yaw(_body.Torso));
 		bool rightNear = _body.RightShoulder.Z >= _body.LeftShoulder.Z;
 		bool farPole = _body.Grip.Z < -10 && _pose.Hold < .3f;
+		// The command travels across the chest, then behind the silhouette.
+		// The butt clears the cape before the wrist passes the far shoulder.
+		bool behindCape = farPole && _pose.Order > 0;
 		bool hideButt = _pose.Pass > .54f;
+		if (behindCape) Pole();
 		if (back < 1) Cape(1 - back * back);
 		// The far wrist must pass in front of the trailing plume when
 		// both fists clear the helmet.
 		if (_pose.Overhead > 0) Head(plumeOnly: true);
 		Arm(!rightNear, false);
-		if (farPole) Pole();
-		bool farHand = farPole || _pose.Pass > .15f && _body.LeftHand.Z < -45;
+		if (farPole && !behindCape) Pole();
+		bool farHand = behindCape ? _body.LeftHand.Z < 0 : farPole || _pose.Pass > .15f && _body.LeftHand.Z < -45;
 		if (farHand) Hand(false);
 		Leg(false);
 		Leg(true);
@@ -140,9 +144,9 @@ internal sealed class SoldierStage
 		_canvas.DrawSetTransform(Vector2.Zero);
 	}
 
-	// Register every plate to its own belt line and each head to its crown.
+	// Register each plate to its belt line and each face to its visible outline.
 	// Only adjacent drawings overlap, over a short interval around the switch.
-	private readonly record struct Cel(float Angle, Rect2 Area, bool Inbetween = false, float Pin = .5f);
+	private readonly record struct Cel(float Angle, Rect2 Area, bool Inbetween = false, float Crest = 0);
 	private static readonly Cel[] Chest =
 	[
 		new(0, new(65, 10, 307, 366)), new(.34f, new(86, 14, 370, 453), true),
@@ -156,30 +160,38 @@ internal sealed class SoldierStage
 		new(.64f, new(461, 445, 371, 315)), new(1.13f, new(580, 540, 413, 425), true),
 		new(1.57f, new(912, 445, 284, 313)), new(2.04f, new(1077, 540, 418, 429), true)
 	];
-	private static readonly Cel RestingFace = new(.61f, default);
+	private static readonly Cel RestingFace = new(.61f, default, Crest: -44f / 290);
+	// X bounds of the painted silhouette within each 512px atlas cell.
+	// Empty margins differ between drawings, as does the rake of the crest.
 	private static readonly Cel[] Faces =
 	[
-		Face(0, 0, 265), Face(.28f, 0, 260, true), RestingFace,
-		Face(.84f, 1, 753, true), Face(1.11f, 2, 1247), Face(1.34f, 2, 1251, true),
-		Face(Pi / 2, 3, 247), Face(1.78f, 3, 251, true), Face(1.98f, 4, 748),
-		Face(2.13f, 4, 749, true), Face(2.27f, 5, 1257), Face(2.40f, 5, 1263, true)
+		Face(0, 0, 88, 440, 265), Face(.28f, 0, 94, 436, 260, true), RestingFace,
+		Face(.84f, 1, 96, 428, 241, true), Face(1.11f, 2, 80, 410, 223), Face(1.34f, 2, 78, 424, 227, true),
+		Face(Pi / 2, 3, 104, 450, 247), Face(1.78f, 3, 100, 444, 251, true), Face(1.98f, 4, 98, 426, 236),
+		Face(2.13f, 4, 90, 424, 237, true), Face(2.27f, 5, 90, 416, 233), Face(2.40f, 5, 80, 430, 239, true)
 	];
-	private static Cel Face(float angle, int cell, int socketX, bool extra = false)
+	private static Cel Face(float angle, int cell, int left, int right, int socket, bool extra = false)
 	{
-		int x = cell % 3 * 512 + 46;
-		return new(angle, new(x, cell / 3 * 512 + (extra ? 13 : 16), 420, extra ? 451 : 448),
-			extra, (socketX - x) / 420f);
+		int width = right - left + 12;
+		return new(angle, new(cell % 3 * 512 + left - 6, cell / 3 * 512 + (extra ? 13 : 16), width, extra ? 451 : 448),
+			extra, (socket - (left + right) * .5f) / width);
+	}
+
+	private static int Interval(Cel[] keys, float yaw)
+	{
+		int i = 0;
+		while (i < keys.Length - 2 && yaw > keys[i + 1].Angle) i++;
+		return i;
 	}
 
 	private void Turn(Cel[] keys, float yaw, Vector2 pivot, Vector2 size, float roll, float y)
 	{
-		int i = 0;
-		while (i < keys.Length - 2 && yaw > keys[i + 1].Angle) i++;
+		int i = Interval(keys, yaw);
 		var a = keys[i];
 		var b = keys[i + 1];
 		// Keep the exposure short across the nose and eyes. Armour can
 		// overlap longer as the buckle travels behind the far arm.
-		float margin = keys == Faces ? .34f : .18f;
+		float margin = keys == Faces ? .40f : .18f;
 		float t = SmoothStep(margin, 1 - margin, InverseLerp(a.Angle, b.Angle, yaw));
 		// Bring in the upper layer before fading the lower silhouette.
 		if (t < 1) Paint(a, 1 - SmoothStep(.72f, 1, t));
@@ -190,8 +202,8 @@ internal sealed class SoldierStage
 			bool head = keys == Faces;
 			if (head && cel == RestingFace)
 			{
-				float scale = size.Y / 409 * .95f;
-				Vector2 origin = pivot - new Vector2(441, 78).Rotated(roll) * scale;
+				float scale = size.Y / 398 * .95f;
+				Vector2 origin = pivot - new Vector2(485, 78).Rotated(roll) * scale;
 				_canvas.DrawSetTransform(origin, roll, Vector2.One * scale);
 				_white[0] = new Color(Colors.White, alpha);
 				_canvas.DrawPolygon(Portrait, _white, PortraitUv, _original);
@@ -201,7 +213,7 @@ internal sealed class SoldierStage
 			}
 			var atlas = head ? (cel.Inbetween ? Art.Turns : Art.Heads)
 				: (cel.Inbetween ? Art.Pivot : Art.Armour);
-			Stamp(atlas, cel.Area, pivot, size, roll, cel.Pin, y, opacity: alpha);
+			Stamp(atlas, cel.Area, pivot, size, roll, .5f, y, opacity: alpha);
 		}
 	}
 
@@ -248,16 +260,18 @@ internal sealed class SoldierStage
 		Vector2 pos = Project(_body.Head);
 		float angle = Roll(_body.Skull);
 		float turn = Sin(yaw);
-		// The plume attaches to the skull, independent of the drawing index.
-		float tuck = 1 - .105f * _pose.Overhead;
-		var socket = new Vector2(-10 * turn, -217);
-		// The original three-quarter helmet has a raked crest. Bring its
-		// socket forward as the face turns so the eyes stay registered.
-		float portrait = SmoothStep(.28f, .61f, yaw) * (1 - SmoothStep(.61f, .84f, yaw));
-		socket = socket.Lerp(new Vector2(-32 - 15 * _pose.Rest, -214 + 20 * _pose.Rest), portrait);
-		Vector2 pin = pos + socket.Rotated(angle) * tuck;
+		// Interpolate the attachment separately. A raked crest must never
+		// drag the whole face sideways when the helmet turns.
+		float tuck = 1 - .06f * _pose.Overhead;
+		var size = new Vector2(290 - 6 * turn, 398) * tuck;
+		var pivot = pos + new Vector2(-5 * _pose.Rest, -205 + 11 * _pose.Rest).Rotated(angle) * tuck;
+		int i = Interval(Faces, yaw);
+		var a = Faces[i];
+		var b = Faces[i + 1];
+		float socket = Lerp(a.Crest, b.Crest, SmoothStep(a.Angle, b.Angle, yaw));
+		Vector2 pin = pivot + new Vector2(socket * size.X, 0).Rotated(angle);
 		if (plumeOnly || _pose.Overhead == 0) Plume(pin, pos, turn);
-		if (!plumeOnly) Turn(Faces, yaw, pin, new Vector2((336 - 19 * turn) * 1.22f, 409) * tuck, angle, .027f);
+		if (!plumeOnly) Turn(Faces, yaw, pivot, size, angle, .027f);
 	}
 
 	private void Plume(Vector2 pin, Vector2 pos, float turn)
@@ -373,7 +387,7 @@ internal sealed class SoldierStage
 		Vector2 direction = Project(_body.Shaft(10)) - Project(_body.Shaft(-10));
 		float angle = direction.Angle();
 		// Keep the left thumb on the blade side as the guard passes vertical.
-		if (right || _pose.Block == 0)
+		if (right || _pose.Block == 0 && _pose.Order == 0)
 		{
 			if (angle > Pi / 2) angle -= Pi;
 			if (angle < -Pi / 2) angle += Pi;

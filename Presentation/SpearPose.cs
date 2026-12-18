@@ -80,6 +80,8 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 
 	internal const float Level = 1.446f;
 	internal const float Blade = 627;
+	internal const float Butt = -343;
+	internal const float Balance = (Blade + Butt) / 2;
 	internal const float Ground = 969;
 	internal float RightGrip => Block > 0 ? Mathf.SmoothStep(.38f, .92f, Block) : Hold;
 	internal bool CanRepeatOrder => Order >= .4f;
@@ -120,8 +122,8 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 					Turn: .54f, RearLift: 34, Overhead: 1),
 				Land, Land with { Hip = new(121, 158), Lean = 1.15f }),
 			Gesture.Volley => (new SpearPose(new(-11, -9), -.072f, new(51, -307), .18f, 0, Order: .4f),
-				new SpearPose(new(16, 2), .046f, new(151, -91), Level, 0, Yaw: .31f, Order: 1),
-				new SpearPose(new(16, 5), .07f, new(97, -91), Level, 0, Yaw: -.94f, Order: 1)),
+				new SpearPose(new(16, 2), .046f, new(151, -91), Level - .32f, 0, Yaw: .31f, Order: 1),
+				new SpearPose(new(38, 7), .07f, new(36, -91), Level - .32f, 0, Yaw: -.94f, Order: 1)),
 			Gesture.Brace => (Guard, Guard with { Hip = new(14, 52), Lean = .084f, Reach = new(119, 62), Spear = -1.09f },
 				Guard with { Hip = new(5, 55), Lean = .056f, Reach = new(103, 71), Spear = -1.11f }),
 			Gesture.Recoil => (Guard, Guard with { Hip = new(-53, 51), Lean = -.32f, Reach = new(-5, 92), Spear = -1.17f },
@@ -145,7 +147,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			bool repeat = start.CanRepeatOrder;
 			float retract = repeat ? 0 : Salute;
 			float send = repeat ? WindUp : AcrossChest;
-			var chamber = new SpearPose(new(-15, 4), -.052f, new(-212, -91), Level, 0,
+			var chamber = new SpearPose(new(-15, 4), -.052f, new(-149, -91), .43f, 0,
 				wind.Travel, Yaw: 1.84f, Order: 1);
 			if (seconds < retract) return Mix(start, wind, Ease(seconds / Salute));
 			if (seconds < send)
@@ -273,7 +275,12 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		}
 		float u = (seconds - Follow) / (Duration - Follow);
 		float recover = Ease(u);
-		if (move == Gesture.Volley) return Blend(follow, idle, Ease((u - .22f) / .78f));
+		if (move == Gesture.Volley)
+		{
+			float settle = Ease((u - .22f) / .78f);
+			var rest = Blend(follow, idle, settle);
+			return rest with { Reach = rest.Reach + new Vector2(64, -70) * Mathf.Sin(settle * Mathf.Pi) };
+		}
 		if (move == Gesture.Slam)
 		{
 			// Recover the shaft with both hands before releasing the butt.
