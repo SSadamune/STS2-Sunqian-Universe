@@ -11,14 +11,22 @@ internal readonly struct SoldierPose
 	internal readonly Basis Torso, Skull, Belt;
 	internal readonly Vector3 Grip, Axis, LeftHand, RightHand;
 	internal readonly Vector3 RightShoulder, LeftShoulder;
+	private readonly float _crouch;
 
 	internal Vector3 Shaft(float along) => Grip + Axis * along;
 
 	internal SoldierPose(SpearPose p)
 	{
+		_crouch = p.Crouch;
 		float sweep = p.Sweep;
 		float yaw = Lerp(.64f + 1.91f * p.Turn + 1.18f * p.Palm, .30f - .75f * p.Yaw, sweep);
-		float headYaw = Lerp(.61f + 1.79f * p.Turn + .96f * p.Palm, 1.21f - .38f * p.Yaw, sweep);
+		yaw -= .08f * p.Crouch;
+		// Look into the turn early, then keep the enemy in sight as the
+		// shoulders pass through profile. The neck follows the rotating ribs.
+		float look = .61f + 1.79f * p.Turn + .96f * p.Palm + .115f * Sin(Tau * p.Turn);
+		float headYaw = Lerp(look, 1.21f - .25f * p.Yaw, sweep);
+		// Settle on a clean profile throughout the grounded hold.
+		headYaw = Lerp(headYaw, Pi / 2, p.Crouch);
 		headYaw = Clamp(headYaw, yaw - 1.24f, yaw + 1.24f);
 
 		Hip = new(p.Hip.X, 278 - p.Hip.Y, 0);
@@ -39,7 +47,7 @@ internal readonly struct SoldierPose
 		// Stay outside the breastplate as the butt passes across the belt.
 		fore.X += p.Hold * (1 - p.Pass) * Max(0, 169 - (fore.X - p.Hip.X)) * .68f;
 		fore.X += 92 * Sin(Pi * p.Hold);
-		fore.Z += p.Pass * 30 + 48 * Sin(Pi * p.Hold);
+		fore.Z += p.Pass * 30 + 48 * Sin(Pi * p.Hold) - 74 * p.Crouch;
 		fore.Z += 46 * Sin(Pi * p.Pass);
 		fore = fore.Lerp(new Vector3(-113, 348, -196), p.Palm);
 		fore.Z -= 132 * Sin(Pi * p.Palm);
@@ -82,6 +90,9 @@ internal readonly struct SoldierPose
 	{
 		float side = right ? -1 : 1;
 		Vector3 pole = Torso.X * (.83f * side) - Vector3.Up - Torso.Z * .36f;
+		// Flare the leading elbow out as the shoulder dips below the knee.
+		// A relaxed hanging elbow would pass through the floor here.
+		if (!right) pole = pole.Lerp(new Vector3(1, .68f, -.38f), SmoothStep(.25f, .94f, _crouch));
 		return Joint(right ? RightShoulder : LeftShoulder, right ? RightHand : LeftHand, pole, 133);
 	}
 	internal Vector3 Socket(bool right) => Hip + Belt.X * (right ? -58 : 58);

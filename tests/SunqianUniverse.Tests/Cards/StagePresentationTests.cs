@@ -206,6 +206,60 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public void Passing_step_turns_continuously_through_the_catch()
+    {
+        static float Yaw(Godot.Basis part) => MathF.Atan2(-part.X.Z, part.Z.Z);
+        static SoldierPose At(float time) => new(SpearPose.Sample(Gesture.Thrust, time, default, default));
+        var previous = At(0);
+        for (int i = 1; i <= 63; i++)
+        {
+            var next = At(i * .01f);
+            float head = Yaw(next.Skull) - Yaw(previous.Skull);
+            float body = Yaw(next.Torso) - Yaw(previous.Torso);
+            Assert.InRange(MathF.Abs(head), 0, .16f);
+            Assert.InRange(MathF.Abs(body), 0, .18f);
+            if (i is >= 3 and <= 18)
+            {
+                Assert.True(head > 0 && body > 0);
+            }
+            previous = next;
+        }
+        var catchPose = At(SpearPose.WindUp);
+        Assert.InRange(Yaw(catchPose.Skull), 1.2f, 1.55f);
+        Assert.InRange(Yaw(catchPose.Torso), 1.2f, 1.55f);
+    }
+
+    [Fact]
+    public void Slam_plants_both_feet_then_drives_the_whole_staff_down_and_holds_it_there()
+    {
+        var sweep = SpearPose.Sample(Gesture.Sweep, SpearPose.Follow, default, default);
+        foreach (var start in new[] { default(SpearPose), SpearPose.Charge, sweep })
+        {
+            SoldierPose At(float seconds) => new(SpearPose.Sample(Gesture.Slam, seconds, start, default));
+            var planted = At(SpearPose.Contact - .018f);
+            var hit = At(SpearPose.Contact);
+            Assert.True(planted.RightHand.Y > hit.RightHand.Y + 30);
+            Assert.True(planted.LeftHand.Y > hit.LeftHand.Y + 100);
+            Assert.True(hit.LeftAnkle.X - hit.RightAnkle.X > 400);
+            Assert.True(hit.Knee(false).Y > hit.Hip.Y);
+            Assert.True(hit.Socket(true).DistanceTo(hit.RightAnkle) > 235);
+            Assert.True(At(SpearPose.Follow).Hip.Y < hit.Hip.Y - 10);
+            for (int i = 0; i <= 20; i++)
+            {
+                var body = At(SpearPose.Contact + i * (SpearPose.Follow - SpearPose.Contact) / 20);
+                Assert.True(body.LeftAnkle.IsEqualApprox(planted.LeftAnkle));
+                Assert.True(body.RightAnkle.IsEqualApprox(planted.RightAnkle));
+                Assert.True(body.LeftHand.IsEqualApprox(hit.Grip));
+                Assert.True(body.RightHand.IsEqualApprox(hit.Shaft(-202)));
+                Assert.True(body.Elbow(false).Y > body.LeftHand.Y + 60);
+                Assert.True(body.Elbow(true).Y > body.RightHand.Y + 60);
+                Assert.InRange(body.Shaft(-343).Y, 0, 55);
+                Assert.Equal(0, body.Shaft(SpearPose.Blade).Y, 3);
+            }
+        }
+    }
+
+    [Fact]
     public void Uppercut_stays_planted_and_slam_stops_on_the_floor()
     {
         var start = SpearPose.Charge;

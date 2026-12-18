@@ -29,6 +29,7 @@ internal sealed class SoldierStage
 	private static class Art
 	{
 		internal static readonly Texture2D Heads = Load("head"), Armour = Load("body"),
+			Turns = Load("turn"), Pivot = Load("pivot"),
 			Limbs = Load("limb"), Hands = Load("hand");
 
 		private static Texture2D Load(string part)
@@ -97,24 +98,24 @@ internal sealed class SoldierStage
 
 	// Pivots are specified as fractions of each source rectangle.
 	private void Stamp(Texture2D texture, Rect2 region, Vector2 at, Vector2 size, float rotation = 0,
-		float x = .5f, float y = .5f, float shade = 1)
+		float x = .5f, float y = .5f, float shade = 1, float opacity = 1)
 	{
 		_canvas.DrawSetTransform(at, rotation, new(Sign(size.X), 1));
 		size.X = Abs(size.X);
 		_canvas.DrawTextureRectRegion(texture, new Rect2(-size * new Vector2(x, y), size),
-			region, new Color(shade, shade, shade));
+			region, new Color(shade, shade, shade, opacity));
 	}
 
-	private static float Yaw(Basis joint) => Atan2(joint.Z.X, joint.Z.Z);
+	private static float Yaw(Basis joint) => Atan2(-joint.X.Z, joint.Z.Z);
 	private static float Roll(Basis joint) => Atan2(joint.Y.X, joint.Y.Y);
 
 	private void Draw()
 	{
-		bool back = Yaw(_body.Torso) > 1.9f;
+		float back = SmoothStep(1.62f, 2.23f, Yaw(_body.Torso));
 		bool rightNear = _body.RightShoulder.Z >= _body.LeftShoulder.Z;
 		bool farPole = _body.Grip.Z < -10 && _pose.Hold < .3f;
 		bool hideButt = _pose.Pass > .54f;
-		if (!back) Cape();
+		if (back < 1) Cape(1 - back * back);
 		Arm(!rightNear, false);
 		if (farPole) Pole();
 		bool farHand = farPole || _pose.Pass > .15f && _body.LeftHand.Z < -45;
@@ -122,7 +123,7 @@ internal sealed class SoldierStage
 		Leg(false);
 		Leg(true);
 		Coat();
-		if (back) Cape();
+		if (back > 0) Cape(back);
 		if (hideButt) Pole();
 		Arm(rightNear, false);
 		Head();
@@ -135,63 +136,108 @@ internal sealed class SoldierStage
 		_canvas.DrawSetTransform(Vector2.Zero);
 	}
 
+	// Register every plate to its own belt line and each head to its crown.
+	// Only adjacent drawings overlap, over a short interval around the switch.
+	private readonly record struct Cel(float Angle, Rect2 Area, bool Inbetween = false, float Pin = .5f);
+	private static readonly Cel[] Chest =
+	[
+		new(0, new(65, 10, 307, 366)), new(.34f, new(86, 14, 370, 453), true),
+		new(.64f, new(485, 10, 289, 366)), new(1.08f, new(613, 15, 325, 446), true),
+		new(1.57f, new(943, 10, 236, 360)), new(2.04f, new(1130, 14, 313, 445), true),
+		new(2.55f, new(66, 813, 299, 401))
+	];
+	private static readonly Cel[] Skirt =
+	[
+		new(0, new(22, 446, 388, 313)), new(.32f, new(40, 540, 460, 429), true),
+		new(.64f, new(461, 445, 371, 315)), new(1.13f, new(580, 540, 413, 425), true),
+		new(1.57f, new(912, 445, 284, 313)), new(2.04f, new(1077, 540, 418, 429), true)
+	];
+	private static readonly Cel[] Faces =
+	[
+		Face(0, 0, 265), Face(.28f, 0, 260, true), Face(.61f, 1, 758),
+		Face(.84f, 1, 753, true), Face(1.11f, 2, 1247), Face(1.34f, 2, 1251, true),
+		Face(Pi / 2, 3, 247), Face(1.78f, 3, 251, true), Face(1.98f, 4, 748),
+		Face(2.13f, 4, 749, true), Face(2.27f, 5, 1257), Face(2.40f, 5, 1263, true)
+	];
+	private static Cel Face(float angle, int cell, int socketX, bool extra = false)
+	{
+		int x = cell % 3 * 512 + 46;
+		return new(angle, new(x, cell / 3 * 512 + (extra ? 13 : 16), 420, extra ? 451 : 448),
+			extra, (socketX - x) / 420f);
+	}
+
+	private void Turn(Cel[] keys, float yaw, Vector2 pivot, Vector2 size, float roll, float y)
+	{
+		int i = 0;
+		while (i < keys.Length - 2 && yaw > keys[i + 1].Angle) i++;
+		var a = keys[i];
+		var b = keys[i + 1];
+		// Keep the exposure short across the nose and eyes. Armour can
+		// overlap longer as the buckle travels behind the far arm.
+		float margin = keys == Faces ? .34f : .18f;
+		float t = SmoothStep(margin, 1 - margin, InverseLerp(a.Angle, b.Angle, yaw));
+		// Bring in the upper layer before fading the lower silhouette.
+		if (t < 1) Paint(a, 1 - SmoothStep(.72f, 1, t));
+		if (t > 0) Paint(b, SmoothStep(0, .82f, t));
+
+		void Paint(Cel cel, float alpha)
+		{
+			bool head = keys == Faces;
+			var atlas = head ? (cel.Inbetween ? Art.Turns : Art.Heads)
+				: (cel.Inbetween ? Art.Pivot : Art.Armour);
+			Stamp(atlas, cel.Area, pivot, size, roll, cel.Pin, y, opacity: alpha);
+		}
+	}
+
 	private void Coat()
 	{
-		float yaw = Yaw(_body.Torso), angle = Abs(yaw);
-		int flip = yaw < 0 ? -1 : 1;
+		float yaw = Yaw(_body.Torso);
 		var hip = Project(_body.Hip);
-		float belt = Abs(Yaw(_body.Belt));
-		Rect2 skirt = belt < .34f ? new(22, 446, 388, 313)
-			: belt < 1.22f ? new(461, 445, 371, 315) : new(912, 445, 284, 313);
-		Stamp(Art.Armour, skirt, hip, new(flip * (283 - 36 * Sin(belt)), 180), .09f * _pose.Lean, .5f, .12f);
-		Rect2 chest = angle < .32f ? new(65, 10, 307, 366) : angle < 1.19f ? new(485, 10, 289, 366)
-			: angle < 2.12f ? new(943, 10, 236, 360) : new(66, 813, 299, 401);
-		float width = 248 - 52 * Sin(angle);
+		float belt = Yaw(_body.Belt);
+		float bend = _pose.Crouch;
+		Turn(Skirt, Abs(belt), hip, new(SignNonZero(belt) * (283 - 36 * Sin(Abs(belt)) + 37 * bend),
+			180 - 73 * bend), .09f * _pose.Lean + .13f * bend, .12f);
+		float width = 248 - 52 * Sin(Abs(yaw));
 		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(_body.Neck), new(131, 108), Roll(_body.Torso));
-		Stamp(Art.Armour, chest, hip, new(flip * width, 267), Roll(_body.Torso), .5f, .88f);
-		// The shoulder socket stays filled when the elbow swings away.
+		Turn(Chest, Abs(yaw), hip, new(SignNonZero(yaw) * width, 267), Roll(_body.Torso), .88f);
 		var near = yaw < 0 ? _body.LeftShoulder : _body.RightShoulder;
 		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(near), new(141, 125), Roll(_body.Torso));
 	}
 
+	private static float SignNonZero(float x) => x < 0 ? -1 : 1;
+
 	private void Head()
 	{
 		float yaw = Yaw(_body.Skull);
-		int view = yaw switch { < .31f => 0, < .9f => 1, < 1.36f => 2, < 1.79f => 3, < 2.15f => 4, _ => 5 };
 		Vector2 pos = Project(_body.Head);
 		float angle = Roll(_body.Skull);
 		float turn = Sin(yaw);
-		float width = 336 - 19 * turn;
-		// Each drawing has its own centre of rotation and plume socket.
-		float key = view switch { 0 => 0, 1 => .61f, 2 => 1.11f, 3 => Pi / 2, 4 => 1.98f, _ => 2.4f };
-		float socket = view switch { 0 => 8, 1 => 2, 2 => -29, 3 => -10, 4 => -3, _ => -26 };
-		pos += Vector2.Right * ((yaw - key) * 51);
-		Vector2 pin = pos + new Vector2(socket, -217).Rotated(angle);
+		// The plume attaches to the skull, independent of the drawing index.
+		Vector2 pin = pos + new Vector2(-10 * turn, -217).Rotated(angle);
 		Vector2 drift = (_crest - pos - _pose.Travel).LimitLength(134);
 		Vector2 trail = new(-118 - 32 * turn + drift.X + 13 * Sin(_time * 3),
 			509 - 116 * _pose.Pass - .6f * drift.Length() + drift.Y * .35f);
-		// The brass tie sits below the highest point of the brush, at v=.15.
 		Vector2 start = pin - trail * .15f - new Vector2(3, 0);
 		Cloth(new(908, 791, 259, 444), start, start + trail, 268, .74f, .32f, -36);
-		var region = new Rect2(view % 3 * 512 + 46, view / 3 * 512 + 16, 420, 448);
-		Stamp(Art.Heads, region, pos, new(width * 1.22f, 409), angle, .5f, .56f);
+		Turn(Faces, yaw, pin, new((336 - 19 * turn) * 1.22f, 409), angle, .027f);
 	}
 
-	private void Cape()
+	private void Cape(float opacity)
 	{
 		var root = Project(_body.Neck);
 		var lag = (_train - root - _pose.Travel).LimitLength(168);
 		float back = SmoothStep(1.58f, 2.37f, Yaw(_body.Torso));
-		float lift = Max(0, _pose.Lean) * 193 + .62f * lag.Length() + 95 * _pose.Pass;
+		float lift = Max(0, _pose.Lean) * 193 + .62f * lag.Length() + 95 * _pose.Pass + 144 * _pose.Crouch;
 		var end = root + new Vector2(-88 - lift + 13 * Sin(_time * 2.6f), 389 - lift * .73f);
 		end += new Vector2(lag.X * .58f, lag.Y * .37f);
-		Cloth(new(425, 812, 416, 421), root, end, 300 + back * 61, 1, 0, -12);
+		Cloth(new(425, 812, 416, 421), root, end, 300 + back * 61 - 72 * _pose.Crouch, 1, 0, -12, opacity);
 	}
 
 	// Warp the cloth in strips, with the collar fixed and the hem lagging.
-	private void Cloth(Rect2 area, Vector2 pin, Vector2 end, float width, float breadth, float offset, float sway)
+	private void Cloth(Rect2 area, Vector2 pin, Vector2 end, float width, float breadth, float offset, float sway, float opacity = 1)
 	{
 		_canvas.DrawSetTransform(Vector2.Zero);
+		_white[0] = new(Colors.White, opacity);
 		var axis = end - pin;
 		var side = new Vector2(axis.Y, -axis.X).Normalized();
 		Vector2 size = Art.Armour.GetSize();
@@ -211,6 +257,7 @@ internal sealed class SoldierStage
 			prev = left;
 			across = span;
 		}
+		_white[0] = Colors.White;
 	}
 
 	// Extend the painted sockets beyond the endpoints. A foreshortened

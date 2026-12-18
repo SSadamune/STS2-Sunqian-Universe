@@ -331,17 +331,29 @@ internal partial class NLongtaoMotion : Node2D
 		if (_move != Gesture.Slam || _elapsed < SpearPose.Contact) return;
 		float age = (_elapsed - SpearPose.Contact) / .27f;
 		if (age >= 1) return;
-		Vector2 contact = Sample(SpearPose.Contact).Tip;
-		_frontLight.DrawSetTransform(contact, 0, new(1, .14f));
-		_frontInk.Arc(Vector2.Zero, 80 + 410 * Mathf.Sqrt(age), 0, Mathf.Tau, 39, new(_light, 1 - age));
+		// Freeze the strike in world space while the fighter stands back up.
+		var land = Sample(SpearPose.Contact);
+		var strike = new SoldierPose(land);
+		var offset = land.Travel - _pose.Travel;
+		Vector2 Floor(float s) => SoldierStage.Project(strike.Shaft(s) with { Y = 0 }) + offset;
+		Vector2 butt = Floor(-300), blade = Floor(SpearPose.Blade);
+		Vector2 contact = Floor(306);
+		float spread = Mathf.Sqrt(age);
+		float flash = 1 - Mathf.SmoothStep(0, .46f, age);
+		_frontInk.Taper(butt, blade, 27 * flash, new(_light, flash * .85f), .65f);
+		_frontInk.Taper(butt, blade, 7 * flash, new(Colors.White, flash), .65f);
+		_frontLight.DrawSetTransform(contact, 0, new(1, .13f));
+		_frontInk.Arc(Vector2.Zero, 224 + 400 * spread, 0, Mathf.Tau, 34, new(_light, 1 - age));
 		_frontLight.DrawSetTransform(Vector2.Zero);
 		for (int i = 0; i < 15; i++)
 		{
-			Vector2 dir = Vector2.FromAngle(-.1f - i * .205f);
-			Vector2 point = contact + dir * ((210 + i % 4 * 80) * Mathf.Sqrt(age)) + Vector2.Down * (age * age * 119);
-			_frontInk.Taper(point - dir * 85 * (1 - age), point, 12 * (1 - age), new(_light, 1 - age));
+			float along = i / 14f;
+			Vector2 dir = Vector2.FromAngle(-2.84f + 2.56f * along);
+			Vector2 point = butt.Lerp(blade, along) + dir * ((108 + i * 73 % 205) * spread)
+				+ Vector2.Down * (age * age * 119);
+			_frontInk.Taper(point - dir * 68 * (1 - age), point, 10 * (1 - age), new(_light, 1 - age));
 		}
-		_frontInk.Spark(contact, 185 * (1 - age), new(Colors.White, 1 - age), 0);
+		_frontInk.Spark(Floor(426), 171 * (1 - age), new(Colors.White, 1 - age), 0);
 	}
 
 	private void DrawFootfall()
