@@ -1,0 +1,62 @@
+#nullable enable
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
+using MegaCrit.Sts2.Core.TestSupport;
+using Godot;
+using Squ.Character;
+
+namespace Squ.Presentation;
+
+internal static class StagePlayback
+{
+	internal static bool Enabled => !TestMode.IsOn && !NonInteractiveMode.IsActive &&
+		NGame.Instance != null && SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant;
+
+	internal static float Speed => SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 2 : 1;
+
+	internal static NLongtaoMotion? Motion(NCreature? actor) =>
+		actor?.Entity.Player?.Character is SunqianCharacter
+			? actor.Body?.GetNodeOrNull<NLongtaoMotion>(NLongtaoMotion.LayerName)
+			: null;
+}
+
+[HarmonyPatch(typeof(NCreature), nameof(NCreature._Ready))]
+internal static class LongtaoRigPatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NCreature __instance)
+	{
+		if (__instance.Entity.Player?.Character is SunqianCharacter &&
+			__instance.Body is Sprite2D sprite && StagePlayback.Motion(__instance) == null)
+			NLongtaoMotion.Attach(sprite);
+	}
+}
+
+[HarmonyPatch(typeof(NCreature), nameof(NCreature.SetAnimationTrigger))]
+internal static class LongtaoTriggerPatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NCreature __instance, string trigger)
+	{
+		if (StagePlayback.Enabled) StagePlayback.Motion(__instance)?.Trigger(trigger);
+	}
+}
+
+[HarmonyPatch(typeof(Hook), nameof(Hook.BeforeCardPlayed))]
+internal static class StageCardPlayPatch
+{
+	[HarmonyPrefix]
+	private static void Prefix(CardPlay cardPlay)
+	{
+		if (!StagePlayback.Enabled || cardPlay.Player.Character is not SunqianCharacter) return;
+		var actor = NCombatRoom.Instance?.GetCreatureNode(cardPlay.Player.Creature);
+		StagePlayback.Motion(actor)?.Play(SpearPose.For(cardPlay.Card), (CardMotif.Owns(cardPlay.Card) ? CardMotif.For(cardPlay.Card) : Motif.Star).Tint());
+	}
+}

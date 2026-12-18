@@ -4,6 +4,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using Squ.Presentation;
 using STS2RitsuLib.Data.Models;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Characters;
@@ -71,7 +72,7 @@ public sealed class SunqianCharacter : ModCharacterTemplate<SunqianCardPool, Sun
 			]
 		));
 
-	public override float AttackAnimDelay => 0f;
+	public override float AttackAnimDelay => StagePlayback.Enabled ? SpearPose.Contact : 0f;
 	public override float CastAnimDelay => 0f;
 
 	public override bool RequiresEpochAndTimeline => false;

@@ -15,6 +15,31 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         battle.Player<SunqianCharacter>().AddEnemy<BigDummy>().WithSeed("stage-presentation");
 
     [Fact]
+    public void Rapid_moves_blend_from_the_interrupted_pose_and_return_to_idle()
+    {
+        var start = SpearPose.Idle(1);
+        var idle = SpearPose.Idle(2);
+        foreach (Gesture move in Enum.GetValues<Gesture>())
+        {
+            Assert.Equal(start, SpearPose.Sample(move, 0, start, idle));
+            var hit = SpearPose.Sample(move, SpearPose.Contact, start, idle);
+            Assert.NotEqual(start, hit);
+            var end = SpearPose.Sample(move, SpearPose.Duration + .1f, start, idle);
+            Assert.True(end.Hip.IsEqualApprox(idle.Hip));
+            Assert.True(end.Reach.IsEqualApprox(idle.Reach));
+            Assert.Equal(idle.Lean, end.Lean, 5);
+            Assert.Equal(idle.Spear, end.Spear, 5);
+            Assert.Equal(0, end.Step);
+            start = hit;
+        }
+        Assert.Equal(Gesture.Thrust, SpearPose.For(ModelDb.Card<StrikeLongtao>()));
+        Assert.Equal(Gesture.Brace, SpearPose.For(ModelDb.Card<DefendLongtao>()));
+        Assert.Equal(Gesture.Sweep, SpearPose.For(ModelDb.Card<ThunderOnStillLake>()));
+        Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<FireNova>()));
+        Assert.Equal(Gesture.Flourish, SpearPose.For(ModelDb.Card<SunqianScript>()));
+    }
+
+    [Fact]
     public void Seals_work_without_an_owner_and_survive_card_copies()
     {
         Assert.False(CardMotif.Owns(null));
