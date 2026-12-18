@@ -187,13 +187,14 @@ internal partial class NStageAura : Node2D
 	private void Echo(Vector2 center)
 	{
 		float drift = Mathf.Sin(_time * 2.3f);
-		if (_actor.Body is Sprite2D sprite && StagePlayback.Motion(_actor) != null && sprite.Texture != null)
+		if (StagePlayback.Motion(_actor)?.Figure is { } sprite)
 		{
-			Vector2 pos = sprite.Position - sprite.Texture.GetSize() * sprite.Scale * .5f;
+			Vector2 size = sprite.Texture.GetSize() * sprite.GlobalScale / GlobalScale;
+			Vector2 pos = ToLocal(sprite.GlobalPosition) - size * .5f;
 			for (int i = -1; i <= 1; i += 2)
 			{
 				Vector2 offset = new(i * (23 + drift * 12), -4 - i * drift * 5);
-				DrawTextureRect(sprite.Texture, new(pos + offset, sprite.Texture.GetSize() * sprite.Scale),
+				DrawTextureRect(sprite.Texture, new(pos + offset, size),
 					false, new(.56f, .76f, 1, .25f));
 			}
 		}

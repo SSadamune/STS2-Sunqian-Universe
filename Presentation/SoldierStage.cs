@@ -1,0 +1,312 @@
+#nullable enable
+using Godot;
+using System;
+using System.IO;
+using static Godot.Mathf;
+
+namespace Squ.Presentation;
+
+/// <summary>Paint the actor into a transparent 2D canvas. Only the joints carry
+/// depth. The same projected landmarks drive the painted layers and the VFX.</summary>
+internal sealed class SoldierStage
+{
+	private const float Distance = 2700;
+	private static readonly Basis View = new(Vector3.Right, -.105f);
+	private static readonly Vector3 Focus = new(300, 460, 0);
+	private static readonly Vector2 Centre = new(800, 509);
+	private readonly Node2D _canvas;
+	private readonly Texture2D _weapon;
+	private SoldierPose _body;
+	private SpearPose _pose;
+	private float _time, _previousTime;
+	private Vector2 _train, _crest;
+	private readonly Vector2[] _quad = new Vector2[4], _uv = new Vector2[4];
+	private readonly Color[] _white = [Colors.White];
+	internal readonly Sprite2D Illustration;
+
+	// The atlases are embedded once, with their alpha intact. Delay decoding
+	// until the first living fighter is actually shown.
+	private static class Art
+	{
+		internal static readonly Texture2D Heads = Load("head"), Armour = Load("body"),
+			Limbs = Load("limb"), Hands = Load("hand");
+
+		private static Texture2D Load(string part)
+		{
+			using var stream = typeof(SoldierStage).Assembly.GetManifestResourceStream($"Longtao.{part}.png")
+				?? throw new InvalidDataException(part);
+			byte[] bytes = new byte[stream.Length];
+			stream.ReadExactly(bytes);
+			using var picture = new Image();
+			if (picture.LoadPngFromBuffer(bytes) != Error.Ok) throw new InvalidDataException(part);
+			picture.FixAlphaEdges();
+			picture.GenerateMipmaps();
+			return ImageTexture.CreateFromImage(picture);
+		}
+	}
+
+	internal static Vector2 Project(Vector3 point)
+	{
+		var v = View.Transposed() * (point - Focus);
+		return Centre + new Vector2(v.X, -v.Y) * (Distance / (Distance - v.Z));
+	}
+
+	private static float Scale(Vector3 point) => Distance / (Distance - View.Z.Dot(point - Focus));
+
+	internal SoldierStage(Node2D parent, Texture2D weapon)
+	{
+		_weapon = weapon;
+		var viewport = new SubViewport
+		{
+			Size = new(1152, 800),
+			TransparentBg = true,
+			Disable3D = true,
+			RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible
+		};
+		parent.AddChild(viewport);
+		_canvas = new Node2D
+		{
+			Scale = Vector2.One * .5f,
+			Position = ((Vector2)viewport.Size - Centre) * .5f,
+			TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps
+		};
+		viewport.AddChild(_canvas);
+		_canvas.Draw += Draw;
+		Illustration = new Sprite2D { Texture = viewport.GetTexture(), Position = Centre, Scale = Vector2.One * 2 };
+		parent.AddChild(Illustration);
+	}
+
+	internal void Update(in SoldierPose body, SpearPose pose, float time)
+	{
+		_body = body;
+		_pose = pose;
+		_time = time;
+		float dt = time - _previousTime;
+		_previousTime = time;
+		Vector2 shoulders = Project(body.Neck) + pose.Travel;
+		Vector2 crown = Project(body.Head) + pose.Travel;
+		if (_train == Vector2.Zero || dt > .15f)
+		{
+			_train = shoulders;
+			_crest = crown;
+		}
+		_train = _train.Lerp(shoulders, 1 - Exp(-15 * dt));
+		_crest = _crest.Lerp(crown, 1 - Exp(-19 * dt));
+		_canvas.QueueRedraw();
+	}
+
+	// Pivots are specified as fractions of each source rectangle.
+	private void Stamp(Texture2D texture, Rect2 region, Vector2 at, Vector2 size, float rotation = 0,
+		float x = .5f, float y = .5f, float shade = 1)
+	{
+		_canvas.DrawSetTransform(at, rotation, new(Sign(size.X), 1));
+		size.X = Abs(size.X);
+		_canvas.DrawTextureRectRegion(texture, new Rect2(-size * new Vector2(x, y), size),
+			region, new Color(shade, shade, shade));
+	}
+
+	private static float Yaw(Basis joint) => Atan2(joint.Z.X, joint.Z.Z);
+	private static float Roll(Basis joint) => Atan2(joint.Y.X, joint.Y.Y);
+
+	private void Draw()
+	{
+		bool back = Yaw(_body.Torso) > 1.9f;
+		bool rightNear = _body.RightShoulder.Z >= _body.LeftShoulder.Z;
+		bool farPole = _body.Grip.Z < -10 && _pose.Hold < .3f;
+		bool hideButt = _pose.Pass > .54f;
+		if (!back) Cape();
+		Arm(!rightNear, false);
+		if (farPole) Pole();
+		bool farHand = farPole || _pose.Pass > .15f && _body.LeftHand.Z < -45;
+		if (farHand) Hand(false);
+		Leg(false);
+		Leg(true);
+		Coat();
+		if (back) Cape();
+		if (hideButt) Pole();
+		Arm(rightNear, false);
+		Head();
+		Arm(!rightNear, true);
+		Arm(rightNear, true);
+		if (!farPole && !hideButt) Pole();
+		if (!farHand && rightNear) Hand(false);
+		Hand(true);
+		if (!farHand && !rightNear) Hand(false);
+		_canvas.DrawSetTransform(Vector2.Zero);
+	}
+
+	private void Coat()
+	{
+		float yaw = Yaw(_body.Torso), angle = Abs(yaw);
+		int flip = yaw < 0 ? -1 : 1;
+		var hip = Project(_body.Hip);
+		float belt = Abs(Yaw(_body.Belt));
+		Rect2 skirt = belt < .34f ? new(22, 446, 388, 313)
+			: belt < 1.22f ? new(461, 445, 371, 315) : new(912, 445, 284, 313);
+		Stamp(Art.Armour, skirt, hip, new(flip * (283 - 36 * Sin(belt)), 180), .09f * _pose.Lean, .5f, .12f);
+		Rect2 chest = angle < .32f ? new(65, 10, 307, 366) : angle < 1.19f ? new(485, 10, 289, 366)
+			: angle < 2.12f ? new(943, 10, 236, 360) : new(66, 813, 299, 401);
+		float width = 248 - 52 * Sin(angle);
+		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(_body.Neck), new(131, 108), Roll(_body.Torso));
+		Stamp(Art.Armour, chest, hip, new(flip * width, 267), Roll(_body.Torso), .5f, .88f);
+		// The shoulder socket stays filled when the elbow swings away.
+		var near = yaw < 0 ? _body.LeftShoulder : _body.RightShoulder;
+		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(near), new(141, 125), Roll(_body.Torso));
+	}
+
+	private void Head()
+	{
+		float yaw = Yaw(_body.Skull);
+		int view = yaw switch { < .31f => 0, < .9f => 1, < 1.36f => 2, < 1.79f => 3, < 2.15f => 4, _ => 5 };
+		Vector2 pos = Project(_body.Head);
+		float angle = Roll(_body.Skull);
+		float turn = Sin(yaw);
+		float width = 336 - 19 * turn;
+		// Each drawing has its own centre of rotation and plume socket.
+		float key = view switch { 0 => 0, 1 => .61f, 2 => 1.11f, 3 => Pi / 2, 4 => 1.98f, _ => 2.4f };
+		float socket = view switch { 0 => 8, 1 => 2, 2 => -29, 3 => -10, 4 => -3, _ => -26 };
+		pos += Vector2.Right * ((yaw - key) * 51);
+		Vector2 pin = pos + new Vector2(socket, -217).Rotated(angle);
+		Vector2 drift = (_crest - pos - _pose.Travel).LimitLength(134);
+		Vector2 trail = new(-118 - 32 * turn + drift.X + 13 * Sin(_time * 3),
+			509 - 116 * _pose.Pass - .6f * drift.Length() + drift.Y * .35f);
+		// The brass tie sits below the highest point of the brush, at v=.15.
+		Vector2 start = pin - trail * .15f - new Vector2(3, 0);
+		Cloth(new(908, 791, 259, 444), start, start + trail, 268, .74f, .32f, -36);
+		var region = new Rect2(view % 3 * 512 + 46, view / 3 * 512 + 16, 420, 448);
+		Stamp(Art.Heads, region, pos, new(width * 1.22f, 409), angle, .5f, .56f);
+	}
+
+	private void Cape()
+	{
+		var root = Project(_body.Neck);
+		var lag = (_train - root - _pose.Travel).LimitLength(168);
+		float back = SmoothStep(1.58f, 2.37f, Yaw(_body.Torso));
+		float lift = Max(0, _pose.Lean) * 193 + .62f * lag.Length() + 95 * _pose.Pass;
+		var end = root + new Vector2(-88 - lift + 13 * Sin(_time * 2.6f), 389 - lift * .73f);
+		end += new Vector2(lag.X * .58f, lag.Y * .37f);
+		Cloth(new(425, 812, 416, 421), root, end, 300 + back * 61, 1, 0, -12);
+	}
+
+	// Warp the cloth in strips, with the collar fixed and the hem lagging.
+	private void Cloth(Rect2 area, Vector2 pin, Vector2 end, float width, float breadth, float offset, float sway)
+	{
+		_canvas.DrawSetTransform(Vector2.Zero);
+		var axis = end - pin;
+		var side = new Vector2(axis.Y, -axis.X).Normalized();
+		Vector2 size = Art.Armour.GetSize();
+		Vector2 across = side * width;
+		Vector2 prev = pin - across * (.5f + offset);
+		for (int i = 1; i <= 14; i++)
+		{
+			float t = i / 14f;
+			Vector2 row = pin.Lerp(end, t) + side * (sway * Sin(t * Pi) + 7 * t * Sin(t * 7 + _time * 4));
+			Vector2 span = side * width * Lerp(1, breadth, t * t);
+			Vector2 left = row - span * (.5f + offset * (1 - t));
+			_quad[0] = prev; _quad[1] = prev + across; _quad[2] = left + span; _quad[3] = left;
+			var uv = (area.Position + new Vector2(0, area.Size.Y * (t - 1f / 14))) / size;
+			_uv[0] = uv; _uv[1] = uv + Vector2.Right * (area.Size.X / size.X);
+			_uv[2] = _uv[1] + Vector2.Down * (area.Size.Y / 14 / size.Y); _uv[3] = new(uv.X, _uv[2].Y);
+			_canvas.DrawPrimitive(_quad, _white, _uv, Art.Armour);
+			prev = left;
+			across = span;
+		}
+	}
+
+	// Extend the painted sockets beyond the endpoints. A foreshortened
+	// forearm must still cover the full width of the elbow and the cuff.
+	private void Limb(Rect2 region, Vector3 a, Vector3 b, float width, float before, float after, float shade, float cant = 0)
+	{
+		var start = Project(a);
+		var end = Project(b);
+		var axis = end - start;
+		float length = Max(width * .17f, axis.Length());
+		Stamp(Art.Limbs, region, (start + end) * .5f, new(width, length + before + after),
+			axis.Angle() - Pi / 2 + cant, .5f, (before + length * .5f) / (length + before + after), shade);
+	}
+
+	private void Leg(bool right)
+	{
+		var knee = _body.Knee(right);
+		var foot = right ? _body.RightAnkle : _body.LeftAnkle;
+		float shade = right ? 1 : .83f;
+		Limb(new(899, 13, 284, 401), _body.Socket(right), knee, 130, 49, 51, shade);
+		float lift = right ? _pose.RearLift : _pose.Lift;
+		Stamp(Art.Limbs, new(461, 486, 335, 288), Project(foot), new(136, 87), lift * .003f, .31f, .49f, shade);
+		Limb(new(112, 432, 215, 386), knee, foot, 103, 43, 27, shade);
+	}
+
+	private void Arm(bool right, bool front)
+	{
+		var hand = right ? _body.RightHand : _body.LeftHand;
+		var shoulder = right ? _body.RightShoulder : _body.LeftShoulder;
+		var elbow = _body.Elbow(right);
+		float shade = shoulder.Z < 0 ? .86f : 1;
+		if (!front)
+			Limb(new(85, 15, 266, 396), shoulder, elbow, 142, 68, 47, shade, -.21f);
+		if (front == (hand.Z > 0 || elbow.Z > 0 || _pose.Sweep > .5f && hand.Z > -85))
+			Limb(new(519, 12, 210, 403), elbow, hand, 99, 53, 23, Max(shade, .91f));
+	}
+
+	private void Hand(bool right)
+	{
+		var hand = right ? _body.RightHand : _body.LeftHand;
+		var pos = Project(hand);
+		float scale = Scale(hand);
+		if (right && _pose.Palm > .42f)
+		{
+			bool open = _pose.Palm > .86f;
+			Stamp(Art.Hands, open ? new(638, 87, 603, 482) : new(12, 149, 590, 410),
+				pos, new(128, open ? 96 : 86), -.14f, .19f, .64f);
+			return;
+		}
+		if (right ? _pose.Hold < .55f : _pose.Pass > .15f)
+		{
+			Stamp(Art.Limbs, new(937, 544, 206, 242), pos, new(73, 84), (pos - Project(_body.Elbow(right))).Angle() - Pi / 2, .5f, .59f);
+			return;
+		}
+
+		// Register the fingers against the projected staff, even when the
+		// butt turns towards us. The right thumb points towards the blade.
+		Vector2 direction = Project(_body.Shaft(10)) - Project(_body.Shaft(-10));
+		float angle = direction.Angle();
+		if (angle > Pi / 2) angle -= Pi;
+		if (angle < -Pi / 2) angle += Pi;
+		if (right)
+		{
+			// In the foreshortened part of the sweep the forearm runs behind
+			// the fist. Turn the cuff with the arm instead of the shaft.
+			float wrist = (pos - Project(_body.Elbow(true))).Angle();
+			Stamp(Art.Limbs, new(524, 14, 201, 138), pos - Vector2.FromAngle(wrist) * 24, new(73, 54), wrist - Pi / 2);
+			if (Cos(wrist - angle) < .26f)
+				Stamp(Art.Limbs, new(531, 961, 205, 201), pos, new Vector2(83, 78) * scale, angle, .5f, .56f);
+			else
+				Stamp(Art.Hands, new(235, 751, 381, 313), pos, new Vector2(90, 78) * scale, angle, .52f, .54f);
+		}
+		else
+		{
+			Stamp(Art.Limbs, new(137, 943, 192, 206), pos, new Vector2(76, 81) * scale,
+				angle + Pi / 2, .579f, .51f);
+		}
+	}
+
+	private static Vector2 PoleUv(float y, float offset) => new Vector2(684 - (y - 638) * .125f + offset, y) / 1024;
+	private void Pole()
+	{
+		_canvas.DrawSetTransform(Vector2.Zero);
+		Strip(-254, 370, 13, 285, 588);
+		Strip(-343, -246, 25, 878, 981);
+		Strip(347, SpearPose.Blade, 41, 11, 292);
+	}
+	private void Strip(float from, float to, float width, float top, float bottom)
+	{
+		Vector3 start = _body.Shaft(from), end = _body.Shaft(to);
+		Vector2 a = Project(start), b = Project(end);
+		var normal = (b - a).Normalized().Orthogonal() * width;
+		_quad[0] = a + normal * Scale(start); _quad[1] = b + normal * Scale(end);
+		_quad[2] = b - normal * Scale(end); _quad[3] = a - normal * Scale(start);
+		_uv[0] = PoleUv(bottom, -width); _uv[1] = PoleUv(top, -width);
+		_uv[2] = PoleUv(top, width); _uv[3] = PoleUv(bottom, width);
+		_canvas.DrawPrimitive(_quad, _white, _uv, _weapon);
+	}
+}
