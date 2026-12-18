@@ -12,13 +12,29 @@ using MegaCrit.Sts2.Core.TestSupport;
 using Godot;
 using Squ.Character;
 using Squ.Cards;
+using Squ.Settings;
+using STS2RitsuLib.Data;
 
 namespace Squ.Presentation;
 
 internal static class StagePlayback
 {
+	private static StageDetail? _detail;
+	private static StageDetail Detail => _detail ??=
+		ModDataStore.For(SquMod.ModId).Get<SquSettings>(SquSettings.DataKey).Presentation;
+
+	internal static void SetDetail(StageDetail value)
+	{
+		_detail = value;
+		if (NGame.Instance?.IsInsideTree() == true)
+			NCardInlay.RefreshFoils(NGame.Instance.GetTree());
+	}
+
 	internal static bool Enabled => !TestMode.IsOn && !NonInteractiveMode.IsActive &&
-		NGame.Instance != null && SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant;
+		NGame.Instance != null && SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant &&
+		Detail != StageDetail.Static;
+
+	internal static bool Effects => Enabled && Detail == StageDetail.Full;
 
 	internal static float Speed => SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 2 : 1;
 
@@ -84,6 +100,6 @@ internal static class StageCardPlayPatch
 				NCombatRoom.Instance?.GetCreatureNode(target) is { } enemy)
 				motion.Aim(enemy.VfxSpawnPosition);
 		}
-		if (owned) StageEffects.Play(actor, cardPlay.Card, mark);
+		if (owned && StagePlayback.Effects) StageEffects.Play(actor, cardPlay.Card, mark);
 	}
 }

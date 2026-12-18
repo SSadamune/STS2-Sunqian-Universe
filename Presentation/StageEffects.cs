@@ -57,7 +57,7 @@ internal static class StageImpactPatch
 	private static void Prefix(Creature? dealer, DamageResult results, Creature target, CardModel? cardSource)
 	{
 		if (cardSource is not { Type: CardType.Attack } || !CardMotif.Owns(cardSource) ||
-			!StagePlayback.Enabled || dealer == null || dealer.Side == target.Side || results.TotalDamage <= 0 ||
+			!StagePlayback.Effects || dealer == null || dealer.Side == target.Side || results.TotalDamage <= 0 ||
 			NCombatRoom.Instance is not { } room || room.GetCreatureNodeIncludingDying(target) is not { } victim)
 			return;
 
@@ -78,7 +78,7 @@ internal static class StageWardPatch
 	[HarmonyPrefix]
 	private static void Prefix(Creature creature, decimal amount, CardModel? cardSource)
 	{
-		if (amount <= 0 || !StagePlayback.Enabled ||
+		if (amount <= 0 || !StagePlayback.Effects ||
 			(!CardMotif.Owns(cardSource) && creature.Player?.Character is not SunqianCharacter) ||
 			NCombatRoom.Instance?.GetCreatureNode(creature) is not { } actor) return;
 

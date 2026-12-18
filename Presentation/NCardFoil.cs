@@ -156,12 +156,12 @@ internal partial class NCardFoil : Node2D
 			_intensity = intensity;
 			_material.SetShaderParameter("power", intensity);
 		}
-		Visible = StagePlayback.Enabled;
+		Visible = StagePlayback.Effects;
 	}
 
 	internal void Flash()
 	{
-		if (!StagePlayback.Enabled || _model == null) return;
+		if (!StagePlayback.Effects || _model == null) return;
 		_sweep = 0;
 		_material.SetShaderParameter("sweep", _sweep);
 		SetProcess(true);

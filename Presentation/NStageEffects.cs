@@ -40,7 +40,7 @@ internal partial class NStageEffects : Node2D
 
 	public override void _Process(double delta)
 	{
-		if (!StagePlayback.Enabled) _pulses.Clear();
+		if (!StagePlayback.Effects) _pulses.Clear();
 		_time += (float)delta * StagePlayback.Speed;
 		for (int i = _pulses.Count - 1; i >= 0; i--)
 		{

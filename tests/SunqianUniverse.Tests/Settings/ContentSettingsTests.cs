@@ -34,6 +34,7 @@ public sealed class ContentSettingsTests : SunqianCombatTestSuite
         var settings = new SquSettings();
 
         Assert.Equal(50, settings.SfxVolumePercent);
+        Assert.Equal(StageDetail.Full, settings.Presentation);
         Assert.Equal("cybertron", settings.PreviewSfxId);
         Assert.Equal(
             NeutralContentPermissionMode.WhenModCharacterPresent,

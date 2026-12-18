@@ -303,7 +303,7 @@ internal static class SquHitVfx
 		Vector2 sourcePosition =
 			source.Player?.Character is SunqianCharacter
 			&& sourceNode.Body is Sprite2D sprite
-				? sprite.ToGlobal(new Vector2(84f, -116f))
+				? Squ.Presentation.StagePlayback.Motion(sourceNode)?.FacePosition ?? sprite.ToGlobal(new Vector2(84f, -116f))
 				: sourceNode.GetTopOfHitbox().Lerp(sourceNode.GetBottomOfHitbox(), 0.18f);
 		float arcOffset = highArc
 			? NChickenFootCheeseProjectileVfx.HighArcOffset

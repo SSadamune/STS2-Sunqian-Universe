@@ -72,7 +72,7 @@ internal partial class NStageAura : Node2D
 		QueueRedraw();
 	}
 
-	private bool CanShow() => StagePlayback.Enabled && _actor.Entity.IsAlive && _actor.Body.Visible;
+	private bool CanShow() => StagePlayback.Effects && _actor.Entity.IsAlive && _actor.Body.Visible;
 
 	public override void _Process(double delta)
 	{

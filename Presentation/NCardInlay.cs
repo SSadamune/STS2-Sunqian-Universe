@@ -12,11 +12,19 @@ namespace Squ.Presentation;
 internal partial class NCardInlay : Node2D
 {
 	private const string LayerName = "SquInlay";
+	private const string Group = "SquCardInlays";
 	private static readonly Color Bronze = new("d5ac73");
 	private static readonly Color Ink = new("21162d");
 	private readonly record struct Style(Motif Mark, bool Upgraded, bool Record, bool Active, bool Ancient);
 	private Style? _style;
 	private NCardFoil? _foil;
+	private NCard _owner = null!;
+
+	internal static void RefreshFoils(SceneTree tree)
+	{
+		foreach (var node in tree.GetNodesInGroup(Group))
+			if (node is NCardInlay { Visible: true } layer) Refresh(layer._owner);
+	}
 
 	internal static NCardFoil? Foil(NCard? card) =>
 		card != null && CardMotif.Owns(card.Model) && card.Visibility == ModelVisibility.Visible
@@ -44,14 +52,15 @@ internal partial class NCardInlay : Node2D
 
 		if (layer == null)
 		{
-			layer = new NCardInlay { Name = LayerName };
+			layer = new NCardInlay { Name = LayerName, _owner = card };
+			layer.AddToGroup(Group);
 			card.Body.AddChild(layer);
 		}
 		bool active = model is ScriptRecordCardTemplate { IsMutable: true, ShouldGlowGold: true };
 		var style = new Style(CardMotif.For(model), model.IsUpgraded, model is ScriptRecordCardTemplate,
 			active, model.Rarity == CardRarity.Ancient);
 		layer.Show();
-		if (layer._foil == null && StagePlayback.Enabled)
+		if (layer._foil == null && StagePlayback.Effects)
 		{
 			layer._foil = new NCardFoil { ShowBehindParent = true };
 			layer.AddChild(layer._foil);

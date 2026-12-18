@@ -37,6 +37,7 @@ internal partial class NLongtaoMotion : Node2D
 	private bool _releaseOnAttack;
 
 	internal Vector2? TipPosition => _showing ? _weapon.ToGlobal(Tip) : null;
+	internal Vector2? FacePosition => _showing ? _torso.ToGlobal(new(596, 396)) : null;
 
 	internal static NLongtaoMotion Attach(Sprite2D sprite)
 	{
@@ -254,6 +255,7 @@ internal partial class NLongtaoMotion : Node2D
 
 	public override void _Draw()
 	{
+		if (!StagePlayback.Effects) return;
 		if (_charge > 0)
 		{
 			DrawCharge();
