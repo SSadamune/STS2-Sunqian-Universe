@@ -9,13 +9,13 @@ using Squ.Cards;
 
 namespace Squ.Presentation;
 
-/// <summary>One retained drawing per pooled card. The art, rarity ribbon, text and input stay vanilla.</summary>
+/// <summary>Keep the armour under the text and the foil above it. Neither receives input.</summary>
 internal partial class NCardInlay : Node2D
 {
 	private const string LayerName = "SquInlay";
 	private const string Group = "SquCardInlays";
-	private static readonly Color Bronze = new("d5ac73");
-	private bool _border, _highlighted;
+	private bool _highlighted;
+	private NArmourFrame? _frame;
 	private NCardFoil? _foil;
 	private NCard _owner = null!;
 
@@ -33,6 +33,7 @@ internal partial class NCardInlay : Node2D
 	{
 		_highlighted = false;
 		_foil?.Reset();
+		_frame?.Hide();
 		Hide();
 	}
 
@@ -58,6 +59,17 @@ internal partial class NCardInlay : Node2D
 		}
 		bool active = model is ScriptRecordCardTemplate { IsMutable: true, ShouldGlowGold: true };
 		bool border = model is not ScriptRecordCardTemplate && model.Rarity != CardRarity.Ancient;
+		if (border && layer._frame == null)
+		{
+			var frame = card.GetNode<TextureRect>("%Frame");
+			layer._frame = new NArmourFrame { Position = -frame.Position };
+			frame.AddChild(layer._frame);
+		}
+		if (layer._frame != null)
+		{
+			layer._frame.Visible = border;
+			if (border) layer._frame.SyncTexture();
+		}
 		layer.Show();
 		if (layer._foil == null && StagePlayback.Effects)
 		{
@@ -66,9 +78,6 @@ internal partial class NCardInlay : Node2D
 		}
 		if (card.DisplayingPile != PileType.Hand) layer._highlighted = false;
 		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), active, layer.Light());
-		if (border == layer._border) return;
-		layer._border = border;
-		layer.QueueRedraw();
 	}
 
 	private HandLight Light()
@@ -88,28 +97,10 @@ internal partial class NCardInlay : Node2D
 		for (Node? node = highlight.GetParent(); node != null; node = node.GetParent())
 		{
 			if (node is not NCard card) continue;
-			if (card.DisplayingPile == PileType.Hand && Find(card) is { Visible: true } inlay)
+			if (card.DisplayingPile == PileType.Hand && CardMotif.Owns(card.Model) && Find(card) is { Visible: true } inlay)
 				inlay._highlighted = shown;
 			break;
 		}
-	}
-
-	public override void _Draw()
-	{
-		if (!_border) return;
-		// The same meander is decorative across all states.
-		Vector2[] edge = [new(139, -128), new(139, 155), new(133, 161), new(133, 186),
-			new(125, 194), new(0, 194)];
-		Vector2[] corner = [new(139, 165), new(139, 191), new(130, 200), new(96, 200),
-			new(96, 190), new(115, 190), new(115, 194)];
-		for (int side = -1; side <= 1; side += 2)
-		{
-			DrawSetTransform(Vector2.Zero, 0, new(side, 1));
-			DrawPolyline(edge, new(Bronze, .58f), 1.5f, true);
-			DrawPolyline(corner, new(Bronze, .9f), 1.7f, true);
-			DrawLine(new(81, 199), new(36, 199), new(Bronze, .55f), 1.3f, true);
-		}
-		DrawSetTransform(Vector2.Zero);
 	}
 }
 
