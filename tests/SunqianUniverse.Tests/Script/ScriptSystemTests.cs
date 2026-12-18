@@ -18,6 +18,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.TestSupport;
 using STS2RitsuLib.Keywords;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
@@ -36,6 +37,22 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("script-system-rework");
+
+    // NCard.Create and NGridCardHolder.Create return null in TestMode. Only the
+    // synchronous screen mount needs real factories. Restore before any frame/await.
+    private static T OpenScriptGrid<T>(Func<T> mount) where T : Control
+    {
+        bool wasTesting = TestMode.IsOn;
+        try
+        {
+            TestMode.IsOn = false;
+            return mount();
+        }
+        finally
+        {
+            TestMode.IsOn = wasTesting;
+        }
+    }
 
     [Fact]
     public void Box_lunch_relics_reference_the_script_collection_keyword()
@@ -129,10 +146,12 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             Assert.False(relic.CanReselectFromScriptCollection());
         }
 
-        NCardPileScreen screen = NCardPileScreen.ShowScreen(
-            ScriptSystem.ScriptCollectionPile.GetPile(Player), []);
+        NCardPileScreen screen = OpenScriptGrid(() => NCardPileScreen.ShowScreen(
+            ScriptSystem.ScriptCollectionPile.GetPile(Player), []));
         try
         {
+            Assert.IsType<ExecutionCommanderScriptRecord>(
+                Assert.Single(screen.GetNode<NCardGrid>("CardGrid").CurrentlyDisplayedCards));
             var label = screen.GetNode<MegaRichTextLabel>("%BottomLabel");
             Assert.True(label.Visible);
             Assert.Contains(label.Text, new[]
@@ -420,26 +439,41 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             RequireManualConfirmation = true,
             PretendCardsCanBePlayed = true,
         };
-        NCombatPileCardSelectScreen screen = NCombatPileCardSelectScreen.Create(
-            ScriptSystem.ScriptCollectionPile.GetPile(Player),
-            prefs,
-            card => card is ScriptRecordCardTemplate);
-        NOverlayStack.Instance!.Push(screen);
+        var screen = OpenScriptGrid(() =>
+        {
+            var selection = NCombatPileCardSelectScreen.Create(
+                ScriptSystem.ScriptCollectionPile.GetPile(Player),
+                prefs,
+                card => card is ScriptRecordCardTemplate);
+            NOverlayStack.Instance!.Push(selection);
+            return selection;
+        });
         await Engine.GetMainLoop().ToSignal(
             Engine.GetMainLoop(),
             SceneTree.SignalName.ProcessFrame);
 
         NBackButton backButton = screen.GetNode<NBackButton>("ScriptSelectionBackButton");
-        Assert.True(CardGridSelectionRotation.UsesRotation(prefs));
-        Assert.Equal(prefs.Prompt.GetFormattedText(),
-            screen.GetNode<Control>("%BottomText").GetNode<MegaRichTextLabel>("%BottomLabel").Text);
-        Assert.Contains(prefs.Prompt.GetFormattedText(), new[]
-        {
-            "你可以重新选择要激活的剧本。",
-            "You may reselect Scripts to activate.",
-        });
         Task<IEnumerable<CardModel>> selectedTask = screen.CardsSelected();
-        backButton.EmitSignal(NClickableControl.SignalName.Released, backButton);
+        try
+        {
+            var grid = screen.GetNode<NCardGrid>("%CardGrid");
+            Assert.Equal(2, grid.CurrentlyDisplayedCards.Count());
+            foreach (var record in ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards)
+                Assert.Same(record, grid.GetCardNode(record)?.Model);
+
+            Assert.True(CardGridSelectionRotation.UsesRotation(prefs));
+            Assert.Equal(prefs.Prompt.GetFormattedText(),
+                screen.GetNode<Control>("%BottomText").GetNode<MegaRichTextLabel>("%BottomLabel").Text);
+            Assert.Contains(prefs.Prompt.GetFormattedText(), new[]
+            {
+                "你可以重新选择要激活的剧本。",
+                "You may reselect Scripts to activate.",
+            });
+        }
+        finally
+        {
+            backButton.EmitSignal(NClickableControl.SignalName.Released, backButton);
+        }
 
         Assert.Empty(await selectedTask);
     }

@@ -30,10 +30,16 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
     [InlineData(true)]
     public async Task Exclusive_form_replaces_its_partner_before_the_older_regular_script(bool civilFirst)
     {
-        await Play(await AddToHand<GuanDiForm>());
+        var selector = new ScriptedCardSelector().ThenSelectWhere(
+            card => civilFirst ? card is GuanYuCivilVer : card is GuanYuMartialVer);
+        using (UseCardSelector(selector))
+            await Play(await AddToHand<GuanDiForm>());
+        AssertAllSelectionsConsumed(selector);
+
+        var records = ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards;
         CardModel older = Combat.CreateCard<ServantScriptRecord>(Player);
-        CardModel civil = Combat.CreateCard<GuanYuCivilVer>(Player);
-        CardModel martial = Combat.CreateCard<GuanYuMartialVer>(Player);
+        CardModel civil = Assert.Single(records.OfType<GuanYuCivilVer>());
+        CardModel martial = Assert.Single(records.OfType<GuanYuMartialVer>());
         CardModel first = civilFirst ? civil : martial;
         CardModel second = civilFirst ? martial : civil;
         var selected = new HashSet<CardModel>();
