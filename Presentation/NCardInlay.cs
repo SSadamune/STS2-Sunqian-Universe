@@ -4,6 +4,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using Squ.Cards;
 
 namespace Squ.Presentation;
@@ -14,9 +15,7 @@ internal partial class NCardInlay : Node2D
 	private const string LayerName = "SquInlay";
 	private const string Group = "SquCardInlays";
 	private static readonly Color Bronze = new("d5ac73");
-	private static readonly Color Ink = new("21162d");
-	private readonly record struct Style(Motif Mark, bool Upgraded, bool Record, bool Active, bool Ancient);
-	private Style? _style;
+	private bool _border, _highlighted;
 	private NCardFoil? _foil;
 	private NCard _owner = null!;
 
@@ -32,6 +31,7 @@ internal partial class NCardInlay : Node2D
 
 	internal void Clear()
 	{
+		_highlighted = false;
 		_foil?.Reset();
 		Hide();
 	}
@@ -57,67 +57,89 @@ internal partial class NCardInlay : Node2D
 			card.Body.AddChild(layer);
 		}
 		bool active = model is ScriptRecordCardTemplate { IsMutable: true, ShouldGlowGold: true };
-		var style = new Style(CardMotif.For(model), model.IsUpgraded, model is ScriptRecordCardTemplate,
-			active, model.Rarity == CardRarity.Ancient);
+		bool border = model is not ScriptRecordCardTemplate && model.Rarity != CardRarity.Ancient;
 		layer.Show();
 		if (layer._foil == null && StagePlayback.Effects)
 		{
 			layer._foil = new NCardFoil { ShowBehindParent = true };
 			layer.AddChild(layer._foil);
 		}
-		layer._foil?.Bind(model, card.DisplayingPile, style.Mark, active);
-		if (style == layer._style) return;
-		layer._style = style;
+		if (card.DisplayingPile != PileType.Hand) layer._highlighted = false;
+		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), active, layer.Light());
+		if (border == layer._border) return;
+		layer._border = border;
 		layer.QueueRedraw();
+	}
+
+	private HandLight Light()
+	{
+		if (_owner.DisplayingPile != PileType.Hand || _owner.Model == null) return default;
+		var color = _owner.CardHighlight.Modulate;
+		return HandLight.Read(_owner.Model, _highlighted,
+			color.IsEqualApprox(NCardHighlight.gold), color.IsEqualApprox(NCardHighlight.red));
+	}
+
+	internal void UpdateLight() => _foil?.SetLight(Light());
+
+	internal static void Highlight(NCardHighlight highlight, bool shown)
+	{
+		// AnimHide tweens a shader uniform over half a second. Capture the
+		// destination now instead of trying to infer it from a mid-fade frame.
+		for (Node? node = highlight.GetParent(); node != null; node = node.GetParent())
+		{
+			if (node is not NCard card) continue;
+			if (card.DisplayingPile == PileType.Hand && Find(card) is { Visible: true } inlay)
+				inlay._highlighted = shown;
+			break;
+		}
 	}
 
 	public override void _Draw()
 	{
-		if (_style is not { } style) return;
-		// Use arrays here. Direct collection expressions for Godot spans can emit
-		// .NET 10 InlineArray types unavailable on the game runtime.
-		void Line(Vector2[] points, Color ink, float width, bool smooth) => DrawPolyline(points, ink, width, smooth);
-		void Fill(Vector2[] points, Color ink) => DrawColoredPolygon(points, ink);
-		var tint = style.Mark.Tint();
-		Color metal = style.Upgraded || style.Active ? new("ffe790") : Bronze;
-
-		if (!style.Ancient && !style.Record)
+		if (!_border) return;
+		// Only ornament the bevel. State changes are confined to the portrait.
+		Vector2[] edge = [new(139, -128), new(139, 155), new(133, 161), new(133, 186),
+			new(125, 194), new(0, 194)];
+		Vector2[] corner = [new(139, 165), new(139, 191), new(130, 200), new(96, 200),
+			new(96, 190), new(115, 190), new(115, 194)];
+		for (int side = -1; side <= 1; side += 2)
 		{
-			// Mirror the meander along the narrow bevel, clear of the description panel.
-			for (int side = -1; side <= 1; side += 2)
-			{
-				DrawSetTransform(Vector2.Zero, 0, new(side, 1));
-				Line([new(139, -128), new(139, 155), new(133, 161), new(133, 186),
-					new(125, 194), new(20, 194)], new(metal, 0.64f), 1.5f, true);
-				Line([new(139, 165), new(139, 191), new(130, 200), new(96, 200),
-					new(96, 190), new(115, 190), new(115, 194)], metal, 1.7f, true);
-				DrawLine(new(81, 199), new(36, 199), new(metal, 0.55f), 1.3f, true);
-				Fill([new(11, 195), new(26, 191), new(21, 195), new(26, 199)], metal);
-				DrawSetTransform(Vector2.Zero);
-			}
-			Fill([new(-12, 195), new(0, 187), new(12, 195), new(0, 203)], Ink);
-			Line([new(-12, 195), new(0, 187), new(12, 195), new(0, 203), new(-12, 195)], metal, 1.6f, true);
-			Fill([new(-6, 195), new(0, 191), new(6, 195), new(0, 199)], tint);
+			DrawSetTransform(Vector2.Zero, 0, new(side, 1));
+			DrawPolyline(edge, new(Bronze, .58f), 1.5f, true);
+			DrawPolyline(corner, new(Bronze, .9f), 1.7f, true);
+			DrawLine(new(81, 199), new(36, 199), new(Bronze, .55f), 1.3f, true);
 		}
+		DrawSetTransform(Vector2.Zero);
+	}
+}
 
-		DrawSetTransform(new(style.Record ? 96 : 101, style.Record ? -119 : -134));
-		if (style.Active)
-		{
-			DrawCircle(Vector2.Zero, 24, new(tint, 0.25f));
-			DrawArc(Vector2.Zero, 23, 0, Mathf.Tau, 36, tint, 2f, true);
-		}
-		Vector2[] pennant = [new(-16, -16), new(16, -16), new(16, 10), new(0, 20), new(-16, 10), new(-16, -16)];
-		DrawPolyline(pennant, new(Ink, 0.8f), 5f, true);
-		DrawColoredPolygon(pennant[..^1], Ink.Lerp(tint, style.Active ? 0.34f : 0.11f));
-		DrawPolyline(pennant, metal, 1.8f, true);
-		DrawLine(new(-11, -13), new(11, -13), new(metal, 0.65f), 1f);
-		this.DrawGlyph(style.Mark, style.Active ? Colors.White : tint);
-		if (style.Upgraded) DrawCircle(new(0, 15), 2f, metal);
+[HarmonyPatch(typeof(NCardHighlight), nameof(NCardHighlight.AnimShow))]
+internal static class HandShowPatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NCardHighlight __instance) => NCardInlay.Highlight(__instance, true);
+}
+
+[HarmonyPatch(typeof(NCardHighlight), nameof(NCardHighlight.AnimHide))]
+internal static class HandHidePatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NCardHighlight __instance) => NCardInlay.Highlight(__instance, false);
+}
+
+[HarmonyPatch(typeof(NHandCardHolder), nameof(NHandCardHolder.UpdateCard))]
+internal static class CardLightPatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NHandCardHolder __instance)
+	{
+		if (__instance.CardNode is { } card && CardMotif.Owns(card.Model))
+			NCardInlay.Find(card)?.UpdateLight();
 	}
 }
 
 // UpdatePortrait runs both in Reload and when the card's preview changes. A null
-// model (including the pool reset) can't draw or reveal an earlier card's seal.
+// model (including the pool reset) can't draw or reveal an earlier card's decoration.
 [HarmonyPatch(typeof(NCard), "UpdatePortrait")]
 internal static class CardInlayPatch
 {

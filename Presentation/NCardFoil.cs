@@ -1,5 +1,6 @@
 #nullable enable
 using Godot;
+using System.Linq;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
@@ -23,6 +24,9 @@ internal partial class NCardFoil : Node2D
 		uniform float motif;
 		uniform float seed;
 		uniform float power;
+		uniform float ready;
+		uniform float charge;
+		uniform float warning;
 		uniform float sweep = 1.0;
 		varying vec2 pos;
 
@@ -46,14 +50,21 @@ internal partial class NCardFoil : Node2D
 			float t = TIME + seed;
 			float pulse = sin(sweep * 3.14159);
 			float energy = power + pulse * .35;
-			vec3 color = ink.rgb;
+			vec3 color = mix(ink.rgb, vec3(1.0, .19, .1), warning);
+			float breathe = .5 + .5 * sin(t * 3.3);
+			float rim = 1.0 - smoothstep(0.0, 32.0, edge);
 			float glimmer = sin(p.x * 12.0 + p.y * 9.0 + t * 2.1);
 			float light = (.12 + .08 * glimmer) * streak(edge, 23.0);
+			// The two passing reflections hug the painted edge when a condition is met.
+			float tide = .5 + .5 * sin(p.x * 8.0 + p.y * 4.0 - t * 4.2);
+			light += ready * rim * (.19 + .35 * tide + .22 * breathe);
+			light += ready * streak(edge - 5.0 - tide * 8.0, 2.7) * (.21 + .18 * breathe);
+			light += warning * rim * (.16 + .38 * breathe);
 			// A narrow white leading edge followed by the wider tinted reflection.
 			float slant = p.x + p.y * .43;
 			float d = slant - mix(-.32, 1.75, sweep);
 			light += pulse * (.28 * streak(d, .18) + .38 * streak(d - .09, .017));
-			float idle = slant + .36 - fract(t * .147) * 6.0;
+			float idle = slant + .36 - fract(t * (.147 + .17 * ready)) * 6.0;
 			light += .23 * streak(idle, .19) + .11 * streak(idle - .15, .016);
 
 			// Tiny flecks rise on different paths without particle nodes or gameplay RNG.
@@ -71,9 +82,15 @@ internal partial class NCardFoil : Node2D
 				float heat = .5 + .25 * sin(30.0 * p.x - t * 5.0) + .25 * sin(42.0 * p.x + t * 7.0);
 				light += .46 * streak(base - pos.y, 7.0 + heat * 39.0);
 			} else if (motif == 2.0) {
-				// Charge rides the edge of the plate, then jumps inward on a burst.
-				float zap = abs(fract(p.x * 7.0 + t) - .5) * 11.0 + sin(p.x * 83.0 + t * 6.0) * 2.0;
-				light += (.24 + pulse * .69) * streak(base - pos.y - 5.0 - zap - pulse * 13.0, 2.4);
+				// Electric filaments spread from the lower corners as the card charges.
+				float span = max(charge, ready);
+				float noise = abs(fract(p.x * 8.0 + t) - .5) * 13.0 + sin(p.x * 83.0 + t * 6.0) * 2.0;
+				float zig = base - pos.y - 7.0 - noise - 12.0 * pulse;
+				float current = smoothstep(.5 - span * .5 - .055, .5 - span * .5 + .055, abs(p.x - .5));
+				light += (.22 + .5 * current + .53 * pulse) * streak(zig, 2.4);
+				light += current * (.49 * streak(zig, 10.0) + .45 * streak(zig - 5.0 - noise * 1.6, 1.45));
+				light += span * rim * (.26 + .22 * sin(t * 5.0 + p.x * 9.0));
+				color = mix(color, vec3(.47, .86, 1.0), span * (.43 + glimmer * .24));
 			} else if (motif == 3.0) {
 				float ring = length(pos - vec2(0.0, -62.0));
 				light += .28 * streak(ring - 93.0 - 8.0 * sin(t * 2.0), 2.4);
@@ -91,7 +108,8 @@ internal partial class NCardFoil : Node2D
 	private readonly ShaderMaterial _material;
 	private CardModel? _model;
 	private PileType _pile;
-	private bool _focused, _ready, _active, _special;
+	private bool _focused, _active, _special, _unplayable;
+	private HandLight _light;
 	private float _sweep = 1;
 	private float _intensity;
 
@@ -103,7 +121,7 @@ internal partial class NCardFoil : Node2D
 		SetProcess(false);
 	}
 
-	internal void Bind(CardModel card, PileType pile, Motif mark, bool active)
+	internal void Bind(CardModel card, PileType pile, Motif mark, bool active, HandLight light)
 	{
 		if (_model != card)
 		{
@@ -131,10 +149,10 @@ internal partial class NCardFoil : Node2D
 		}
 		bool playing = _pile != pile && pile == PileType.Play;
 		_pile = pile;
-		if (pile != PileType.Hand) _ready = false;
+		_unplayable = pile != PileType.Play && card.Keywords.Contains(CardKeyword.Unplayable);
 		_active = active;
 		_special = card.IsUpgraded || card.Rarity is CardRarity.Rare or CardRarity.Ancient;
-		UpdateIntensity();
+		SetLight(light);
 		if (playing) Flash();
 	}
 
@@ -142,26 +160,49 @@ internal partial class NCardFoil : Node2D
 	{
 		_model = null;
 		_pile = PileType.None;
-		_ready = _active = _special = _focused = Visible = false;
+		_active = _special = _focused = Visible = false;
 		_sweep = 1;
 		_material.SetShaderParameter("sweep", 1f);
 		SetProcess(false);
 	}
 
+	internal void SetLight(HandLight light)
+	{
+		if (_model == null) return;
+		if (_active) light = new(HandSignal.Ready, 0);
+		bool newlyReady = light.Signal == HandSignal.Ready && _light.Signal != HandSignal.Ready;
+		if (_light != light)
+		{
+			_material.SetShaderParameter("ready", light.Signal == HandSignal.Ready ? 1f : 0f);
+			_material.SetShaderParameter("warning", light.Signal == HandSignal.Warning ? 1f : 0f);
+			_material.SetShaderParameter("charge", light.Charge);
+			_light = light;
+		}
+		UpdateIntensity();
+		if (newlyReady) Flash();
+	}
+
 	private void UpdateIntensity()
 	{
-		float intensity = _ready || _focused || _active ? .89f : _special ? .57f : _pile == PileType.Hand ? .32f : .17f;
+		float intensity = _pile == PileType.Hand || _active ? _light.Intensity(_focused, _special)
+			: _focused ? .79f : _special ? .47f : .17f;
 		if (_intensity != intensity)
 		{
 			_intensity = intensity;
 			_material.SetShaderParameter("power", intensity);
 		}
-		Visible = StagePlayback.Effects;
+		Visible = _model != null && !_unplayable && intensity > 0 && StagePlayback.Effects;
+		if (!Visible && _sweep < 1)
+		{
+			_sweep = 1;
+			_material.SetShaderParameter("sweep", 1f);
+			SetProcess(false);
+		}
 	}
 
 	internal void Flash()
 	{
-		if (!StagePlayback.Effects || _model == null) return;
+		if (!Visible || !StagePlayback.Effects || _model == null) return;
 		_sweep = 0;
 		_material.SetShaderParameter("sweep", _sweep);
 		SetProcess(true);
@@ -173,14 +214,6 @@ internal partial class NCardFoil : Node2D
 		_focused = focused;
 		UpdateIntensity();
 		if (focused) Flash();
-	}
-
-	internal void Highlight(bool ready)
-	{
-		if (_ready == ready || _pile != PileType.Hand) return;
-		_ready = ready;
-		UpdateIntensity();
-		if (ready) Flash();
 	}
 
 	public override void _Process(double delta)
@@ -199,14 +232,4 @@ internal static class CardFoilFocusPatch
 	[HarmonyPostfix]
 	private static void Postfix(NCardHolder __instance, bool ____isFocused) =>
 		NCardInlay.Foil(__instance.CardNode)?.Focus(____isFocused);
-}
-
-// Follow the game's final highlight decision, including selection overrides. Never
-// re-evaluate CanPlay or a card's potentially expensive preview condition here.
-[HarmonyPatch(typeof(NHandCardHolder), "ShouldGlowGold", MethodType.Getter)]
-internal static class CardFoilHighlightPatch
-{
-	[HarmonyPostfix]
-	private static void Postfix(NHandCardHolder __instance, bool __result) =>
-		NCardInlay.Foil(__instance.CardNode)?.Highlight(__result);
 }

@@ -23,7 +23,7 @@
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.pageDescription": "Adjust Sunqian Universe audio, animations and gameplay overrides.",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.sectionPresentationTitle": "Visuals",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailLabel": "Animations",
-  "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription": "Full adds animated card art, character motion and combat effects. All modes keep card crests and existing effects.",
+  "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription": "Full adds animated card art, character motion and combat effects. All modes keep decorative borders and existing effects.",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.full": "Full",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.motion": "Character motion only",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static": "Static",

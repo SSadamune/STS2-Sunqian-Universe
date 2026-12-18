@@ -55,6 +55,8 @@ public sealed class SendHorseWithoutHay : ChargeCardTemplate
 
 	private bool IsCharged => _spentEnergy >= EnergyThreshold;
 
+	internal float ChargeFraction => System.Math.Min(1f, (float)_spentEnergy / EnergyThreshold);
+
 	protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
 		if (IsCharged)

@@ -150,7 +150,7 @@ public static class SquSettingsPage
 								new(StageDetail.Static, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static", "静态")),
 							],
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription",
-								"完整演出包含卡面流光、角色动作和战斗光效。各档均保留卡牌纹章和原有特效。"),
+								"完整演出包含卡面流光、角色动作和战斗光效。各档均保留装饰边纹和原有特效。"),
 							presentation: ModSettingsChoicePresentation.Dropdown);
 				})
 				.AddSection("gameplay", section =>

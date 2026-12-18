@@ -9,7 +9,46 @@ namespace Squ.Presentation;
 
 internal enum Motif { Spear, Guard, Fan, Star, Fire, Scroll, Bolt, Knot, Brush, Moon }
 
-/// <summary>Choose the seal from the printed card. No player, combat or preview state is required.</summary>
+internal enum HandSignal { Normal, Dormant, Ready, Warning }
+
+/// <summary>The holder supplies the final selection, playability and conditional glow decisions.</summary>
+internal readonly record struct HandLight(HandSignal Signal, float Charge)
+{
+	internal static HandLight Read(CardModel card, bool shown, bool gold, bool red)
+	{
+		// Only local discounts are read. Asking for resolved costs here would run
+		// global hooks a second time on every visual refresh.
+		float Discount()
+		{
+			int printed = card.EnergyCost.GetWithModifiers(CostModifiers.None);
+			int local = card.EnergyCost.GetWithModifiers(CostModifiers.Local);
+			return printed > 0 ? Mathf.Clamp(1f - (float)local / printed, 0, 1) : 0;
+		}
+		float fraction = card switch
+		{
+			SendHorseWithoutHay horse => horse.ChargeFraction,
+			FingerSnapStrike => Discount(),
+			ThunderOnStillLake lake when lake.DynamicVars.Damage.BaseValue >
+				(lake.IsUpgraded ? ThunderOnStillLake.UpgradedDamage : ThunderOnStillLake.CanonicalDamage) => 1,
+			ThunderOnStillLake => Discount(),
+			ChargeCardTemplate when gold => 1,
+			_ => 0,
+		};
+		HandSignal signal = !shown ? HandSignal.Dormant : red ? HandSignal.Warning :
+			gold || fraction >= 1 ? HandSignal.Ready : HandSignal.Normal;
+		return new(signal, fraction);
+	}
+
+	internal float Intensity(bool focused, bool special) => Signal switch
+	{
+		HandSignal.Dormant => 0,
+		HandSignal.Ready => focused ? 1.07f : .91f,
+		HandSignal.Warning => .66f,
+		_ => focused ? .79f : Mathf.Max(special ? .46f : .31f, .31f + Charge * .52f)
+	};
+}
+
+/// <summary>Choose the palette from the printed card. No player, combat or preview state is required.</summary>
 internal static class CardMotif
 {
 	internal static bool Owns(CardModel? card) => card?.GetType().Assembly == typeof(SquMod).Assembly;
@@ -42,7 +81,7 @@ internal static class CardMotif
 		_ => new("d6a8ff"),
 	};
 
-	// The same small silhouettes appear in the card's pendant and projected onto the stage.
+	// Battlefield emblems for the unfurling scroll and general banners.
 	internal static void DrawGlyph(this CanvasItem node, Motif mark, Color ink)
 	{
 		void Line(params Vector2[] path) => node.DrawPolyline(path, ink, 2.1f, true);

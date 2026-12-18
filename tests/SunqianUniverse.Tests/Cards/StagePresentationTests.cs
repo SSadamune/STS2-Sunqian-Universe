@@ -91,7 +91,43 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public void Seals_work_without_an_owner_and_survive_card_copies()
+    public async Task Charge_follows_spending_and_resets_when_played()
+    {
+        var horse = await AddToHand<SendHorseWithoutHay>();
+        HandLight Current() => HandLight.Read(horse, true, horse.ShouldGlowGold, false);
+        Assert.Equal(0, Current().Charge);
+        await Play(await AddToHand<DefendLongtao>());
+        var partial = Current();
+        Assert.Equal(1f / 3, partial.Charge, 4);
+        Assert.Equal(HandSignal.Normal, partial.Signal);
+        await Play(await AddToHand<DefendLongtao>());
+        Assert.True(Current().Intensity(false, false) > partial.Intensity(false, false));
+        await Play(await AddToHand<DefendLongtao>());
+        Assert.Equal(new HandLight(HandSignal.Ready, 1), Current());
+        await Play(horse);
+        Assert.Equal(0, Current().Charge);
+    }
+
+    [Fact]
+    public async Task Unplayable_cards_stay_dark_even_with_focus_or_a_stored_bonus()
+    {
+        var lake = Upgrade(await AddToHand<ThunderOnStillLake>());
+        Assert.Equal(0, HandLight.Read(lake, true, false, false).Charge);
+        lake.EnergyCost.AddUntilPlayed(-2);
+        Assert.Equal(.5f, HandLight.Read(lake, true, false, false).Charge);
+        lake.DynamicVars.Damage.BaseValue += 1;
+        var unavailable = HandLight.Read(lake, false, true, false);
+        Assert.Equal(0f, unavailable.Intensity(true, true));
+        Assert.Equal(0f, unavailable.Intensity(false, false));
+        Assert.Equal(HandSignal.Ready, HandLight.Read(lake, true, false, false).Signal);
+        Assert.Equal(HandSignal.Warning, HandLight.Read(lake, true, true, true).Signal);
+        var snap = await AddToHand<FingerSnapStrike>();
+        snap.EnergyCost.SetThisCombat(0);
+        Assert.Equal(new HandLight(HandSignal.Ready, 1), HandLight.Read(snap, true, false, false));
+    }
+
+    [Fact]
+    public void Motifs_work_without_an_owner_and_survive_card_copies()
     {
         Assert.False(CardMotif.Owns(null));
         Assert.False(CardMotif.Owns(ModelDb.Card<StrikeIronclad>()));
@@ -100,14 +136,14 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.Contains(cards, card => card is NextOfKin);
         foreach (var card in cards)
         {
-            Motif seal = CardMotif.For(card);
-            Assert.Equal(seal, CardMotif.For(card.ToMutable()));
+            Motif motif = CardMotif.For(card);
+            Assert.Equal(motif, CardMotif.For(card.ToMutable()));
             if (card is ScriptCardTemplate or ScriptRecordCardTemplate)
-                Assert.Equal(Motif.Scroll, seal);
+                Assert.Equal(Motif.Scroll, motif);
             if (card is ChargeCardTemplate)
-                Assert.Equal(Motif.Bolt, seal);
+                Assert.Equal(Motif.Bolt, motif);
             if (card is FamilyCardTemplate)
-                Assert.Equal(Motif.Knot, seal);
+                Assert.Equal(Motif.Knot, motif);
         }
         Assert.Equal(Motif.Brush, CardMotif.For(ModelDb.Card<FireNova>()));
         Assert.Equal(Motif.Brush, CardMotif.For(ModelDb.Card<FireMeteorShower>()));
