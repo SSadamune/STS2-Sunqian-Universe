@@ -384,6 +384,61 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public void Grip_views_follow_the_elbow_and_keep_the_thumb_toward_the_point()
+    {
+        var idle = SpearPose.Idle(0);
+        SoldierPose At(Gesture gesture, float time) => new(SpearPose.Sample(gesture, time, idle, idle));
+        static float Facing(SoldierPose body, bool right) =>
+            body.GripNormal(right).Dot(SoldierStage.TowardEye(right ? body.RightHand : body.LeftHand));
+
+        Assert.True(Facing(new SoldierPose(idle), false) > .5f);
+        Assert.True(Facing(At(Gesture.Brace, SpearPose.Contact), true) < -.85f);
+        Assert.True(Facing(At(Gesture.Recoil, SpearPose.Follow), true) < -.85f);
+        Assert.True(Facing(At(Gesture.Thrust, SpearPose.Follow), true) > .6f);
+        Assert.True(Facing(At(Gesture.DiagonalCut, SpearPose.Follow), false) < -.4f);
+        Assert.True(Facing(At(Gesture.Invoke, SpearPose.Contact), false) < -.8f);
+        var low = At(Gesture.Slam, SpearPose.Follow);
+        Assert.True(Facing(low, true) < -.8f && Facing(low, false) > .7f);
+
+        foreach (var gesture in Enum.GetValues<Gesture>())
+        {
+            var previous = new SoldierPose(idle);
+            for (int i = 1; i <= 630; i++)
+            {
+                var body = At(gesture, i * .001f);
+                Check(previous, body, true);
+                Check(previous, body, false);
+                previous = body;
+            }
+        }
+
+        static void Check(SoldierPose previous, SoldierPose body, bool right)
+        {
+            var normal = body.GripNormal(right);
+            Assert.True(normal.IsFinite() && MathF.Abs(normal.Dot(body.Axis)) < .001f);
+            Assert.True(body.Elbow(right).DistanceTo(previous.Elbow(right)) < 24);
+        }
+    }
+
+    [Fact]
+    public void Thrust_can_release_into_a_cut_without_the_elbow_flipping_during_the_catch()
+    {
+        var idle = SpearPose.Idle(0);
+        foreach (float time in new[] { SpearPose.Contact, SpearPose.Follow, .37f, .46f, .56f })
+        {
+            var start = SpearPose.Sample(Gesture.Thrust, time, idle, idle);
+            var previous = new SoldierPose(start);
+            for (int i = 1; i <= 98; i++)
+            {
+                var body = new SoldierPose(SpearPose.Sample(Gesture.DiagonalCut, i * .001f, start, idle));
+                Assert.True(body.Elbow(true).DistanceTo(previous.Elbow(true)) < 26);
+                Assert.True(body.Elbow(false).DistanceTo(previous.Elbow(false)) < 26);
+                previous = body;
+            }
+        }
+    }
+
+    [Fact]
     public void Passing_step_turns_continuously_through_the_catch()
     {
         static float Yaw(Godot.Basis part) => MathF.Atan2(-part.X.Z, part.Z.Z);

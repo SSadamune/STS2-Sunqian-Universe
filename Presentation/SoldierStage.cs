@@ -31,7 +31,7 @@ internal sealed class SoldierStage
 	{
 		internal static readonly Texture2D Heads = Load("yaw"), Armour = Load("body"),
 			Pivot = Load("pivot"),
-			Limbs = Load("limb"), Hands = Load("hand");
+			Limbs = Load("limb"), Hands = Load("hand"), Grips = Load("grip");
 
 		private static Texture2D Load(string part)
 		{
@@ -54,6 +54,8 @@ internal sealed class SoldierStage
 	}
 
 	private static float Scale(Vector3 point) => Distance / (Distance - View.Z.Dot(point - Focus));
+
+	internal static Vector3 TowardEye(Vector3 point) => (Focus + View.Z * Distance - point).Normalized();
 
 	internal SoldierStage(Node2D parent, Texture2D original)
 	{
@@ -138,9 +140,10 @@ internal sealed class SoldierStage
 		Arm(!rightNear, true);
 		Arm(rightNear, true);
 		if (!farPole && !hideButt) Pole();
-		if (!farHand && rightNear) Hand(false);
+		bool leftFirst = _body.LeftHand.Z < _body.RightHand.Z;
+		if (!farHand && leftFirst) Hand(false);
 		Hand(true);
-		if (!farHand && !rightNear) Hand(false);
+		if (!farHand && !leftFirst) Hand(false);
 		_canvas.DrawSetTransform(Vector2.Zero);
 	}
 
@@ -367,49 +370,99 @@ internal sealed class SoldierStage
 		var hand = right ? _body.RightHand : _body.LeftHand;
 		var pos = Project(hand);
 		float scale = Scale(hand);
+		float wrist = (pos - Project(_body.Elbow(right))).Angle();
 		if (right && _pose.Palm > .42f)
 		{
 			bool open = _pose.Palm > .86f;
 			Stamp(Art.Hands, open ? new(638, 87, 603, 482) : new(12, 149, 590, 410),
-				pos, new(128, open ? 96 : 86), -.14f, .19f, .64f);
+				pos, new Vector2(128, open ? 96 : 86) * scale, Clamp(wrist, -.48f, .32f), .19f, .64f, .94f);
 			return;
 		}
-		if (right ? _pose.RightGrip < .55f : _pose.Pass > .15f)
+		float side = right ? 1 : -1;
+		bool released = right ? _pose.RightGrip < .55f : _pose.Pass > .15f;
+		if (released || (hand - _body.Grip).Slide(_body.Axis).LengthSquared() > 32 * 32)
 		{
-			Stamp(Art.Limbs, new(937, 544, 206, 242), pos, new(73, 84), (pos - Project(_body.Elbow(right))).Angle() - Pi / 2, .5f, .59f);
+			// Hanging fists have the thumb on opposite sides of the cuff.
+			Stamp(Art.Grips, new(1064, 514, 410, 456), pos, new Vector2(73 * side, 83) * scale,
+				wrist - Pi / 2, .5f, .59f, .92f);
 			return;
 		}
 
-		// Register the fingers against the projected staff, even when the
-		// butt turns towards us. The right thumb points towards the blade.
-		Vector2 direction = Project(_body.Shaft(10)) - Project(_body.Shaft(-10));
-		float angle = direction.Angle();
-		// Keep the left thumb on the blade side as the guard passes vertical.
-		if (right || _pose.Block == 0 && _pose.Order == 0 && _pose.Cut == 0)
+		// All grip drawings are for the anatomical right hand, thumb up.
+		// Mirror in shaft space before rotating. Never fold the projected
+		// angle modulo PI: this would exchange thumb and little finger.
+		var eye = TowardEye(hand);
+		float depth = _body.Axis.Dot(eye);
+		float endOn = SmoothStep(.85f, .98f, Abs(depth));
+		float facing = _body.GripNormal(right).Dot(eye);
+		float roll = (Project(hand + _body.Axis * 10) - pos).Angle() + Pi / 2;
+		float broadside = SmoothStep(.18f, .59f, Abs(facing)) * SmoothStep(.06f, .59f, Abs(Cos(wrist - roll)));
+		// The cuff belongs to the forearm, independent of wrist rotation.
+		Stamp(Art.Limbs, new(524, 14, 201, 138), pos - Vector2.FromAngle(wrist) * (29 * scale),
+			new Vector2(73, 54) * scale, wrist - Pi / 2);
+
+		if (endOn < 1)
 		{
-			if (angle > Pi / 2) angle -= Pi;
-			if (angle < -Pi / 2) angle += Pi;
+			float alpha = 1 - SmoothStep(.68f, 1, endOn);
+			if (broadside < 1)
+				Stamp(Art.Grips, new(605, 34, 315, 428), pos, new Vector2(70 * side, 82) * scale,
+					roll, shade: .92f, opacity: alpha * (1 - SmoothStep(.56f, 1, broadside)));
+			if (broadside > 0)
+				Grip(pos, roll, wrist, side, scale, facing > 0, alpha * SmoothStep(0, .83f, broadside));
 		}
-		if (right)
+		if (endOn > 0)
 		{
-			// In the foreshortened part of the sweep the forearm runs behind
-			// the fist. Turn the cuff with the arm instead of the shaft.
-			float wrist = (pos - Project(_body.Elbow(true))).Angle();
-			Stamp(Art.Limbs, new(524, 14, 201, 138), pos - Vector2.FromAngle(wrist) * 24, new(73, 54), wrist - Pi / 2);
-			if (Cos(wrist - angle) < .26f)
-				Stamp(Art.Limbs, new(531, 961, 205, 201), pos, new Vector2(83, 78) * scale, angle, .5f, .56f);
-			else
-				Stamp(Art.Hands, new(235, 751, 381, 313), pos, new Vector2(90, 78) * scale, angle, .52f, .54f);
+			// Looking along the staff, the near end determines which edge
+			// of the fingers is visible. The projected shaft can vanish here.
+			bool thumb = depth > 0;
+			Stamp(Art.Grips, thumb ? new(75, 529, 375, 437) : new(578, 525, 365, 438), pos,
+				new Vector2(73 * side, 82) * scale, wrist - Pi / 2, .48f, .47f, .92f,
+				opacity: SmoothStep(0, .76f, endOn));
+
+			// At the ends of the sweep the part of the shaft coming towards
+			// the eye occludes the inside of the fist, then the farther hand.
+			if (_pose.Sweep > 0 || _pose.Order > 0)
+			{
+				_canvas.DrawSetTransform(Vector2.Zero);
+				float station = (hand - _body.Grip).Dot(_body.Axis);
+				float from = thumb ? station : Max(-254, station - 200);
+				float to = thumb ? (right ? station + 202 : 370) : station;
+				_white[0] = new(Colors.White, endOn);
+				Strip(from, to, 13, 588 - (to + 254) * .486f, 588 - (from + 254) * .486f);
+				if (thumb && to == 370) Strip(347, SpearPose.Blade, 41, 11, 292);
+				if (!thumb && from == -254) Strip(-343, -246, 25, 878, 981);
+				_white[0] = Colors.White;
+			}
 		}
-		else if ((_pose.Order > 0 || _pose.Cut > 0) && angle > -.52f)
+	}
+
+	// The knuckles follow the pole. Bend only the heel of the hand
+	// towards the forearm, so the wrist cannot stick out of a straight jab.
+	private void Grip(Vector2 pos, float roll, float wrist, float side, float scale, bool palm, float alpha)
+	{
+		_canvas.DrawSetTransform(pos, roll, new Vector2(side, 1) * scale);
+		var cuff = -Vector2.FromAngle(wrist - roll) * 42;
+		float sign = palm ? 1 : -1;
+		float x = Clamp(cuff.X * side * sign, 27, 42);
+		float y = Clamp(cuff.Y - 14, -22, 16);
+		float u = palm ? 1062 : 487;
+		_white[0] = new(.92f, .92f, .92f, alpha);
+		Panel(-34, 0, 14, 0, u, u + sign * 238);
+		Panel(14, 0, x, y, u + sign * 238, u + sign * 424);
+		_white[0] = Colors.White;
+
+		void Panel(float start, float dy, float end, float bend, float u0, float u1)
 		{
-			// Roll the knuckles over the shaft on the outward command.
-			Stamp(Art.Limbs, new(531, 961, 205, 201), pos, new Vector2(83, 78) * scale, angle, .5f, .56f);
-		}
-		else
-		{
-			Stamp(Art.Limbs, new(137, 943, 192, 206), pos, new Vector2(76, 81) * scale,
-				angle + Pi / 2, .579f, .51f);
+			_quad[0] = new(sign * start, dy - 41);
+			_quad[1] = new(sign * end, bend - 41);
+			_quad[2] = new(sign * end, bend + 41);
+			_quad[3] = new(sign * start, dy + 41);
+			var size = Art.Grips.GetSize();
+			_uv[0] = new Vector2(u0, 42) / size;
+			_uv[1] = new Vector2(u1, 42) / size;
+			_uv[2] = new Vector2(u1, 452) / size;
+			_uv[3] = new Vector2(u0, 452) / size;
+			_canvas.DrawPrimitive(_quad, _white, _uv, Art.Grips);
 		}
 	}
 

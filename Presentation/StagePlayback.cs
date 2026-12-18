@@ -73,9 +73,10 @@ internal static class LongtaoTriggerPatch
 	private static void Postfix(NCreature __instance, string trigger)
 	{
 		if (!StagePlayback.Enabled || StagePlayback.Motion(__instance) is not { } motion) return;
-		bool volley = trigger == "Attack" && __instance.Entity.Player is { PlayerCombatState: not null } player &&
-			PileType.Play.GetPile(player).Cards is [.., var source] && SpearPose.For(source) == Gesture.Volley;
-		motion.Trigger(trigger, volley);
+		bool attackInPlay = trigger == "Attack" && __instance.Entity.Player is { PlayerCombatState: not null } player &&
+			PileType.Play.GetPile(player).Cards is [.., var source] &&
+			(source.Type == CardType.Attack || SpearPose.For(source) == Gesture.Volley);
+		motion.Trigger(trigger, attackInPlay);
 	}
 }
 

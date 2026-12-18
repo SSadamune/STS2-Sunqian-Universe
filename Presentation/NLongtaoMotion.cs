@@ -96,7 +96,7 @@ internal partial class NLongtaoMotion : Node2D
 		_releaseOnAttack = releaseOnAttack;
 	}
 
-	internal void Trigger(string trigger, bool volley = false)
+	internal void Trigger(string trigger, bool attackInPlay = false)
 	{
 		// BeforeCardPlayed also covers cards that issue no animation command.
 		// Do not restart that wind-up when the vanilla AttackCommand arrives.
@@ -123,9 +123,9 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		else if (_elapsed >= SpearPose.Contact && trigger == "Attack")
 		{
-			// A shower may finish an entire recovery between projectiles.
-			// Only repeat the order while a ranged card is still in play.
-			bool chaining = _move == Gesture.Volley ? volley : _elapsed < SpearPose.Duration;
+			// Exhausting a card or waiting for a projectile can outlast the
+			// recovery. BeforeCardPlayed starts fresh for each new card.
+			bool chaining = attackInPlay || _move != Gesture.Volley && _elapsed < SpearPose.Duration;
 			Gesture next = chaining ? SpearPose.NextAttack(_move) : Gesture.Thrust;
 			Play(next, chaining ? _light : Motif.Spear.Tint());
 		}

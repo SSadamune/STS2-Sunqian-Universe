@@ -12,14 +12,27 @@ internal readonly struct SoldierPose
 	internal readonly Vector3 Grip, Axis, LeftHand, RightHand;
 	internal readonly Vector3 RightShoulder, LeftShoulder;
 	private readonly float _leftLink, _rightLink;
-	private readonly float _crouch, _rest, _overhead;
+	private readonly float _crouch, _rest, _overhead, _catchTurn;
 
 	internal Vector3 Shaft(float along) => Grip + Axis * along;
+
+	// The thumb runs towards the blade. With the forearm pointing right
+	// and the shaft upright, the left palm and the right knuckles face +Z.
+	internal Vector3 GripNormal(bool right)
+	{
+		var forearm = ((right ? RightHand : LeftHand) - Elbow(right)).Normalized();
+		var normal = forearm.Cross(Axis);
+		// Foreshorten the palm as the forearm lines up with the pole.
+		// At full extension only the knuckle ridge remains identifiable.
+		return (right ? -normal : normal) / Max(.64f, normal.Length());
+	}
 
 	internal SoldierPose(SpearPose p)
 	{
 		_crouch = p.Crouch;
 		_rest = p.Rest;
+		_catchTurn = SmoothStep(0, .18f, p.Pass) * (1 - SmoothStep(.33f, .73f, p.Pass))
+			* SmoothStep(.48f, 1, p.Hold);
 		float sweep = p.Sweep;
 		float yaw = Lerp(.64f + 1.91f * p.Turn + 1.18f * p.Palm, .30f - .75f * p.Yaw, sweep);
 		float command = SmoothStep(.4f, 1, p.Order);
@@ -144,7 +157,13 @@ internal readonly struct SoldierPose
 	{
 		float side = right ? -1 : 1;
 		Vector3 pole = Torso.X * (.83f * side) - Vector3.Up - Torso.Z * .36f;
-		if (right) pole = pole.Lerp(new Vector3(-.55f, 0, -.83f), _rest);
+		if (right)
+		{
+			pole = pole.Lerp(new Vector3(-.55f, 0, -.83f), _rest);
+			// Clear the flank on both sides of the handoff. Otherwise the
+			// elbow pole can line up with the reach and flip on recovery.
+			pole = pole.Lerp(new Vector3(1, -1, .3f), _catchTurn);
+		}
 		pole = pole.Lerp(right ? new Vector3(-1, 0, 1) : new Vector3(1, 0, -1),
 			SmoothStep(right ? .54f : .2f, right ? 1 : .69f, _overhead));
 		if (!right) pole = pole.Lerp(new Vector3(-1, 0, -1), SmoothStep(.71f, 1, _overhead));
