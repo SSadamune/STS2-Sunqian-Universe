@@ -193,7 +193,7 @@ internal sealed class SoldierStage
 		var b = keys[i + 1];
 		// Keep the exposure short across the nose and eyes. Armour can
 		// overlap longer as the buckle travels behind the far arm.
-		float margin = keys == Faces ? .30f : .18f;
+		float margin = keys == Faces ? .46f : .18f;
 		float t = SmoothStep(margin, 1 - margin, InverseLerp(a.Angle, b.Angle, yaw));
 		// Bring in the upper layer before fading the lower silhouette.
 		if (t < 1) Paint(a, 1 - SmoothStep(.72f, 1, t));
@@ -351,48 +351,39 @@ internal sealed class SoldierStage
 			lift * .003f, .31f, .49f, shade);
 	}
 
-	// Left and right hands can roll independently around a common shaft.
-	// In a lengthwise grip the forearm cross product tends to zero. Keep
-	// the intended roll through that interval instead of swapping palms.
-	internal readonly record struct GripView(Vector2 Axis, float Longitudinal, float Palm, bool Right)
-	{
-		// Grip art is authored with the arm entering from the left. Keep a
-		// single row of fingers visible while the wrist rolls through profile.
-		internal int Cel => (Longitudinal >= .5f ? 2 : 0) + (Palm >= .5f ? 0 : 1);
-		internal bool Mirror => Cel == 0 ? !Right : Right;
-		internal Vector2 Wrist => GraspFrame(Vector2.Zero, Axis, 1, Right) * new Vector2(-35, Lerp(13, -16, Palm));
+	// The palm rotates about the actual haft. Its radial direction is
+	// determined before projection, including when we see past the fist
+	// straight down the forearm. Keep the thumb end fixed through guard.
+	internal enum Grasp { Palm, Back, AlongPalm, AlongBack, Knuckles }
 
-		internal Vector2 CuffOffset(Vector2 arm, float scale)
+	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right)
+	{
+		internal bool Lengthwise => Reach > .77f && Arm.Dot(Axis) > .72f && Abs(Facing) > .22f;
+		internal Grasp Cel => Lengthwise
+			? (Facing >= 0 ? Grasp.AlongPalm : Grasp.AlongBack)
+			: Abs(Facing) < .51f || Abs(Arm.Cross(Axis)) < .44f ? Grasp.Knuckles
+			: Facing > 0 ? Grasp.Palm : Grasp.Back;
+		internal bool Mirror => Cel == Grasp.Palm ? !Right : Right;
+		internal Vector2 CuffOffset(float scale)
 		{
-			// Looking straight down the forearm, there is no visible
-			// length to steer. Fade out the adjustment before the elbow
-			// and the projected cuff exchange places.
-			var socket = Wrist * scale;
-			return socket.Slide(arm.Normalized()) * (Longitudinal * SmoothStep(30, 82, arm.Length() / scale));
+			if (Reach < .69f) return Vector2.Zero;
+			float side = (Right ? -1 : 1) * Clamp(Facing * 2.5f, -1, 1);
+			// Only the component across the wrist needs a correction.
+			var socket = Axis * -32 + Axis.Orthogonal() * (side * 15);
+			return socket.Slide(Arm) * (scale * SmoothStep(.69f, .9f, Reach) * SmoothStep(.62f, .92f, Arm.Dot(Axis)));
 		}
 	}
 
-	internal static GripView GripAt(in SoldierPose body, SpearPose pose, bool right)
+	internal static GripView GripAt(in SoldierPose body, bool right)
 	{
 		var hand = right ? body.RightHand : body.LeftHand;
+		var elbow = body.Elbow(right);
 		var pos = Project(hand);
-		var arm = pos - Project(body.Elbow(right));
+		var arm = (pos - Project(elbow)).Normalized();
 		var axis = (Project(hand + body.Axis * 10) - pos).Normalized();
+		var forearm = (hand - elbow).Normalized();
 		float facing = body.GripNormal(right).Dot(TowardEye(hand));
-		// The lower hand in reverse guard wraps towards the ferrule.
-		if (!right && pose.Block > .46f)
-		{
-			axis = -axis;
-			facing = -facing;
-		}
-		float along = SmoothStep(.56f, .82f, arm.Normalized().Dot(axis));
-		float roll = right ? pose.Pass : pose.Order * (1 - SmoothStep(.5f, 1.45f, pose.Yaw)) - pose.Cut - pose.Block;
-		// During a two-handed attack the front hand turns under the
-		// rising point and over the level thrust. The rear hand drives.
-		float paired = pose.Hold * (1 - pose.Pass) * (1 - pose.Sweep) * (1 - pose.Block) * (1 - pose.Overhead);
-		roll += paired * (right ? .45f : .55f - SmoothStep(.7f, 1.25f, pose.Spear));
-		facing = Lerp(facing, Sign(roll), along * Min(1, Abs(roll)));
-		return new(axis, along, SmoothStep(-.16f, .16f, facing), right);
+		return new(axis, arm, forearm.Dot(body.Axis), facing, right);
 	}
 
 	// Mirror *across* the pole. Flipping a world-space axis instead
@@ -420,9 +411,8 @@ internal sealed class SoldierStage
 			Vector2 offset = default;
 			if (Holding(right, hand))
 			{
-				var grip = GripAt(_body, _pose, right);
-				var arm = Project(hand) - Project(elbow);
-				offset = grip.CuffOffset(arm, Scale(hand));
+				var grip = GripAt(_body, right);
+				offset = grip.CuffOffset(Scale(hand));
 			}
 			Limb(new(519, 12, 210, 403), elbow, hand, 99, 53, -6, Max(shade, .91f), wristOffset: offset);
 		}
@@ -493,15 +483,15 @@ internal sealed class SoldierStage
 
 		var eye = TowardEye(hand);
 		float depth = _body.Axis.Dot(eye);
-		var grip = GripAt(_body, _pose, right);
+		var grip = GripAt(_body, right);
 		var axis = grip.Axis;
 		float side = Vector2.FromAngle(wrist).Cross(axis);
-		float planted = SmoothStep(.95f, .998f, -side) * _pose.Rest * grip.Palm;
+		float planted = grip.Cel == Grasp.Palm ? SmoothStep(.95f, .998f, -side) * _pose.Rest : 0;
 		if (planted < 1)
 		{
 			_canvas.DrawSetTransformMatrix(GraspFrame(pos, axis, scale, grip.Mirror));
 			_canvas.DrawTextureRectRegion(Art.Grasp, new Rect2(-48, -48, 96, 96),
-				new Rect2(grip.Cel * 384, 0, 384, 384), new Color(Colors.White, 1 - SmoothStep(.54f, 1, planted)));
+				new Rect2((int)grip.Cel * 384, 0, 384, 384), new Color(Colors.White, 1 - SmoothStep(.54f, 1, planted)));
 		}
 		if (planted > 0) OriginalHand(pos, wrist, scale, right, loose: false, SmoothStep(0, .8f, planted));
 
@@ -511,10 +501,13 @@ internal sealed class SoldierStage
 		{
 			_canvas.DrawSetTransform(Vector2.Zero);
 			float station = (hand - _body.Grip).Dot(_body.Axis);
-			float from = depth > 0 ? station : Max(-254, station - 200);
-			float to = depth > 0 ? (right ? station + 202 : 370) : station;
+			// The visible end starts at the near rim of the fist. Keep
+			// the centre occluded even when the two hands overlap.
+			float rim = Min(69, 25 / Max(.001f, Sqrt(Max(0, 1 - depth * depth))));
+			float from = depth > 0 ? station + rim : Max(-254, station - 200);
+			float to = depth > 0 ? (right ? station + 202 : 370) : station - rim;
 			_white[0] = new(Colors.White, endOn);
-			Strip(from, to, 13, 588 - (to + 254) * .486f, 588 - (from + 254) * .486f);
+			if (to > from) Strip(from, to, 13, 588 - (to + 254) * .486f, 588 - (from + 254) * .486f);
 			if (to == 370) Strip(347, SpearPose.Blade, 41, 11, 292);
 			if (from == -254) Strip(-343, -246, 25, 878, 981);
 			_white[0] = Colors.White;

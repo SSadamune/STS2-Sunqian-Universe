@@ -152,6 +152,8 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
                     float along = (point - body.Grip).Dot(body.Axis);
                     return point.DistanceTo(body.Shaft(Math.Clamp(along, -335, SpearPose.Blade)));
                 }
+                Assert.True(MathF.Min(Distance(body.LeftHand), Distance(body.RightHand)) < .01f,
+                    $"Both hands lost the shaft from {from} to {next} at {i * 5} ms");
                 Assert.True(Distance(body.Head) >= 158, $"{from} to {next} at {i * 5} ms");
                 Assert.True(Distance(body.Hip + body.Torso.Y * 110) >= 95, $"{from} to {next} at {i * 5} ms");
             }
@@ -274,11 +276,9 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True((salute.LeftHand - salute.Elbow(false)).Slide(salute.Axis).Length() > 80);
         Assert.True(MathF.Abs(chamber.LeftHand.X - chamber.Hip.X) < 60 && chamber.LeftHand.Z > 150);
         Assert.InRange(chamber.LeftHand.Y - chamber.Hip.Y, 120, 180);
-        Assert.True(finish.LeftHand.X > finish.Hip.X + 280 && finish.LeftHand.Z < -240);
-        Assert.True(finish.LeftHand.DistanceTo(finish.LeftShoulder) > 255);
-        var arm = SoldierStage.Project(finish.LeftHand) - SoldierStage.Project(finish.Elbow(false));
-        var shaft = SoldierStage.Project(finish.Shaft(SpearPose.Blade)) - SoldierStage.Project(finish.LeftHand);
-        Assert.True(MathF.Abs(arm.Cross(shaft.Normalized())) > 48);
+        Assert.True(finish.LeftHand.X > finish.Hip.X + 210 && finish.LeftHand.Z < -275);
+        Assert.InRange(finish.LeftHand.DistanceTo(finish.LeftShoulder), 245, 260);
+        Assert.True(finish.Elbow(false).Y < finish.LeftHand.Y - 12);
         // The forearm sweeps through depth while the general keeps his stance.
         var idle = At(0);
         static float Yaw(Godot.Basis part) => MathF.Atan2(-part.X.Z, part.Z.Z);
@@ -298,6 +298,8 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             Assert.Equal(idle.Skull.X.Z, body.Skull.X.Z, 4);
             Assert.InRange(MathF.Abs(Yaw(body.Torso) - Yaw(idle.Torso)), 0, .17f);
             Assert.InRange(MathF.Abs(Yaw(body.Belt) - Yaw(idle.Belt)), 0, .05f);
+            var socket = body.Torso.Transposed() * (body.LeftShoulder - body.Neck);
+            Assert.True(socket.DistanceTo(new Godot.Vector3(107, -55, 0)) < .001f);
             Assert.True(body.RightHand.DistanceTo(idle.RightHand) < 27);
             Assert.True(body.Head.DistanceTo(idle.Head) < 28);
             float grip = (body.LeftHand - body.Grip).Dot(body.Axis);
@@ -309,6 +311,38 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             Assert.InRange(body.LeftHand.DistanceTo(middle), 0, .001f);
             if (t >= SpearPose.AcrossChest) Assert.Equal(chamber.LeftHand.Y, body.LeftHand.Y, 2);
             Assert.True(body.LeftAnkle.Y == 41 && body.RightAnkle.Y == 41);
+        }
+    }
+
+    [Fact]
+    public void Diagonal_cut_turns_head_and_shoulders_right_before_unwinding_left()
+    {
+        var idle = SpearPose.Idle(0);
+        static float Yaw(Godot.Basis part) => MathF.Atan2(-part.X.Z, part.Z.Z);
+        var start = new SoldierPose(idle);
+        var previous = start;
+        for (int i = 1; i <= 630; i++)
+        {
+            var pose = SpearPose.Sample(Gesture.DiagonalCut, i * .001f, idle, idle);
+            var body = new SoldierPose(pose);
+            float chest = Yaw(body.Torso);
+            float head = Yaw(body.Skull);
+            // Increasing yaw is Longtao's left, towards the enemy.
+            int direction = i is > 98 and <= 195 ? 1 : -1;
+            Assert.InRange(direction * (chest - Yaw(previous.Torso)), -.001f, .04f);
+            Assert.InRange(direction * (head - Yaw(previous.Skull)), -.001f, .04f);
+            Assert.InRange(MathF.Abs(head - chest), 0, .075f);
+            if (i == 98)
+            {
+                Assert.InRange(Yaw(start.Skull) - head, .19f, .32f);
+                Assert.InRange(Yaw(start.Torso) - chest, .19f, .32f);
+            }
+            if (i == 195)
+            {
+                Assert.True(head > Yaw(start.Skull) + .45f);
+                Assert.True(chest > Yaw(start.Torso) + .45f);
+            }
+            previous = body;
         }
     }
 
@@ -431,33 +465,35 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public void Lengthwise_grips_can_roll_without_reversing_the_shaft_or_exchanging_hands()
+    public void Grip_views_use_the_spatial_forearm_and_keep_the_front_and_rear_hands_distinct()
     {
         var idle = SpearPose.Idle(0);
-        SoldierStage.GripView Grip(Gesture move, bool right, float t = SpearPose.Follow)
+        SoldierStage.GripView Grip(Gesture move, bool right, float t) =>
+            SoldierStage.GripAt(new SoldierPose(SpearPose.Sample(move, t, idle, idle)), right);
+
+        for (int i = 195; i <= 290; i++)
         {
-            var pose = SpearPose.Sample(move, t, idle, idle);
-            return SoldierStage.GripAt(new SoldierPose(pose), pose, right);
+            float t = i * .001f;
+            var order = Grip(Gesture.Volley, false, t);
+            var strike = Grip(Gesture.Thrust, true, t);
+            Assert.True(order.Lengthwise && order.Facing > .35f);
+            Assert.True(strike.Lengthwise && strike.Facing < -.7f);
+            Assert.True(strike.Axis.X > .9f && strike.Arm.X > .8f);
+            Assert.False(Grip(Gesture.Brace, false, t).Lengthwise);
+            Assert.False(Grip(Gesture.Recoil, false, t).Lengthwise);
+            var front = Grip(Gesture.Dash, false, t);
+            var rear = Grip(Gesture.Dash, true, t);
+            Assert.False(front.Lengthwise);
+            Assert.True(rear.Facing < -.6f);
+            Assert.NotEqual(front.Cel, rear.Cel);
         }
 
-        var chamber = Grip(Gesture.Volley, false, SpearPose.AcrossChest);
-        var order = Grip(Gesture.Volley, false);
-        var strike = Grip(Gesture.Thrust, true);
-        var overhand = Grip(Gesture.DiagonalCut, false);
-        Assert.True(chamber.Palm < .1f && order.Palm > .9f);
-        Assert.True(strike.Palm > .9f && overhand.Palm < .1f);
-        Assert.Equal(order.Cel, strike.Cel);
-        Assert.NotEqual(order.Mirror, strike.Mirror);
-        Assert.Equal(chamber.Cel, overhand.Cel);
-        Assert.NotEqual(order.Cel, overhand.Cel);
-        foreach (var view in new[] { order, strike, overhand })
-        {
-            Assert.True(view.Longitudinal > .95f);
-            Assert.True(view.Axis.X > .8f && view.Wrist.Dot(view.Axis) < -30);
-        }
-        Assert.True(order.Axis.Cross(order.Wrist) < 0);
-        Assert.True(strike.Axis.Cross(strike.Wrist) > 0);
-        Assert.True(overhand.Axis.Cross(overhand.Wrist) > 0);
+        // The same visible side of opposite hands needs opposite artwork.
+        var right = Grip(Gesture.Thrust, true, SpearPose.Contact);
+        var left = Grip(Gesture.DiagonalCut, false, SpearPose.Contact);
+        Assert.True(left.Lengthwise && left.Facing < -.6f);
+        Assert.Equal(right.Cel, left.Cel);
+        Assert.NotEqual(right.Mirror, left.Mirror);
     }
 
     [Fact]
@@ -471,7 +507,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True(Facing(new SoldierPose(idle), false) > .5f);
         Assert.True(Facing(At(Gesture.Brace, SpearPose.Contact), true) < -.85f);
         Assert.True(Facing(At(Gesture.Recoil, SpearPose.Follow), true) < -.85f);
-        Assert.True(Facing(At(Gesture.Thrust, SpearPose.Follow), true) > .6f);
+        Assert.True(Facing(At(Gesture.Thrust, SpearPose.Follow), true) < -.7f);
         Assert.True(Facing(At(Gesture.DiagonalCut, SpearPose.Follow), false) < -.4f);
         Assert.True(Facing(At(Gesture.Invoke, SpearPose.Contact), false) < -.8f);
         var low = At(Gesture.Slam, SpearPose.Follow);
