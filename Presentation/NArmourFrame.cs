@@ -50,7 +50,7 @@ internal partial class NArmourFrame : Node2D
 			return 10. - max(0.,x-106.);
 		}
 
-		// Height, copper, gilt and signed portrait distance. The deep channels
+		// Height, chamfer, lip and signed portrait distance. The deep channels
 		// are cut into the plate before either light pass is evaluated.
 		vec4 relief(vec2 p, float form) {
 			float x = abs(p.x), y = p.y;
@@ -66,37 +66,37 @@ internal partial class NArmourFrame : Node2D
 			float rail = 1.-smoothstep(0.,5.,panel);
 			float head = 1.-smoothstep(top,top+1.,y);
 			float h = .11 + .28*rail + .26*head;
-			float copper = .0, gilt = .0;
+			float chamfer = .0, lip = .0;
 			// A stepped outside lip and mortised guard.
 			h += .64*ridge(edge-3.5,3.5) - .34*ridge(edge-7.,1.8);
-			copper += ridge(edge-3.,2.8);
-			gilt += ridge(edge-2.,1.12);
+			chamfer += ridge(edge-3.,2.8);
+			lip += ridge(edge-2.,1.12);
 			float rib = x-134.;
 			float chevron = mod(y+.91*abs(rib)+220.,34.)-17.;
 			float scale = ridge(rib,6.7)*smoothstep(-158.,-139.,y);
 			h += scale*(.24+.24*chevron/17.-.49*ridge(chevron+14.,2.));
-			copper += scale*ridge(chevron+11.5,2.6);
+			chamfer += scale*ridge(chevron+11.5,2.6);
 			h += .28*ridge(panel+1.8,2.2) - .18*ridge(panel-1.,1.7);
-			gilt += .76*ridge(panel+1.8,1.3);
+			lip += .76*ridge(panel+1.8,1.3);
 
 			// Double chamfer following the illustration (point, arch or flat).
 			if (rim < 14.) {
 				h = .21 + .74*ridge(rim-4.5,5.) + .26*ridge(rim-9.,1.7);
-				copper = ridge(rim-4.,5.)+.84*ridge(rim-9.,1.75);
-				gilt = ridge(rim-2.,1.85);
+				chamfer = ridge(rim-4.,5.)+.84*ridge(rim-9.,1.75);
+				lip = ridge(rim-2.,1.85);
 			}
 			float arch = abs(y+176.+.00039*x*x);
 			float tab = arch + max(0.,x-107.)*.72;
 			float seam = 20. - tab;
 			if (head>.5 && seam>-3.) {
 				h = .44 + .19*ridge(tab-15.,6.) - .23*ridge(seam+1.,2.);
-				copper = .92*ridge(seam-1.,2.7);
-				gilt = .92*ridge(seam-2.,1.12);
+				chamfer = .92*ridge(seam-1.,2.7);
+				lip = .92*ridge(seam-2.,1.12);
 				float inlay = x+1.28*arch+7.;
 				float barb = ridge(inlay-125.,3.)+ridge(inlay-117.,1.8);
 				h += .47*barb - .34*ridge(inlay-121.,2.5);
-				copper += barb;
-				gilt += ridge(inlay-126.,1.6);
+				chamfer += barb;
+				lip += ridge(inlay-126.,1.6);
 			}
 			// Two swept, folded blades cover the ends of the name plate.
 			float wing = shoulder(x,y);
@@ -107,15 +107,15 @@ internal partial class NArmourFrame : Node2D
 				float vein = ridge(blade-13.,2.);
 				float spine = ridge(flute,14.);
 				h = .15 + .76*spine + .43*ridge(wing-3.,3.) - .22*ridge(wing-7.,2.) + .32*vein;
-				copper = .73*ridge(wing-5.,4.) + .95*ridge(flute-4.,5.);
-				gilt = ridge(wing-2.,1.45)+ridge(flute,1.85)+.72*vein;
+				chamfer = .73*ridge(wing-5.,4.) + .95*ridge(flute-4.,5.);
+				lip = ridge(wing-2.,1.45)+ridge(flute,1.85)+.72*vein;
 			}
 			float shoulderLine = x-.28*(y+159.)-122.;
 			if (x>119. && y< -80. && y> -161. && shoulderLine>0. && wing<0.) {
 				float side = min(edge, shoulderLine);
 				h = .37+.5*ridge(side-6.,5.) - .26*ridge(side-10.,1.6);
-				copper = ridge(side-3.7,3.9);
-				gilt = ridge(side-1.9,1.3);
+				chamfer = ridge(side-3.7,3.9);
+				lip = ridge(side-1.9,1.3);
 			}
 			// Interlocked tail pieces finish in a floating double bevel.
 			float tail = heel(x,y);
@@ -123,21 +123,26 @@ internal partial class NArmourFrame : Node2D
 				float rake = x+.69*y-237.;
 				float slot = ridge(rake-17.,3.);
 				h = .29 + .58*ridge(tail-6.,6.) + .41*ridge(rake-12.,4.) - .22*slot;
-				copper = .9*ridge(tail-5.,4.5)+ridge(rake-13.,3.);
-				gilt = ridge(tail-2.,1.6)+ridge(rake-10.,1.4)+.61*ridge(rake-21.,1.3);
+				chamfer = .9*ridge(tail-5.,4.5)+ridge(rake-13.,3.);
+				lip = ridge(tail-2.,1.6)+ridge(rake-10.,1.4)+.61*ridge(rake-21.,1.3);
 			}
 			if (x<108. && y>=182.) {
 				float flute = abs(y-195.)+.119*x;
 				float bevel = ridge(flute-10.,3.);
 				h += .44*bevel + .18*ridge(y-195.,4.) - .32*ridge(flute-6.,2.);
-				copper += bevel;
-				gilt += ridge(flute-11.,1.2);
+				chamfer += bevel;
+				lip += ridge(flute-11.,1.2);
 				float cut = abs(y-195.)+.29*x;
 				h += .45*ridge(cut-9.,4.) - .23*ridge(cut-14.,2.);
-				gilt += ridge(cut-8.,1.5);
-				copper += ridge(cut-6.,4.);
+				lip += ridge(cut-8.,1.5);
+				chamfer += ridge(cut-6.,4.);
 			}
-			return vec4(max(0.,h),min(copper,1.),min(gilt,1.),window);
+			return vec4(max(0.,h),min(chamfer,1.),min(lip,1.),window);
+		}
+
+		// Only the innermost lip of the portrait receives warm metal.
+		float portraitThread(vec4 reliefMap) {
+			return reliefMap.z * ridge(reliefMap.w+2.,2.);
 		}
 
 		// Screen-space slope tracks the card when the hand fans or zooms.
@@ -165,25 +170,28 @@ internal partial class NArmourFrame : Node2D
 			float flash = pow(.5+.5*cos(x*.064-y*.021+n.y*3.7),5.);
 			float light = max(0.,dot(n,vec3(-.47,.68,.55)));
 			float depth = smoothstep(.08,.64,map.x);
-			vec3 violet = mix(vec3(.034,.018,.062),vec3(.19,.086,.285),depth);
-			violet += vec3(.096,.056,.13)*sheen + vec3(.11,.072,.148)*flash;
-			vec3 copper = mix(vec3(.41,.158,.087),vec3(.94,.545,.278),sheen);
-			vec3 gold = mix(vec3(.75,.409,.13),vec3(1.,.91,.57),.28+.72*sheen);
-			vec3 trim = mix(copper,gold,map.z);
+			// Smoky violet in the body, neutral reflections on the polished edges.
+			vec3 violet = mix(vec3(.039,.027,.057),vec3(.166,.123,.223),depth);
+			violet += vec3(.096,.078,.126)*sheen + vec3(.149,.142,.182)*flash;
+			vec3 silver = mix(vec3(.14,.125,.19),vec3(.57,.556,.667),sheen);
+			vec3 edgeLight = mix(vec3(.48,.45,.54),vec3(.968,.942,.959),.28+.72*sheen);
+			vec3 champagne = mix(vec3(.71,.52,.29),vec3(1.,.92,.70),.38+.62*sheen);
+			vec3 trim = mix(silver,edgeLight,map.z);
+			trim = mix(trim,champagne,portraitThread(map));
 			vec3 paint = mix(violet,trim,max(map.y,map.z));
 			paint *= .31+.5*depth+.3*light;
 			paint += (.044+.19*flash+.082*sheen)*light*depth;
-			paint += grain*.043;
+			paint += grain*.026;
 			// A charcoal rules field, with a subtle hammered arc at the foot.
 			float panel = clipped(pos,vec2(126.,182.),12.);
 			float arc = length(vec2(mod(x,36.)-18.,y-194.));
 			float rings = ridge(mod(arc,5.)-2.5,.93)*smoothstep(135.,193.,y);
-			vec3 ink = mix(vec3(.157,.106,.205),vec3(.067,.041,.106),smoothstep(24.,190.,y));
-			ink += .011*grain + vec3(.044,.029,.047)*rings;
+			vec3 ink = mix(vec3(.129,.107,.165),vec3(.055,.043,.078),smoothstep(24.,190.,y));
+			ink += .011*grain + vec3(.04,.032,.051)*rings;
 			paint = mix(paint,ink,smoothstep(0.,4.,panel)*smoothstep(10.,19.,-map.w)*smoothstep(-148.,-140.,y));
 			// Rarity is still visible on the arch and portrait trim.
 			float ribbon = 1.-smoothstep(-161.,-151.,y);
-			vec3 accent = rank>1.5 ? gold : vec3(.70,.51,.96);
+			vec3 accent = rank>1.5 ? champagne : vec3(.68,.56,.87);
 			float wire = max(ridge(map.w+3.,2.7),ridge(y+198.+.00043*x*x,1.9)*ribbon);
 			paint = mix(paint,accent,step(.5,rank)*wire*.92);
 			paint *= .46+.54*smoothstep(0.,2.,edge);
@@ -214,7 +222,7 @@ internal partial class NArmourFrame : Node2D
 		void vertex() { row = VERTEX.y; }
 		void fragment() {
 			float light = .5+.5*cos(.14*row-.8);
-			vec3 face = mix(vec3(.71,.39,.19), vec3(1.,.86,.57),.4+.6*light);
+			vec3 face = mix(vec3(.42,.408,.473), vec3(.915,.898,.94),.4+.6*light);
 			COLOR.rgb = face * (.37 + .73 * COLOR.g) + .12 * (1.-smoothstep(0.,2.,abs(row-6.)));
 		}
 		""";

@@ -146,7 +146,8 @@ internal partial class NCardFoil : Node2D
 				light *= mix(cast,1.,art);
 				light += reliefMask * (.48+.56*trim) *
 					(spec*(.57+.55*chase+.47*ready) + pulse*rake*.72);
-				vec3 steel = mix(vec3(.79,.54,1.), vec3(1.,.70,.32), trim);
+				vec3 steel = mix(vec3(.8,.75,.95), vec3(.863,.856,.94), trim);
+				steel = mix(steel,vec3(1.,.86,.63),portraitThread(metalMap));
 				color = mix(color,steel,reliefMask*.69);
 			}
 			vec3 shine = mix(color, vec3(1.0, .97, .84), min(.92, light * .64));
