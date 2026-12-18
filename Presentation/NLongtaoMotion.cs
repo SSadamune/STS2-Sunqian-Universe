@@ -22,6 +22,7 @@ internal partial class NLongtaoMotion : Node2D
 	private Polygon2D _torso = null!, _rear = null!, _front = null!;
 	private ArmourMesh _armour = null!;
 	private Node2D _shadow = null!;
+	private Polygon2D _thigh = null!;
 	private Polygon2D _rearBoot = null!, _frontBoot = null!, _upperArm = null!, _forearm = null!, _hand = null!;
 	private Node2D _lining = null!;
 	private Polygon2D _leftUpper = null!, _leftFore = null!, _grip = null!, _secondGrip = null!;
@@ -66,6 +67,7 @@ internal partial class NLongtaoMotion : Node2D
 		// Overlap the tops of the boots under the skirt. The angled cut follows the
 		// transparent gap between the cape and the lower end of the spear.
 		_rear = Cut(new(399, 850), new(479, 850), new(479, 931), new(399, 931));
+		_thigh = Cut(new(393, 821), new(485, 821), new(480, 864), new(458, 883), new(422, 882), new(394, 864));
 		_front = Cut(new(501, 850), new(573, 850), new(573, 931), new(501, 931));
 		_rearBoot = Cut(new(380, 912), new(491, 912), new(491, 1024), new(380, 1024));
 		_frontBoot = Cut(new(497, 912), new(615, 912), new(615, 1024), new(497, 1024));
@@ -299,7 +301,16 @@ internal partial class NLongtaoMotion : Node2D
 		_torso.Polygon = _armour.Vertices;
 		var stride = new Vector2(p.Step, -p.Lift);
 		var rearStride = new Vector2(p.RearStep, -p.RearLift);
-		_rear.Transform = Leg(435, p.Hip, rearStride);
+		// In a passing step the knee leads the ankle. Keep a short shin under
+		// the knee and extend the folded trousers from underneath the skirt.
+		float passing = Mathf.SmoothStep(32, 242, p.RearStep);
+		Vector2 ankle = new Vector2(435, 923) + rearStride;
+		Vector2 knee = (new Vector2(435, 853) + p.Hip * .8f + rearStride * .2f)
+			.Lerp(ankle + new Vector2(-17, -83), passing);
+		_rear.Transform = Segment(new(435, 853), new(435, 923), knee, ankle);
+		_thigh.Visible = passing > .01f;
+		if (_thigh.Visible)
+			_thigh.Transform = Segment(new(439, 821), new(439, 866), new Vector2(494, 796) + p.Hip, knee);
 		_front.Transform = Leg(538, p.Hip, stride);
 		_frontBoot.Transform = Around(new(540, 923), -.005f * p.Lift, new Vector2(540, 923) + stride);
 		_rearBoot.Transform = Around(new(448, 923), p.Step * .0009f - p.RearLift * .005f, new Vector2(448, 923) + rearStride);
@@ -468,23 +479,32 @@ internal partial class NLongtaoMotion : Node2D
 	private void DrawPalm()
 	{
 		// Splayed fingertips, palm up. Outline neighbours together at the knuckles.
-		Vector2[] tips = [new(-49, -48), new(-24, -72), new(2, -83), new(25, -73), new(49, -40)];
+		Vector2[] tips = [new(-43, -43), new(-30, -62), new(-12, -74), new(10, -70), new(48, -46)];
 		for (int layer = 0; layer < 2; layer++)
 		{
-			Color flesh = layer == 0 ? new("231914") : new("c98a60");
+			Color flesh = layer == 0 ? new("221814") : new("b2734d");
 			_palm.DrawCircle(new(0, -13), layer == 0 ? 37 : 32, flesh);
 			for (int i = 0; i < tips.Length; i++)
 			{
 				Vector2 root = new((i - 2) * 12, -22);
 				Vector2 joint = root.Lerp(tips[i], .57f) + new Vector2((i - 2) * 4, 0);
-				float radius = layer == 0 ? 12 : 8;
+				float radius = (layer == 0 ? 11 : 8) + (i == 4 ? 2 : 0);
 				_palm.DrawLine(root, joint, flesh, 2 * radius, true);
 				_palm.DrawCircle(joint, radius, flesh);
 				_palm.DrawLine(joint, tips[i], flesh, 2 * radius, true);
 				_palm.DrawCircle(tips[i], radius, flesh);
+				if (layer == 1)
+				{
+					_palm.DrawLine(root, joint, new("dda075"), radius * 1.25f, true);
+					_palm.DrawLine(joint, tips[i], new("efb88c"), radius * 1.35f, true);
+					_palm.DrawLine(joint + new Vector2(-5, 0), joint + new Vector2(4, 1), new("945439"), 2, true);
+				}
 			}
 		}
+		_palm.DrawCircle(new(2, -21), 25, new("d79466"));
+		_palm.DrawCircle(new(17, -16), 14, new("e4aa7b"));
 		_palm.DrawArc(new(-10, -42), 29, .29f, 1.83f, 8, new("824c37"), 4, true);
+		_palm.DrawArc(new(30, -9), 29, 2.74f, 3.85f, 7, new("92543c"), 3, true);
 		for (int i = 0; i < tips.Length; i++) _palm.DrawCircle(tips[i] + new Vector2(-2, -1), 5, new("ffd2a2"));
 	}
 
