@@ -94,6 +94,7 @@ internal static class StageCardPlayPatch
 				_ => mark.Tint()
 			};
 			motion.Play(SpearPose.For(card), light);
+			if (card is ThunderOnStillLake) motion.Thunder();
 			if (card is MusouAttack) motion.Charge(MusouAttack.ResolutionDelaySeconds, releaseOnAttack: false);
 			if (card is TableFlip) motion.Charge(3, releaseOnAttack: true);
 			if (cardPlay.Target is { IsEnemy: true } target &&

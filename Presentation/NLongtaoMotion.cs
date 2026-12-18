@@ -11,23 +11,26 @@ namespace Squ.Presentation;
 internal partial class NLongtaoMotion : Node2D
 {
 	internal const string LayerName = "SquMotion";
-	private static readonly Vector2 Grip = new(684, 638);
 	private static readonly Vector2 Waist = new(500, 838);
-	private static readonly Vector2 Cuff = new(634, 637);
-	private static readonly Vector2 Tip = new(762, 16);
-	private static readonly Vector2 Shoulder = new(393, 585);
+	private static readonly Vector2 Shoulder = new(402, 553);
 	private static readonly Vector2 Elbow = new(389, 662);
 	private static readonly Vector2 Fist = new(400, 744);
 	private readonly List<Polygon2D> _pieces = [];
 	private readonly Color[] _ghostTint = new Color[1];
 	private Vector2[] _ghostBody = null!, _bodyUv = null!, _ghostWeapon = null!, _weaponUv = null!;
 	private Sprite2D _sprite = null!;
-	private Polygon2D _torso = null!, _weapon = null!, _rear = null!, _front = null!;
+	private Polygon2D _torso = null!, _rear = null!, _front = null!;
 	private ArmourMesh _armour = null!;
 	private Node2D _shadow = null!;
 	private Polygon2D _rearBoot = null!, _frontBoot = null!, _upperArm = null!, _forearm = null!, _hand = null!;
 	private Node2D _lining = null!;
-	private Node2D _sleeve = null!;
+	private Polygon2D _leftUpper = null!, _leftFore = null!, _grip = null!, _secondGrip = null!;
+	private Polygon2D _shaft = null!, _tail = null!, _blade = null!;
+	private Node2D _cloak = null!, _palm = null!, _frontLight = null!;
+	private readonly Vector2[] _quad = new Vector2[4];
+	private Vector2 _castingHand;
+	private float _strikeRate = 1, _chainAt, _grace;
+	private int _thunderHit;
 	private StageInk _ink = null!;
 	private Color _original;
 	private Gesture _move;
@@ -38,7 +41,7 @@ internal partial class NLongtaoMotion : Node2D
 	private float _advance = 1, _charge, _chargeTime;
 	private bool _releaseOnAttack;
 
-	internal Vector2? TipPosition => _showing ? _weapon.ToGlobal(Tip) : null;
+	internal Vector2? TipPosition => _showing ? ToGlobal(_pose.Tip) : null;
 	internal Vector2? FacePosition => _showing ? _torso.ToGlobal(_armour.Face) : null;
 
 	internal static NLongtaoMotion Attach(Sprite2D sprite)
@@ -66,9 +69,8 @@ internal partial class NLongtaoMotion : Node2D
 		_front = Cut(new(501, 850), new(573, 850), new(573, 931), new(501, 931));
 		_rearBoot = Cut(new(380, 912), new(491, 912), new(491, 1024), new(380, 1024));
 		_frontBoot = Cut(new(497, 912), new(615, 912), new(615, 1024), new(497, 1024));
-		_sleeve = new Node2D();
-		AddChild(_sleeve);
-		_sleeve.Draw += DrawSleeve;
+		_leftUpper = UpperArm();
+		_leftFore = Forearm();
 		_armour = new();
 		_torso = Cut(_armour.Vertices);
 		_torso.Polygons = _armour.Cells;
@@ -83,14 +85,29 @@ internal partial class NLongtaoMotion : Node2D
 		plate.UV = [new(448, 587), new(507, 593), new(487, 796), new(448, 792)];
 		plate.Color = new(.77f, .77f, .8f);
 		plate.Reparent(_lining, false);
-		_upperArm = Cut(new(352, 568), new(445, 584), new(426, 660), new(385, 689), new(349, 665), new(339, 627));
-		_forearm = Cut(new(349, 645), new(390, 632), new(421, 646), new(428, 722), new(371, 737));
-		_weapon = Cut(new(650, 0), new(1024, 0), new(1024, 1024), new(623, 1024),
-			new(623, 870), new(630, 700), new(648, 664), new(648, 634), new(668, 602), new(650, 597));
+		_cloak = new Node2D();
+		_torso.AddChild(_cloak);
+		_cloak.Draw += DrawCloak;
+		_upperArm = UpperArm();
+		_forearm = Forearm();
+		// Sample a clean section of the wooden shaft. The source fist belongs
+		// to the hand rig, so it never turns into a third hand on a pass.
+		_shaft = Strip(-248, 365, 14, 285, 588);
+		_tail = Strip(-346, -242, 25, 878, 981);
+		_blade = Strip(350, 632, 41, 11, 292);
+		_grip = GrippingHand();
+		_secondGrip = GrippingHand();
 		_hand = Cut(new(365, 717), new(419, 709), new(436, 743), new(431, 767), new(407, 778),
 			new(379, 773), new(366, 757));
 		_ghostBody = [new(230, 0), new(650, 0), new(650, 664), new(624, 700), new(624, 990), new(230, 990)];
-		_ghostWeapon = _weapon.Polygon;
+		_ghostWeapon = [new(650,0),new(810,0),new(725,603),new(667,603)];
+		_palm = new Node2D();
+		AddChild(_palm);
+		_palm.Draw += DrawPalm;
+		_frontLight = new Node2D { Material = Material };
+		AddChild(_frontLight);
+		_frontLight.Draw += DrawForeground;
+		_frontInk = new(_frontLight);
 		_bodyUv = System.Array.ConvertAll(_ghostBody, p => p / 1024);
 		_weaponUv = System.Array.ConvertAll(_ghostWeapon, p => p / 1024);
 		Visible = false;
@@ -104,22 +121,38 @@ internal partial class NLongtaoMotion : Node2D
 		return piece;
 	}
 
-	private void DrawSleeve()
+	private Polygon2D UpperArm() => Cut(new(352, 568), new(391, 490), new(445, 492), new(472, 519),
+		new(446, 593), new(421, 670), new(385, 689), new(349, 665), new(339, 627));
+
+	private Polygon2D Forearm() => Cut(new(349, 645), new(390, 632), new(421, 646), new(428, 722), new(371, 737));
+
+	private Polygon2D GrippingHand() => Cut(new(651, 634), new(662, 615), new(675, 604), new(688, 604),
+		new(695, 615), new(711, 610), new(721, 624), new(716, 659), new(705, 676), new(682, 676), new(657, 666));
+
+	private static Vector2 PoleUv(float y, float offset) => new(684 - (y - 638) * .125f + offset, y);
+	private Polygon2D Strip(float from, float to, float halfWidth, float top, float bottom)
 	{
-		_sleeve.DrawLine(Vector2.Zero, Vector2.Right, new("121318"), 62);
-		_sleeve.DrawLine(Vector2.Zero, Vector2.Right, new("34363c"), 51);
-		_sleeve.DrawLine(new(0, -13), new(1, -13), new("565960"), 5);
-		for (int i = 1; i < 6; i++)
-		{
-			float x = .16f * i;
-			_sleeve.DrawRect(new(x, -27, .036f, 54), new("1a1b20"));
-			_sleeve.DrawRect(new(x + .036f, -18, .012f, 27), new("73706b"));
-		}
+		var part = Cut(PoleUv(bottom,-halfWidth), PoleUv(top,-halfWidth), PoleUv(top,halfWidth), PoleUv(bottom,halfWidth));
+		Project(part, default, from, to, halfWidth);
+		return part;
+	}
+
+	private void Project(Polygon2D part, SpearPose p, float from, float to, float width)
+	{
+		Vector2 a = p.Shaft(from), b = p.Shaft(to);
+		Vector2 normal = (b-a).Normalized().Orthogonal() * width;
+		_quad[0] = a + normal * p.Perspective(from);
+		_quad[1] = b + normal * p.Perspective(to);
+		_quad[2] = b - normal * p.Perspective(to);
+		_quad[3] = a - normal * p.Perspective(from);
+		part.Polygon = _quad;
 	}
 
 	internal void Play(Gesture move, Color light)
 	{
-		_charge = 0;
+		_charge = _chainAt = _grace = 0;
+		_thunderHit = 0;
+		_strikeRate = move == Gesture.Slam ? SpearPose.Contact / SpearPose.HeavyContact : 1;
 		_advance = 1;
 		_move = move;
 		_start = _pose;
@@ -134,6 +167,12 @@ internal partial class NLongtaoMotion : Node2D
 		float leftEdge = GetViewportRect().GetCenter().X - 157;
 		float room = (_sprite.GetGlobalTransformWithCanvas().AffineInverse() * new Vector2(leftEdge, 0)).X;
 		_advance = SpearPose.DashScale(_sprite.ToLocal(target).X, room);
+	}
+
+	internal void Thunder()
+	{
+		_thunderHit = 1;
+		_strikeRate = SpearPose.Contact / SpearPose.HeavyContact;
 	}
 
 	internal void Charge(float duration, bool releaseOnAttack)
@@ -151,7 +190,22 @@ internal partial class NLongtaoMotion : Node2D
 		else if (trigger == "Revive") Play(Gesture.Rise, new("ffe6a0"));
 		else if (trigger == "Attack" && _charge > 0)
 		{
-			if (_releaseOnAttack) Play(_move, _light);
+			if (_releaseOnAttack) Play(Gesture.Slam, _light);
+			else _charge = _chargeTime + _charge + (SpearPose.Contact - SpearPose.HeavyContact) / StagePlayback.Speed;
+		}
+		else if (trigger == "Attack" && _thunderHit > 0)
+		{
+			if (_thunderHit == 1)
+			{
+				_thunderHit = 2;
+				return;
+			}
+			// The first hit meets the centre of the arc. Finish sweeping towards
+			// the viewer during the opening part of the second attack's delay.
+			_thunderHit = 0;
+			_chainAt = Mathf.Clamp(SpearPose.Follow - _elapsed, 0, SpearPose.Follow - SpearPose.Contact);
+			if (_chainAt <= 0) Play(Gesture.Slam, _light);
+			else _strikeRate = SpearPose.Contact / (SpearPose.HeavyContact - _chainAt);
 		}
 		else if (_elapsed >= SpearPose.Contact && trigger == "Attack")
 		{
@@ -188,16 +242,44 @@ internal partial class NLongtaoMotion : Node2D
 		if (_charge > 0)
 		{
 			_chargeTime += (float)delta;
-			var crouch = new SpearPose(new(-35, 41), .075f, new(15, -19),
-				1.04f + Mathf.Sin(_time * 7) * .03f, 68);
+			var crouch = SpearPose.Charge with { Spear = 1.12f + Mathf.Sin(_time * 7) * .03f };
 			_pose = SpearPose.Mix(_start, crouch, Mathf.SmoothStep(0, .32f, _chargeTime));
 			Apply(_pose, (float)delta);
 			QueueRedraw();
-			if (_chargeTime >= _charge) Play(_move, _light);
+			if (_chargeTime >= _charge + (_releaseOnAttack ? .5f : 0)) Play(Gesture.Slam, _light);
 			return;
 		}
 		bool moving = _elapsed < SpearPose.Duration;
-		_elapsed += (float)delta * StagePlayback.Speed;
+		float step = (float)delta * StagePlayback.Speed;
+		if (_chainAt > 0)
+		{
+			float sweep = Mathf.Min(step, _chainAt);
+			_elapsed += sweep;
+			_chainAt -= sweep;
+			step -= sweep;
+			if (_chainAt <= 0)
+			{
+				float rate = _strikeRate;
+				_pose = Sample(SpearPose.Follow);
+				Play(Gesture.Slam, _light);
+				_strikeRate = rate;
+			}
+		}
+		if (_elapsed < SpearPose.Contact)
+		{
+			float wind = Mathf.Min(step, (SpearPose.Contact - _elapsed) / _strikeRate);
+			_elapsed += wind * _strikeRate;
+			step -= wind;
+		}
+		_elapsed += step;
+		// One damage command can wait for a separate hit reaction on each enemy.
+		// Hold at the end of the sweep briefly rather than rewinding on hit two.
+		if (_thunderHit == 2 && _elapsed > SpearPose.Follow && _grace < .18f)
+		{
+			_grace += _elapsed - SpearPose.Follow;
+			_elapsed = SpearPose.Follow;
+		}
+		if (_elapsed >= SpearPose.Duration) _thunderHit = 0;
 		var idle = SpearPose.Idle(_time);
 		_pose = moving ? Sample(_elapsed) : idle;
 		Apply(_pose, (float)delta);
@@ -210,44 +292,73 @@ internal partial class NLongtaoMotion : Node2D
 	private void Apply(SpearPose p, float delta)
 	{
 		Position = p.Travel - new Vector2(512, 512);
-		_shadow.Position = new(493 + p.Step * .5f, 963 - p.Travel.Y);
-		_shadow.Scale = new(1.1f + p.Step * .002f, .2f);
-		_shadow.Modulate = new(Colors.White, Mathf.Clamp(1 + p.Travel.Y * .005f, .35f, 1));
+		_shadow.Position = new(493 + (p.Step+p.RearStep) * .5f, 963 - p.Travel.Y);
+		_shadow.Scale = new(1.1f + (p.Step+p.RearStep) * .0016f, .2f);
+		_shadow.Modulate = new(Colors.White, Mathf.Clamp(1 + p.Travel.Y * .003f, .35f, 1));
 		_armour.Update(p, _time, delta);
 		_torso.Polygon = _armour.Vertices;
 		var stride = new Vector2(p.Step, -p.Lift);
-		_rear.Transform = Leg(435, p.Hip, Vector2.Zero);
+		var rearStride = new Vector2(p.RearStep, -p.RearLift);
+		_rear.Transform = Leg(435, p.Hip, rearStride);
 		_front.Transform = Leg(538, p.Hip, stride);
 		_frontBoot.Transform = Around(new(540, 923), -.005f * p.Lift, new Vector2(540, 923) + stride);
-		_rearBoot.Transform = Around(new(461, 971), p.Step * .0009f, new(461, 971));
+		_rearBoot.Transform = Around(new(448, 923), p.Step * .0009f - p.RearLift * .005f, new Vector2(448, 923) + rearStride);
 		_torso.Transform = Around(Waist, p.Lean, Waist + p.Hip);
-		Vector2 wrist = _torso.Transform * Grip + p.Reach;
-		_weapon.Transform = Around(Grip, p.Spear, wrist);
-		Vector2 elbow = _torso.Transform * Cuff;
-		_sleeve.Transform = new Transform2D(wrist - elbow, (wrist - elbow).Normalized().Orthogonal() * -1, elbow);
+		Project(_shaft,p,-248,365,14);
+		Project(_tail,p,-346,-242,25);
+		Project(_blade,p,350,632,41);
+		_blade.ShowBehindParent = p.Yaw < -.6f;
+		_tail.ShowBehindParent = p.Yaw > .6f;
+		_cloak.Visible = p.Turn > .025f;
+		if (_cloak.Visible) _cloak.QueueRedraw();
 		GripShaft(p);
+		if (p.Palm > 0 || _move == Gesture.Slam || _move == Gesture.Sweep || _frontLight.Visible)
+		{
+			_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
+				(p.Palm > 0 || _move == Gesture.Slam || _move == Gesture.Sweep);
+			_frontLight.QueueRedraw();
+		}
 	}
 
 	private void GripShaft(SpearPose p)
 	{
-		float hold = Mathf.SmoothStep(.32f, 1.03f, p.Spear);
-		bool raised = hold > .001f;
-		_lining.Visible = _upperArm.Visible = _forearm.Visible = _hand.Visible = raised;
-		if (!raised) return;
+		var body = _torso.Transform;
+		Vector2 left = p.Wrist.Lerp(body * new Vector2(330, 663), Mathf.SmoothStep(.12f, 1, p.Pass));
+		Vector2 leftShoulder = body * new Vector2(560 - 135 * p.Turn, 551);
+		Vector2 elbow = Bend(leftShoulder, left, 106);
+		_leftUpper.Transform = Segment(Shoulder, Elbow, leftShoulder, elbow);
+		_leftFore.Transform = Segment(Elbow, Fist, elbow, left);
+		float angle = Mathf.Clamp(p.Spear,-.25f,1.56f);
+		_grip.Transform = Around(new(684,638), angle * (1-p.Pass), left);
+		_grip.Visible = p.Pass < .52f;
 
-		Vector2 baseFist = _torso.Transform * Fist;
-		Vector2 shoulder = _torso.Transform * Shoulder;
-		// The rear hand slides along the actual shaft. Solve the elbow outside the
-		// body so the forearm folds back rather than folding through the chest.
-		Vector2 shaft = _weapon.Transform * new Vector2(652, 892);
-		Vector2 wrist = baseFist.Lerp(shaft, hold);
-		Vector2 arm = wrist - shoulder;
-		Vector2 bent = shoulder + arm * .5f - arm.Normalized().Orthogonal()
-			* Mathf.Sqrt(Mathf.Max(0, 99 * 99 - arm.LengthSquared() * .25f));
-		Vector2 joint = (_torso.Transform * Elbow).Lerp(bent, hold);
+		float reach = Mathf.Max(p.Hold,p.Palm);
+		_lining.Visible = _upperArm.Visible = _forearm.Visible = reach > .001f;
+		_hand.Visible = (reach > .001f && p.Hold < .6f && p.Palm < .58f) || p.Pass >= .52f;
+		_secondGrip.Visible = p.Hold >= .6f;
+		_palm.Visible = p.Palm >= .58f;
+		if (reach <= .001f) return;
+
+		Vector2 shoulder = body * (Shoulder + new Vector2(p.Turn * 182, 6 * reach));
+		Vector2 rest = body * Fist;
+		_castingHand = rest.Lerp(body * new Vector2(215, 404), p.Palm) + new Vector2(-52, 4) * Mathf.Sin(p.Palm * Mathf.Pi);
+		Vector2 wrist = _castingHand.Lerp(p.RearGrip, p.Hold);
+		Vector2 joint = (body * Elbow).Lerp(Bend(shoulder,wrist,116), reach);
 		_upperArm.Transform = Segment(Shoulder, Elbow, shoulder, joint);
 		_forearm.Transform = Segment(Elbow, Fist, joint, wrist);
-		_hand.Transform = Around(Fist, _forearm.Rotation, wrist);
+		_hand.Transform = p.Pass >= .52f ? Around(Fist, .52f, left) : Around(Fist, _forearm.Rotation, wrist);
+		_hand.ShowBehindParent = p.Pass >= .52f;
+		_secondGrip.Transform = Around(new(684,638), angle - .19f, wrist);
+		_secondGrip.Scale *= p.Perspective(-206 * (1-p.Pass));
+		_secondGrip.Position += wrist - _secondGrip.Transform * new Vector2(684,638);
+		if (_palm.Visible) _palm.Position = wrist;
+	}
+
+	private static Vector2 Bend(Vector2 shoulder, Vector2 wrist, float length)
+	{
+		Vector2 arm = wrist - shoulder;
+		return shoulder + arm * .5f - arm.Normalized().Orthogonal()
+			* Mathf.Sqrt(Mathf.Max(0, length * length - arm.LengthSquared() * .25f));
 	}
 
 	private static Transform2D Segment(Vector2 a, Vector2 b, Vector2 from, Vector2 to)
@@ -278,12 +389,14 @@ internal partial class NLongtaoMotion : Node2D
 			DrawCharge();
 			return;
 		}
-		if (_move is Gesture.Dash or Gesture.Sweep or Gesture.RisingCut && _elapsed < SpearPose.Duration)
+		if (_move == Gesture.Dash && _elapsed < SpearPose.Duration)
 			DrawWake();
 		if (_elapsed is < .022f or >= .32f || _move == Gesture.Recoil) return;
 		float alpha = Mathf.Sin((_elapsed - .022f) * Mathf.Pi / .298f);
-		Vector2 tip = _weapon.Transform * Tip;
-		if (_move is Gesture.Thrust or Gesture.Sweep or Gesture.Volley or Gesture.Dash or Gesture.RisingCut)
+		Vector2 tip = _pose.Tip;
+		if (_move is Gesture.Invoke or Gesture.Brace or Gesture.Sweep) return;
+		if (_move is Gesture.Thrust or Gesture.RisingCut && _elapsed < SpearPose.WindUp) return;
+		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Volley or Gesture.Dash or Gesture.RisingCut)
 		{
 			// Draw behind the weapon. Sample the same curved tip path as the blade.
 			Vector2 prev = tip;
@@ -293,16 +406,16 @@ internal partial class NLongtaoMotion : Node2D
 			for (int i = 1; i <= 24; i++)
 			{
 				float sampleTime = Mathf.Max(0, _elapsed - i * .004f);
+				if (sampleTime < SpearPose.WindUp && _move is Gesture.Thrust or Gesture.RisingCut) break;
 				var p = Sample(sampleTime);
-				Vector2 point = Around(Waist, p.Lean, Waist + p.Hip) * Grip + p.Reach +
-					(Tip - Grip).Rotated(p.Spear) + p.Travel - _pose.Travel;
+				Vector2 point = p.Tip + p.Travel - _pose.Travel;
 				float fade = (1 - i / 25f) * Mathf.SmoothStep(0, .055f, sampleTime);
 				Vector2 segment = point - prev;
 				if (segment.LengthSquared() < .01f) continue;
 				if (segment.Dot(direction) < 0) edge = Vector2.Zero;
 				direction = segment;
 				float speed = Mathf.SmoothStep(0, 12, segment.Length());
-				Vector2 next = (Tip - Grip).Rotated(p.Spear).Normalized() * (90 * fade * speed);
+				Vector2 next = (p.Tip - p.Wrist).Normalized() * (90 * fade * speed);
 				_ink.Ribbon(prev, point, edge, next, new(_light, alpha * .75f * fade));
 				_ink.Ribbon(prev, point, edge * .13f, next * .13f, new(Colors.FloralWhite, alpha * fade));
 				prev = point;
@@ -311,6 +424,110 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		_ink.Spark(tip, 87 * alpha, new(_light, alpha), _elapsed * 4);
 		_ink.Spark(tip, 55 * alpha, new(Colors.White, alpha), _elapsed * 4 + .8f);
+	}
+
+	private StageInk _frontInk = null!;
+	private readonly Vector2[] _fold = new Vector2[4];
+	private readonly Color[] _foldColor = new Color[4];
+
+	private void DrawCloak()
+	{
+		float turn = _pose.Turn;
+		// One continuous fan of shaded fabric. Pin the collar to the pauldrons,
+		// let the heavy outer edge follow the recovering shoulder.
+		Vector2 lastTop = default, lastHem = default;
+		Color previous = default;
+		for (int i = 0; i <= 36; i++)
+		{
+			float t = i/36f;
+			float fold = Mathf.Cos(26*t + 1.9f*Mathf.Sin(t*7));
+			float lift = (1-t) * (146 + 24 * Mathf.Sin(_time * 8)) * turn;
+			Vector2 collar = new(357 + 239 * t * turn, 468 + 44 * Mathf.Sin(Mathf.Pi * t));
+			Vector2 hem = new(297 - lift + t * 366 * turn, 844 - lift * .52f - turn * (11*fold + 28*Mathf.Sin(5.7f*t)) + 22*t);
+			var shade = new Color(.082f,.087f,.105f).Lightened(.067f * fold + .031f * Mathf.Sin(t*12));
+			if (i > 0)
+			{
+				_fold[0] = lastTop; _fold[1] = collar; _fold[2] = hem; _fold[3] = lastHem;
+				_foldColor[0] = previous.Lightened(.084f); _foldColor[1] = shade.Lightened(.084f);
+				_foldColor[2] = shade; _foldColor[3] = previous;
+				_cloak.DrawPrimitive(_fold,_foldColor,System.Array.Empty<Vector2>());
+				_cloak.DrawLine(lastHem,hem,new("100f15"),5,true);
+				_cloak.DrawLine(lastHem.Lerp(lastTop,.048f),hem.Lerp(collar,.048f),new("797068"),2,true);
+			}
+			lastTop = collar; lastHem = hem; previous = shade;
+		}
+	}
+
+	private void DrawPalm()
+	{
+		// Splayed fingertips, palm up. Outline neighbours together at the knuckles.
+		Vector2[] tips = [new(-49,-48),new(-24,-72),new(2,-83),new(25,-73),new(49,-40)];
+		for (int layer=0; layer<2; layer++)
+		{
+			Color flesh = layer==0 ? new("231914") : new("c98a60");
+			_palm.DrawCircle(new(0,-13), layer==0 ? 37 : 32, flesh);
+			for(int i=0;i<tips.Length;i++)
+			{
+				Vector2 root = new((i-2)*12,-22);
+				Vector2 joint = root.Lerp(tips[i],.57f) + new Vector2((i-2)*4,0);
+				float radius = layer==0 ? 12 : 8;
+				_palm.DrawLine(root,joint,flesh,2*radius,true);
+				_palm.DrawCircle(joint,radius,flesh);
+				_palm.DrawLine(joint,tips[i],flesh,2*radius,true);
+				_palm.DrawCircle(tips[i],radius,flesh);
+			}
+		}
+		_palm.DrawArc(new(-10,-42),29,.29f,1.83f,8,new("824c37"),4,true);
+		for (int i=0;i<tips.Length;i++) _palm.DrawCircle(tips[i]+new Vector2(-2,-1),5,new("ffd2a2"));
+	}
+
+	private void DrawForeground()
+	{
+		if (!StagePlayback.Effects) return;
+		if (_pose.Palm > .55f)
+		{
+			float strength = Mathf.SmoothStep(.55f,1,_pose.Palm);
+			Vector2 center = _castingHand + new Vector2(-15,-139);
+			_frontInk.Spark(center,106*strength,new(_light,strength),_time*3);
+			_frontInk.Spark(center,48*strength,new(Colors.White,strength),-_time*3);
+			for (int i=0;i<3;i++)
+				_frontInk.Arc(center,68*strength,_time*6+i*2.094f,1.71f,7,new(_light,strength));
+		}
+		if (_move == Gesture.Sweep && _elapsed >= SpearPose.WindUp && _elapsed < SpearPose.Follow + .09f)
+		{
+			// A ribbon swept out by a radial interval of the blade in the XZ plane.
+			float end = Mathf.Min(_elapsed,SpearPose.Follow);
+			float start = Mathf.Max(SpearPose.WindUp,_elapsed-.112f);
+			var prior = Sample(start);
+			for (int i=1;i<=32;i++)
+			{
+				float t = i/32f;
+				var next = Sample(Mathf.Lerp(start,end,t));
+				float fade = t * (1 - Mathf.SmoothStep(SpearPose.Follow,SpearPose.Follow+.09f,_elapsed));
+				Vector2 a = prior.Tip + prior.Travel - _pose.Travel;
+				Vector2 b = next.Tip + next.Travel - _pose.Travel;
+				Vector2 edgeA = (prior.Tip-prior.Shaft(455))*t;
+				Vector2 edgeB = (next.Tip-next.Shaft(455))*t;
+				_frontInk.Ribbon(a,b,edgeA,edgeB,new(_light,.55f*fade));
+				_frontInk.Ribbon(a,b,edgeA*.13f,edgeB*.13f,new(Colors.White,fade));
+				_frontInk.Stroke(a-edgeA*.67f,b-edgeB*.67f,3,3,new(_light,fade));
+				prior = next;
+			}
+		}
+		if (_move != Gesture.Slam || _elapsed < SpearPose.Contact) return;
+		float age = (_elapsed - SpearPose.Contact)/.27f;
+		if (age >= 1) return;
+		Vector2 contact = Sample(SpearPose.Contact).Tip;
+		_frontLight.DrawSetTransform(contact,0,new(1,.14f));
+		_frontInk.Arc(Vector2.Zero,80+410*Mathf.Sqrt(age),0,Mathf.Tau,39,new(_light,1-age));
+		_frontLight.DrawSetTransform(Vector2.Zero);
+		for (int i=0;i<15;i++)
+		{
+			Vector2 dir = Vector2.FromAngle(-.1f-i*.205f);
+			Vector2 point = contact + dir * ((210+i%4*80)*Mathf.Sqrt(age)) + Vector2.Down * (age*age*119);
+			_frontInk.Taper(point-dir*85*(1-age),point,12*(1-age),new(_light,1-age));
+		}
+		_frontInk.Spark(contact,185*(1-age),new(Colors.White,1-age),0);
 	}
 
 	private void DrawWake()
@@ -329,8 +546,8 @@ internal partial class NLongtaoMotion : Node2D
 			var body = Around(Waist, echo.Lean, Waist + echo.Hip + offset);
 			DrawSetTransformMatrix(body);
 			DrawPolygon(_ghostBody, _ghostTint, _bodyUv, _torso.Texture);
-			DrawSetTransformMatrix(Around(Grip, echo.Spear, body * Grip + echo.Reach));
-			DrawPolygon(_ghostWeapon, _ghostTint, _weaponUv, _weapon.Texture);
+			DrawSetTransformMatrix(Around(new(684,638), echo.Spear, echo.Wrist + offset));
+			DrawPolygon(_ghostWeapon, _ghostTint, _weaponUv, _blade.Texture);
 		}
 		DrawSetTransform(Vector2.Zero);
 		float speed = (_pose.Travel.X - Sample(Mathf.Max(0, _elapsed - .042f)).Travel.X);
@@ -345,7 +562,7 @@ internal partial class NLongtaoMotion : Node2D
 
 	private void DrawCharge()
 	{
-		Vector2 tip = _weapon.Transform * Tip;
+		Vector2 tip = _pose.Tip;
 		float strength = Mathf.Clamp(_chargeTime / _charge, 0, 1);
 		for (int i = 0; i < 12; i++)
 		{
@@ -364,7 +581,8 @@ internal partial class NLongtaoMotion : Node2D
 	{
 		if (!_showing) return;
 		_showing = Visible = false;
-		_charge = 0;
+		_charge = _chainAt = 0;
+		_thunderHit = 0;
 		_elapsed = SpearPose.Duration;
 		if (GodotObject.IsInstanceValid(_sprite)) _sprite.SelfModulate = _original;
 	}
@@ -381,15 +599,15 @@ internal sealed class ArmourMesh
 
 	internal ArmourMesh()
 	{
-		int[] columns = [0, 278, 330, 384, 492, 590, 650];
+		int[] columns = [0, 278, 330, 384, 450, 495, 542, 590, 650];
 		int[] rows = [0, 171, 332, 440, 488, 574, 664, 700, 795, 872, 884];
 		// The final row stops at the slit between the legs.
 		int stride = columns.Length;
-		_rest = new Vector2[(rows.Length - 1) * stride + 5];
+		_rest = new Vector2[(rows.Length - 1) * stride + 7];
 		for (int i = 0; i < _rest.Length; i++)
 		{
 			int x = columns[i % stride], y = rows[i / stride];
-			_rest[i] = new(y >= 700 ? Mathf.Min(630, x) : x, y);
+			_rest[i] = new(y is >= 574 and <= 664 && x == 650 ? 598 : y >= 700 ? Mathf.Min(630, x) : x, y);
 			if (i >= stride && i % stride != 0)
 				Cells.Add(new int[] { i - stride - 1, i - stride, i, i - 1 });
 		}
@@ -405,11 +623,23 @@ internal sealed class ArmourMesh
 		float nod = -.42f * pose.Lean + .009f * Mathf.Sin(time * 2.4f - 1.2f);
 		Vector2 neck = new(498, 467);
 		var tilt = new Transform2D(nod, neck - neck.Rotated(nod));
-		Face = tilt * new Vector2(596, 396);
+		Face = tilt * new Vector2(596 + 37 * pose.Turn, 396);
 		for (int i = 0; i < Vertices.Length; i++)
 		{
 			var v = _rest[i];
 			var point = v.Lerp(tilt * v, 1 - Mathf.SmoothStep(431, 521, v.Y));
+			// The helmet rotates less than the shoulders: eyes stay on the target.
+			float skull = 1 - Mathf.SmoothStep(419, 488, v.Y);
+			float cheek = 1 - Mathf.Abs(v.X - 450) / 228;
+			float wrap = 26 + 67 * Mathf.SmoothStep(120, 350, v.Y);
+			point.X += pose.Turn * skull * wrap * Mathf.Max(0, cheek);
+			if (v.X <= 330)
+			{
+				float plume = Mathf.SmoothStep(138, 552, v.Y) * (1 - Mathf.SmoothStep(555, 648, v.Y));
+				point.X -= pose.Turn * plume * 87;
+				point.Y -= pose.Turn * plume * 54;
+			}
+			point.X -= 36 * pose.Turn * Mathf.SmoothStep(465,575,v.Y) * Mathf.SmoothStep(450,610,v.X);
 			if (v.X < 384)
 			{
 				float cloth = Mathf.SmoothStep(632, 884, v.Y);

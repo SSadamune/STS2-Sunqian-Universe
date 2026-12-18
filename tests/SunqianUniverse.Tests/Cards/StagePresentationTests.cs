@@ -62,10 +62,83 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<FireNova>()));
         Assert.Equal(Gesture.Flourish, SpearPose.For(ModelDb.Card<SunqianScript>()));
         Assert.Equal(Gesture.Dash, SpearPose.For(ModelDb.Card<Blitzkrieg>()));
-        Assert.Equal(Gesture.RisingCut, SpearPose.For(ModelDb.Card<TableFlip>()));
+        Assert.Equal(Gesture.Slam, SpearPose.For(ModelDb.Card<TableFlip>()));
+        Assert.Equal(Gesture.Slam, SpearPose.For(ModelDb.Card<MusouAttack>()));
+        Assert.Equal(Gesture.RisingCut, SpearPose.For(ModelDb.Card<ThrowHimOut>()));
         var dash = SpearPose.Sample(Gesture.Dash, SpearPose.Contact, default, idle, 1.5f);
         var next = SpearPose.Sample(Gesture.Sweep, SpearPose.WindUp, dash, idle);
         Assert.True(next.Travel.X > dash.Travel.X / 2);
+    }
+
+    [Fact]
+    public void Sweep_rotates_the_whole_pole_in_the_horizontal_plane()
+    {
+        float previous = -2;
+        for (int i = 0; i <= 48; i++)
+        {
+            float t = SpearPose.WindUp + (SpearPose.Follow - SpearPose.WindUp) * i / 48;
+            var pose = SpearPose.Sample(Gesture.Sweep, t, default, default);
+            Assert.Equal(SpearPose.Level, pose.Spear, 5);
+            Assert.Equal(1, pose.Hold, 5);
+            Assert.True(pose.Yaw > previous);
+            Assert.Equal(-pose.Depth(206), pose.Depth(-206), 4);
+            previous = pose.Yaw;
+        }
+        var far = SpearPose.Sample(Gesture.Sweep, SpearPose.WindUp, default, default);
+        var side = SpearPose.Sample(Gesture.Sweep, SpearPose.Contact, default, default);
+        var near = SpearPose.Sample(Gesture.Sweep, SpearPose.Follow, default, default);
+        Assert.True(far.Depth(627) < -550 && near.Depth(627) > 550);
+        Assert.True(side.Tip.X > far.Tip.X + 450 && side.Tip.X > near.Tip.X + 450);
+        Assert.True(far.Perspective(627) < 1 && near.Perspective(627) > 1);
+    }
+
+    [Fact]
+    public void Right_hand_takes_the_weapon_and_steps_past_the_planted_left_foot()
+    {
+        var exchange = SpearPose.Sample(Gesture.Thrust, SpearPose.WindUp, default, default);
+        var hit = SpearPose.Sample(Gesture.Thrust, SpearPose.Contact, default, default);
+        Assert.Equal(1, exchange.Hold);
+        Assert.Equal(0, exchange.Pass);
+        Assert.True(exchange.RearLift > 0);
+        Assert.True(hit.RearGrip.IsEqualApprox(hit.Wrist));
+        Assert.Equal(1, hit.Pass);
+        Assert.Equal(1, hit.Turn);
+        Assert.True(435 + hit.RearStep > 538 + hit.Step);
+        Assert.Equal(0, hit.RearLift);
+        foreach (Gesture move in new[] { Gesture.Brace, Gesture.Recoil })
+        {
+            var guard = SpearPose.Sample(move, SpearPose.Contact, default, default);
+            Assert.Equal(1, guard.Hold);
+            Assert.True(guard.RearGrip.Y > guard.Wrist.Y + 100);
+            Assert.True(guard.RearGrip.X < guard.Wrist.X - 100);
+        }
+        var cast = SpearPose.Sample(Gesture.Invoke, SpearPose.Contact, default, default);
+        Assert.Equal(1, cast.Palm);
+        Assert.Equal(0, cast.Hold);
+        Assert.InRange(cast.Spear, -.05f, .05f);
+    }
+
+    [Fact]
+    public void Uppercut_stays_planted_and_slam_stops_on_the_floor()
+    {
+        var start = SpearPose.Charge;
+        Assert.True(SpearPose.Sample(Gesture.Slam, SpearPose.WindUp, start, default).Travel.Y < -140);
+        for (int i = 0; i < 100; i++)
+        {
+            float t = SpearPose.Duration * i / 100;
+            var cut = SpearPose.Sample(Gesture.RisingCut, t, default, default);
+            Assert.Equal(0, cut.Travel.Y);
+            Assert.Equal(0, cut.Lift);
+            Assert.Equal(0, cut.RearLift);
+            Assert.Equal(0, cut.Step);
+            var slam = SpearPose.Sample(Gesture.Slam, t, start, default);
+            Assert.True(slam.Tip.Y + slam.Travel.Y <= SpearPose.Ground + .01f);
+            if (t >= SpearPose.Contact && t <= SpearPose.Follow)
+            {
+                Assert.Equal(SpearPose.Ground, slam.Tip.Y, 3);
+                Assert.Equal(0, slam.Travel.Y);
+            }
+        }
     }
 
     [Fact]
