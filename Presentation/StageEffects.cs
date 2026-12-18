@@ -41,8 +41,11 @@ internal static class StageEffects
 		var layer = container.GetNodeOrNull<NStageEffects>(NStageEffects.LayerName);
 		if (layer == null)
 		{
-			layer = new NStageEffects { Name = NStageEffects.LayerName, ZIndex = 2 };
+			// Damage numbers and blocked text share this container. Render behind
+			// the existing children, including the numbers created before this hit.
+			layer = new NStageEffects { Name = NStageEffects.LayerName };
 			container.AddChild(layer);
+			container.MoveChild(layer, 0);
 		}
 		var center = layer.ToLocal(actor.VfxSpawnPosition);
 		Vector2 direction = source.HasValue ? center - layer.ToLocal(source.Value) : Vector2.Zero;

@@ -17,6 +17,7 @@ internal partial class NStageAura : Node2D
 	private readonly Vector2[] _silk = new Vector2[4];
 	private NCreature _actor = null!;
 	private StageInk _ink = null!;
+	private Node2D? _binding;
 	private StageAura _state;
 	private float _time, _accumulated;
 
@@ -66,6 +67,19 @@ internal partial class NStageAura : Node2D
 	private void ReadPowers()
 	{
 		_state = StageAura.Read(_actor.Entity.Powers);
+		if (_state.Chained && _binding == null)
+		{
+			// Let the near side of the chain hang over the creature's feet. The far
+			// side, fire and banners stay behind the silhouette even on wide enemies.
+			_binding = new Node2D { ZIndex = 1 };
+			_binding.Draw += DrawBinding;
+			AddChild(_binding);
+		}
+		if (_binding != null)
+		{
+			_binding.Visible = _state.Chained;
+			_binding.QueueRedraw();
+		}
 		bool active = !_state.Equals(default(StageAura));
 		SetProcess(active);
 		Visible = active && CanShow();
@@ -82,7 +96,11 @@ internal partial class NStageAura : Node2D
 		_time += _accumulated;
 		_accumulated = 0;
 		Visible = CanShow();
-		if (Visible) QueueRedraw();
+		if (Visible)
+		{
+			QueueRedraw();
+			if (_state.Chained) _binding?.QueueRedraw();
+		}
 	}
 
 	public override void _Draw()
@@ -95,7 +113,7 @@ internal partial class NStageAura : Node2D
 		if (_state.General != GeneralForm.None) Standard(foot, _state.General == GeneralForm.Civil);
 		if (_state.Scripts > 0) ScriptSeal(foot);
 		if (_state.Burning > 0) Flames(foot, width);
-		if (_state.Chained) Chain(foot, width);
+		if (_state.Chained) Chain(this, foot, width, false);
 		if (_state.Tinder)
 		{
 			Vector2 wick = StagePlayback.Motion(_actor)?.TipPosition is { } tip
@@ -185,16 +203,31 @@ internal partial class NStageAura : Node2D
 
 	private void Flames(Vector2 foot, float width)
 	{
-		float height = 39 + Mathf.Min(42, _state.Burning * 2f);
-		for (int i = -4; i <= 4; i++)
+		float height = 46 + Mathf.Min(58, _state.Burning * 3f);
+		DrawSetTransform(foot, 0, new(1, .12f));
+		for (int i = 0; i < 4; i++) DrawCircle(Vector2.Zero, width + 23 - i * 9, new(Red, .13f));
+		DrawSetTransform(Vector2.Zero);
+		for (int i = -5; i <= 5; i++)
 		{
-			float wave = Mathf.Sin(_time * 6 + i * 4);
-			Vector2 root = foot + new Vector2(width * .245f * i, 6);
-			Vector2 peak = root + new Vector2(wave * 14, -height * (.79f + wave * .2f));
-			_ink.Taper(root, peak, 21, new(Red, .78f), .29f);
-			_ink.Taper(root, root.Lerp(peak, .59f), 12, new(Gold, .8f), .38f);
+			float phase = _time * 6 + i * 4;
+			float h = height * (.78f + Mathf.Sin(phase) * .22f);
+			Vector2 root = foot + new Vector2((width + 4) * .2f * i, 2);
+			Vector2 point = root;
+			float radius = 19;
+			for (int j = 1; j <= 5; j++)
+			{
+				float t = j * .2f;
+				float curl = Mathf.Sin(phase - t * 5) * 16 + i * 2;
+				Vector2 next = root + new Vector2(curl * t, -h * t);
+				float r = (1 - t) * (23 + 8 * Mathf.Sin(t * 6));
+				_ink.Ribbon(point, next, Vector2.Right * radius, Vector2.Right * r, new(Red, .92f - t * .43f));
+				if (j <= 3)
+					_ink.Ribbon(point, next, Vector2.Right * (4 - j) * 4, Vector2.Right * (3 - j) * 4, new(Gold, .93f));
+				point = next;
+				radius = r;
+			}
 		}
-		Embers(foot, 13, width, height + 50);
+		Embers(foot, 16, width + 14, height + 52);
 	}
 
 	private void Embers(Vector2 center, int count, float width, float height)
@@ -207,18 +240,29 @@ internal partial class NStageAura : Node2D
 		}
 	}
 
-	private void Chain(Vector2 foot, float width)
+	private void DrawBinding()
 	{
-		int links = Mathf.CeilToInt(width / 8);
+		if (_binding == null) return;
+		Vector2 foot = ToLocal(_actor.GetBottomOfHitbox()) + Vector2.Up * 12;
+		float width = Mathf.Clamp(_actor.Visuals.Bounds.Size.X * .55f, 46, 116);
+		Chain(_binding, foot, width, true);
+	}
+
+	private void Chain(Node2D layer, Vector2 foot, float width, bool front)
+	{
+		int links = Mathf.CeilToInt((width + 15) / 10);
 		for (int i = -links; i <= links; i++)
 		{
 			float u = (float)i / links;
-			Vector2 pos = foot + new Vector2((width + 15) * u, -48 + u * u * 39);
-			DrawSetTransform(pos, u * .56f, new(1, i % 2 == 0 ? .67f : .36f));
-			DrawArc(Vector2.Zero, 7, 0, Mathf.Tau, 12, new("1d1b2a"), 6, true);
-			DrawArc(Vector2.Zero, 7, 0, Mathf.Tau, 12, new("b0a6a2"), 3, true);
+			float lift = front ? 18 : -31;
+			Vector2 pos = foot + new Vector2((width + 15) * u, -15 + (1 - u * u) * lift);
+			layer.DrawSetTransform(pos, -u * lift * .02f, new(1, i % 2 == 0 ? .67f : .36f));
+			layer.DrawArc(Vector2.Zero, 7, 0, Mathf.Tau, 12, new("1d1b2a"), 6, true);
+			layer.DrawArc(Vector2.Zero, 7, 0, Mathf.Tau, 12, front ? new("d2c8b8") : new("8b8088"), 2.5f, true);
+			if (front)
+				layer.DrawArc(Vector2.Zero, 7, 3.6f, 5.5f, 5, new(Gold, .5f + .5f * Mathf.Cos(_time * 3 - i)), 1.8f);
 		}
-		DrawSetTransform(Vector2.Zero);
+		layer.DrawSetTransform(Vector2.Zero);
 	}
 }
 
