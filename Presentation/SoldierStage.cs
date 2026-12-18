@@ -330,7 +330,7 @@ internal sealed class SoldierStage
 				pos, new(128, open ? 96 : 86), -.14f, .19f, .64f);
 			return;
 		}
-		if (right ? _pose.Hold < .55f : _pose.Pass > .15f)
+		if (right ? _pose.RightGrip < .55f : _pose.Pass > .15f)
 		{
 			Stamp(Art.Limbs, new(937, 544, 206, 242), pos, new(73, 84), (pos - Project(_body.Elbow(right))).Angle() - Pi / 2, .5f, .59f);
 			return;
@@ -340,8 +340,12 @@ internal sealed class SoldierStage
 		// butt turns towards us. The right thumb points towards the blade.
 		Vector2 direction = Project(_body.Shaft(10)) - Project(_body.Shaft(-10));
 		float angle = direction.Angle();
-		if (angle > Pi / 2) angle -= Pi;
-		if (angle < -Pi / 2) angle += Pi;
+		// Keep the left thumb on the blade side as the guard passes vertical.
+		if (right || _pose.Block == 0)
+		{
+			if (angle > Pi / 2) angle -= Pi;
+			if (angle < -Pi / 2) angle += Pi;
+		}
 		if (right)
 		{
 			// In the foreshortened part of the sweep the forearm runs behind
@@ -352,6 +356,11 @@ internal sealed class SoldierStage
 				Stamp(Art.Limbs, new(531, 961, 205, 201), pos, new Vector2(83, 78) * scale, angle, .5f, .56f);
 			else
 				Stamp(Art.Hands, new(235, 751, 381, 313), pos, new Vector2(90, 78) * scale, angle, .52f, .54f);
+		}
+		else if (_pose.Order > 0 && angle > -.52f)
+		{
+			// Roll the knuckles over the shaft on the outward command.
+			Stamp(Art.Limbs, new(531, 961, 205, 201), pos, new Vector2(83, 78) * scale, angle, .5f, .56f);
 		}
 		else
 		{

@@ -65,7 +65,8 @@ internal partial class NLongtaoMotion : Node2D
 	{
 		_charge = _chainAt = _grace = 0;
 		_thunderHit = 0;
-		_strikeRate = move == Gesture.Slam ? SpearPose.Contact / SpearPose.HeavyContact : 1;
+		_strikeRate = move == Gesture.Slam || move == Gesture.Volley && _pose.Order == 0
+			? SpearPose.Contact / SpearPose.HeavyContact : 1;
 		_advance = 1;
 		_move = move;
 		_start = _pose;
@@ -95,7 +96,7 @@ internal partial class NLongtaoMotion : Node2D
 		_releaseOnAttack = releaseOnAttack;
 	}
 
-	internal void Trigger(string trigger)
+	internal void Trigger(string trigger, bool volley = false)
 	{
 		// BeforeCardPlayed also covers cards that issue no animation command.
 		// Do not restart that wind-up when the vanilla AttackCommand arrives.
@@ -122,7 +123,9 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		else if (_elapsed >= SpearPose.Contact && trigger == "Attack")
 		{
-			bool chaining = _elapsed < SpearPose.Duration;
+			// A shower may finish an entire recovery between projectiles.
+			// Only repeat the order while a ranged card is still in play.
+			bool chaining = _move == Gesture.Volley ? volley : _elapsed < SpearPose.Duration;
 			Gesture next = !chaining ? Gesture.Thrust : _move switch
 			{
 				Gesture.Thrust or Gesture.Dash => Gesture.Sweep,
@@ -181,7 +184,8 @@ internal partial class NLongtaoMotion : Node2D
 			delta = remaining;
 		}
 		bool moving = _elapsed < SpearPose.Duration;
-		float step = (float)delta * StagePlayback.Speed;
+		float speed = StagePlayback.Speed;
+		float step = (float)delta * speed;
 		if (_chainAt > 0)
 		{
 			float sweep = Mathf.Min(step, _chainAt);
@@ -202,7 +206,9 @@ internal partial class NLongtaoMotion : Node2D
 			_elapsed += wind * _strikeRate;
 			step -= wind;
 		}
-		_elapsed += step;
+		// Projectiles keep their flight time in fast mode. Accelerate the
+		// salute, then keep pointing through the impact and short follow-ups.
+		_elapsed += _move == Gesture.Volley ? step / speed : step;
 		// One damage command can wait for a separate hit reaction on each enemy.
 		// Hold at the end of the sweep briefly rather than rewinding on hit two.
 		if (_thunderHit == 2 && _elapsed > SpearPose.Follow && _grace < .18f)
@@ -248,6 +254,11 @@ internal partial class NLongtaoMotion : Node2D
 			DrawWake();
 		if (_move is Gesture.Thrust or Gesture.Dash or Gesture.Slam && _elapsed is > .17f and < .35f)
 			DrawFootfall();
+		if (_move == Gesture.Volley)
+		{
+			DrawOrder();
+			return;
+		}
 		if (_elapsed is < .022f or >= .32f || _move == Gesture.Recoil) return;
 		float alpha = Mathf.Sin((_elapsed - .022f) * Mathf.Pi / .298f);
 		if (_move == Gesture.Slam)
@@ -262,7 +273,7 @@ internal partial class NLongtaoMotion : Node2D
 			_ink.Taper(tail, tip, 21 * speed, new(_light, speed * .86f), .68f);
 			_ink.Taper(tail + new Vector2(-65, 21), tip, 6 * speed, new(Colors.White, speed * .7f));
 		}
-		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Volley or Gesture.Dash or Gesture.RisingCut)
+		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Dash or Gesture.RisingCut)
 		{
 			// Draw behind the weapon. Sample the same curved tip path as the blade.
 			Vector2 prev = tip;
@@ -295,6 +306,23 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		_ink.Spark(tip, 87 * alpha, new(_light, alpha), _elapsed * 4);
 		_ink.Spark(tip, 55 * alpha, new(Colors.White, alpha), _elapsed * 4 + .8f);
+	}
+
+	private void DrawOrder()
+	{
+		if (_elapsed is < .048f or >= .36f) return;
+		// A glint at the salute, then a straight pulse along the line of command.
+		float lift = _start.Order > 0 ? 0 : 1 - Mathf.SmoothStep(0, .05f, Mathf.Abs(_elapsed - SpearPose.WindUp));
+		float send = Mathf.SmoothStep(.149f, SpearPose.Contact, _elapsed);
+		float age = Mathf.Clamp((_elapsed - SpearPose.Contact) / .165f, 0, 1);
+		float flash = send * (1 - age) * (1 - age);
+		Vector2 tip = _pose.Tip;
+		Vector2 dir = (tip - _pose.Shaft(350)).Normalized();
+		Vector2 point = tip + dir * (390 * age);
+		_ink.Taper(tip - dir * 165, point, 16 * flash, new(_light, flash));
+		_ink.Taper(tip - dir * 66, point, 5 * flash, new(Colors.White, flash));
+		_ink.Spark(tip, 54 * lift + 104 * flash, new(_light, lift + flash), dir.Angle());
+		_ink.Spark(tip, 34 * lift + 62 * flash, new(Colors.White, lift + flash), dir.Angle() + .67f);
 	}
 
 	private void DrawParry()

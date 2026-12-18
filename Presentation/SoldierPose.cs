@@ -22,11 +22,11 @@ internal readonly struct SoldierPose
 		_rest = p.Rest;
 		float sweep = p.Sweep;
 		float yaw = Lerp(.64f + 1.91f * p.Turn + 1.18f * p.Palm, .30f - .75f * p.Yaw, sweep);
-		yaw -= .08f * p.Crouch + .285f * p.Block;
+		yaw -= .08f * p.Crouch + .285f * p.Block + .27f * p.Order;
 		// Look into the turn early, then keep the enemy in sight as the
 		// shoulders pass through profile. The neck follows the rotating ribs.
 		float look = .61f + 1.79f * p.Turn + .96f * p.Palm + .115f * Sin(Tau * p.Turn);
-		float headYaw = Lerp(look, 1.21f - .25f * p.Yaw, sweep);
+		float headYaw = Lerp(look, 1.21f - .25f * p.Yaw, sweep) + .63f * p.Order;
 		// Settle on a clean profile throughout the grounded hold.
 		headYaw = Lerp(headYaw, Pi / 2, p.Crouch);
 		headYaw = Clamp(headYaw, yaw - 1.24f, yaw + 1.24f);
@@ -43,15 +43,19 @@ internal readonly struct SoldierPose
 		RightAnkle = new(-74 + p.RearStep, 41 + p.RearLift, 59 + 36 * Sin(Pi * p.RearStep / 406));
 		RightShoulder = Hip + Torso * new Vector3(-107, 166 + breath - 5 * p.Rest, 0);
 		LeftShoulder = Hip + Torso * new Vector3(107, 166 + breath, 0);
+		LeftShoulder += new Vector3(30, 16, -12) * SmoothStep(.8f, 1, p.Order);
 
 		float pitch = SpearPose.Level - p.Spear;
 		pitch += .50f * p.Palm;
-		float yawPole = p.Yaw + high * .66f;
+		float clear = Sin(Pi * p.Block);
+		float yawPole = p.Yaw + high * .66f - .43f * clear;
 		Axis = new(Cos(pitch) * Cos(yawPole), Sin(pitch), Cos(pitch) * Sin(yawPole));
-		Vector3 fore = new(p.Wrist.X - 500, SpearPose.Ground - p.Wrist.Y, Lerp(-55, 161, p.Hold) - 116 * p.Block);
+		float held = p.RightGrip;
+		Vector3 fore = new(p.Wrist.X - 500, SpearPose.Ground - p.Wrist.Y, Lerp(-55, 161, p.Hold) - 68 * p.Block - 78 * p.Order);
 		// Stay outside the breastplate as the butt passes across the belt.
 		fore.X += p.Hold * (1 - p.Pass) * (1 - p.Block) * Max(0, 169 - (fore.X - p.Hip.X)) * .68f;
 		fore.X += 92 * Sin(Pi * p.Hold);
+		fore.Y += 36 * clear;
 		fore.Z += p.Pass * 30 + 48 * Sin(Pi * p.Hold) - 74 * p.Crouch;
 		fore.Z += 46 * Sin(Pi * p.Pass);
 		fore = fore.Lerp(new Vector3(-113, 348, -196), p.Palm);
@@ -60,10 +64,10 @@ internal readonly struct SoldierPose
 		Vector3 radial = new(-Sin(p.Yaw), 0, Cos(p.Yaw));
 		Vector3 wheel = Hip + new Vector3(0, 351 - Hip.Y, 0) + radial * 159 + Axis * 105;
 		fore = fore.Lerp(wheel, sweep);
-		// Slide both hands towards the blade and spread them around the
-		// centre of the pole, leaving a long butt below the rear hand.
-		float slide = 260 * p.Block;
-		Vector3 spacing = Axis * (202 + 104 * p.Block);
+		// In reverse guard the left fist stays low at the ferrule end.
+		// Let the free hand catch the upper half only after the pole clears.
+		float slide = -85 * p.Block;
+		Vector3 spacing = Axis * (202 - 508 * SmoothStep(0, .46f, p.Block));
 		// During the handoff the reach target drives the rear hand.
 		fore += spacing * p.Pass;
 		_leftLink = _rightLink = 133;
@@ -82,6 +86,7 @@ internal readonly struct SoldierPose
 			(RightShoulder, _rightLink) = Raise(RightShoulder, fore - spacing, raise, 36 * high * high);
 		}
 		Vector3 freeRight = RightShoulder + Torso * new Vector3(-19 - 7 * p.Rest, -206 - 39 * p.Rest, 42 - 13 * p.Rest);
+		freeRight += new Vector3(-24, 79, 32) * p.Order;
 		Vector3 cast = RightShoulder + new Vector3(247, 31, 28);
 		Vector3 freeLeft = LeftShoulder + new Vector3(1, -128, -93);
 		for (int i = 0; i < 3; i++)
@@ -89,14 +94,14 @@ internal readonly struct SoldierPose
 			Vector3 reach = fore - LeftShoulder;
 			fore = fore.Lerp(LeftShoulder + reach.LimitLength(2 * _leftLink - 2), 1 - SmoothStep(0, .26f, p.Pass));
 			reach = fore - spacing - RightShoulder;
-			fore = fore.Lerp(RightShoulder + reach.LimitLength(2 * _rightLink - 2) + spacing, p.Hold);
+			fore = fore.Lerp(RightShoulder + reach.LimitLength(2 * _rightLink - 2) + spacing, held);
 		}
 		fore.Y = Max(fore.Y, -Axis.Y * SpearPose.Blade);
 		Grip = fore - Axis * slide;
 		float release = p.Pass;
 		var guidingArm = LeftShoulder + (fore - LeftShoulder).LimitLength(2 * _leftLink - 2);
 		LeftHand = guidingArm.Lerp(freeLeft, release) + new Vector3(108, 0, -91) * Sin(Pi * release);
-		RightHand = freeRight.Lerp(cast, p.Palm).Lerp(fore - spacing, p.Hold);
+		RightHand = freeRight.Lerp(cast, p.Palm).Lerp(fore - spacing, held);
 	}
 
 	private static (Vector3 Shoulder, float Link) Raise(Vector3 joint, Vector3 hand, float amount, float bend)
