@@ -13,9 +13,9 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Audio;
-using Squ.Presentation;
 using Squ.Character;
 using Squ.Combat;
+using Squ.Presentation;
 using Squ.Powers;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
@@ -63,8 +63,7 @@ public sealed class TableFlip : ModCardTemplate
 
 		await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
 			.FromCard(this, cardPlay)
-			.WithAttackerAnim("Attack", StagePlayback.Enabled && Owner.Character is Squ.Character.SunqianCharacter
-				? SpearPose.HeavyContact : Owner.Character.AttackAnimDelay)
+			.WithAttackerAnim("Attack", StagePlayback.HeavyDelay(Owner.Character))
 			.TargetingAllOpponents(combatState)
 			.WithHitFx("vfx/vfx_heavy_blunt")
 			.WithHitVfxSpawnedAtBase()

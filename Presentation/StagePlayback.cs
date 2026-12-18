@@ -4,6 +4,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Saves;
@@ -37,6 +38,9 @@ internal static class StagePlayback
 	internal static bool Effects => Enabled && Detail == StageDetail.Full;
 
 	internal static float Speed => SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 2 : 1;
+
+	internal static float HeavyDelay(CharacterModel character) =>
+		character is SunqianCharacter && Enabled ? SpearPose.HeavyContact : character.AttackAnimDelay;
 
 	internal static NLongtaoMotion? Motion(NCreature? actor) =>
 		actor?.Entity.Player?.Character is SunqianCharacter

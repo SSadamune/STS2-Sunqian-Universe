@@ -90,6 +90,11 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True(far.Depth(627) < -550 && near.Depth(627) > 550);
         Assert.True(side.Tip.X > far.Tip.X + 450 && side.Tip.X > near.Tip.X + 450);
         Assert.True(far.Perspective(627) < 1 && near.Perspective(627) > 1);
+        for (int i = 0; i <= 100; i++)
+        {
+            var pose = SpearPose.Sample(Gesture.Sweep, SpearPose.Duration * i / 100, default, default);
+            Assert.True(pose.Tip.DistanceTo(pose.Shaft(-330)) > 85);
+        }
     }
 
     [Fact]
@@ -123,6 +128,9 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     {
         var start = SpearPose.Charge;
         Assert.True(SpearPose.Sample(Gesture.Slam, SpearPose.WindUp, start, default).Travel.Y < -140);
+        var below = SpearPose.Sample(Gesture.RisingCut, SpearPose.Contact - .01f, default, default);
+        var above = SpearPose.Sample(Gesture.RisingCut, SpearPose.Contact + .01f, default, default);
+        Assert.True(below.Tip.Y - above.Tip.Y > 100);
         for (int i = 0; i < 100; i++)
         {
             float t = SpearPose.Duration * i / 100;
