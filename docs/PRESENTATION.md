@@ -30,3 +30,25 @@
 3. 依次打出打击、防御、剧本、平湖惊雷和星夜打击。检查握枪换手、枪锋轨迹、护盾、群体命中和收招。检查连续自动出牌时角色的脸是否被中央卡牌遮挡。
 4. 分别切换文武关羽，叠加忽近忽远、孙乾宇宙、铁索和灼烧。移除其中一项时其余效果应保留。移除最后一项后检查印环、火焰和锁链是否消失。
 5. 在战斗中切换三档演出，确认当前手牌会同步变化，静态档会恢复原立绘。检查角色死亡、复活和结束战斗。
+
+## 动作图鉴
+
+以下特写由游戏内的龙套立绘与动作代码生成，演示镜头放慢了动作。战斗中的实际位移会随目标距离变化。[打开全部动作的静帧总览](art/stagecraft/poses.jpg)。
+
+| 呼吸待机 | 架枪格挡 | 受击后仰 |
+| :---: | :---: | :---: |
+| ![龙套呼吸待机](art/stagecraft/idle.gif) | ![龙套架枪格挡](art/stagecraft/brace.gif) | ![龙套受击后仰](art/stagecraft/recoil.gif) |
+
+| 踏步突刺 | 双手横扫 | 腾身上挑 |
+| :---: | :---: | :---: |
+| ![龙套踏步突刺](art/stagecraft/thrust.gif) | ![龙套双手横扫](art/stagecraft/sweep.gif) | ![龙套腾身上挑](art/stagecraft/rising-cut.gif) |
+
+| 疾冲突进 | 远程放招 | 抬手施策 |
+| :---: | :---: | :---: |
+| ![龙套疾冲突进](art/stagecraft/dash.gif) | ![龙套远程放招](art/stagecraft/volley.gif) | ![龙套抬手施策](art/stagecraft/invoke.gif) |
+
+| 展卷起势 | 压枪蓄势 | 复起归位 |
+| :---: | :---: | :---: |
+| ![龙套展卷起势](art/stagecraft/flourish.gif) | ![龙套压枪蓄势](art/stagecraft/charge.gif) | ![龙套复起归位](art/stagecraft/rise.gif) |
+
+[蓄能变化](art/stagecraft/charge-states.gif) · [群体雷击](art/stagecraft/thunder.gif) · [文武关羽](art/stagecraft/forms.gif) · [铁索与灼烧](art/stagecraft/chains.gif)
