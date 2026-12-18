@@ -12,7 +12,7 @@ internal partial class NLongtaoMotion : Node2D
 	private Node2D _shadow = null!, _frontLight = null!;
 	private StageInk _ink = null!, _frontInk = null!;
 	private SoldierStage? _stage;
-	private Vector2 _castingHand;
+	private Vector2 _castingHand, _foot;
 	private float _strikeRate = 1, _chainAt, _grace;
 	private int _thunderHit;
 	private Color _original;
@@ -211,6 +211,7 @@ internal partial class NLongtaoMotion : Node2D
 		var body = new SoldierPose(p);
 		_stage!.Update(body, p, _time);
 		_castingHand = SoldierStage.Project(body.RightHand);
+		_foot = SoldierStage.Project((_move == Gesture.Thrust ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
 		_face = SoldierStage.Project(body.Head + body.Skull * new Vector3(0, -85, 141));
 		_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
 			(p.Palm > 0 || _move == Gesture.Slam || _move == Gesture.Sweep);
@@ -227,6 +228,8 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		if (_move == Gesture.Dash && _elapsed < SpearPose.Duration)
 			DrawWake();
+		if (_move is Gesture.Thrust or Gesture.Dash or Gesture.Slam && _elapsed is > .17f and < .35f)
+			DrawFootfall();
 		if (_elapsed is < .022f or >= .32f || _move == Gesture.Recoil) return;
 		float alpha = Mathf.Sin((_elapsed - .022f) * Mathf.Pi / .298f);
 		Vector2 tip = _pose.Tip;
@@ -251,14 +254,16 @@ internal partial class NLongtaoMotion : Node2D
 				float sampleTime = Mathf.Max(0, _elapsed - i * .004f);
 				if (sampleTime < SpearPose.WindUp && _move is Gesture.Thrust or Gesture.RisingCut) break;
 				var p = Sample(sampleTime);
-				Vector2 point = p.Tip + p.Travel - _pose.Travel;
+				var body = new SoldierPose(p);
+				Vector2 blade = SoldierStage.Project(body.Shaft(SpearPose.Blade));
+				Vector2 point = blade + p.Travel - _pose.Travel;
 				float fade = (1 - i / 25f) * Mathf.SmoothStep(0, .055f, sampleTime);
 				Vector2 segment = point - prev;
 				if (segment.LengthSquared() < .01f) continue;
 				if (segment.Dot(direction) < 0) edge = Vector2.Zero;
 				direction = segment;
 				float speed = Mathf.SmoothStep(0, 12, segment.Length());
-				Vector2 next = (p.Tip - p.Shaft(0)).Normalized() * (90 * fade * speed);
+				Vector2 next = (blade - SoldierStage.Project(body.Grip)).Normalized() * (90 * fade * speed);
 				_ink.Ribbon(prev, point, edge, next, new(_light, alpha * .75f * fade));
 				_ink.Ribbon(prev, point, edge * .13f, next * .13f, new(Colors.FloralWhite, alpha * fade));
 				prev = point;
@@ -287,15 +292,18 @@ internal partial class NLongtaoMotion : Node2D
 			float end = Mathf.Min(_elapsed, SpearPose.Follow);
 			float start = Mathf.Max(SpearPose.WindUp, _elapsed - .112f);
 			var prior = Sample(start);
+			var lastBody = new SoldierPose(prior);
 			for (int i = 1; i <= 32; i++)
 			{
 				float t = i / 32f;
 				var next = Sample(Mathf.Lerp(start, end, t));
 				float fade = t * (1 - Mathf.SmoothStep(SpearPose.Follow, SpearPose.Follow + .09f, _elapsed));
-				Vector2 a = prior.Tip + prior.Travel - _pose.Travel;
-				Vector2 b = next.Tip + next.Travel - _pose.Travel;
-				Vector2 edgeA = (prior.Tip - prior.Shaft(455)) * t;
-				Vector2 edgeB = (next.Tip - next.Shaft(455)) * t;
+				var body = new SoldierPose(next);
+				Vector2 a = SoldierStage.Project(lastBody.Shaft(SpearPose.Blade)) + prior.Travel - _pose.Travel;
+				Vector2 b = SoldierStage.Project(body.Shaft(SpearPose.Blade)) + next.Travel - _pose.Travel;
+				Vector2 edgeA = (SoldierStage.Project(lastBody.Shaft(SpearPose.Blade)) - SoldierStage.Project(lastBody.Shaft(455))) * t;
+				Vector2 edgeB = (SoldierStage.Project(body.Shaft(SpearPose.Blade)) - SoldierStage.Project(body.Shaft(455))) * t;
+				lastBody = body;
 				_frontInk.Ribbon(a, b, edgeA, edgeB, new(_light, .55f * fade));
 				_frontInk.Ribbon(a, b, edgeA * .13f, edgeB * .13f, new(Colors.White, fade));
 				_frontInk.Stroke(a - edgeA * .67f, b - edgeB * .67f, 3, 3, new(_light, fade));
@@ -316,6 +324,20 @@ internal partial class NLongtaoMotion : Node2D
 			_frontInk.Taper(point - dir * 85 * (1 - age), point, 12 * (1 - age), new(_light, 1 - age));
 		}
 		_frontInk.Spark(contact, 185 * (1 - age), new(Colors.White, 1 - age), 0);
+	}
+
+	private void DrawFootfall()
+	{
+		float age = (_elapsed - (_move == Gesture.Thrust ? .176f : SpearPose.Contact)) / .15f;
+		if (age <= 0 || age >= 1) return;
+		float radius = Mathf.Sqrt(age);
+		for (int i = 0; i < 8; i++)
+		{
+			float side = i % 2 == 0 ? 1 : -1;
+			var travel = new Vector2(side * (67 + (i * 37) % 91), -9 - (i * 53) % 46);
+			var grit = _foot + travel * radius + Vector2.Down * (age * age * 38);
+			_ink.Taper(grit - travel * (.41f * (1 - age)), grit, (10 - i) * (1 - age), new(_light, .58f * (1 - age)));
+		}
 	}
 
 	private void DrawWake()

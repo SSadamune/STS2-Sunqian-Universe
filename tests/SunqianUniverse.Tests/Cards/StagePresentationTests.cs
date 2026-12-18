@@ -119,6 +119,50 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public void Interruptions_route_the_staff_around_the_head_and_chest()
+    {
+        var moves = Enum.GetValues<Gesture>();
+        foreach (var from in moves)
+        foreach (float time in new[] { SpearPose.Contact, SpearPose.Follow })
+        {
+            var start = SpearPose.Sample(from, time, default, default);
+            foreach (var next in moves)
+            for (int i = 0; i < 20; i++)
+            {
+                var pose = SpearPose.Sample(next, i * .005f, start, default);
+                var body = new SoldierPose(pose);
+                float Distance(Godot.Vector3 point)
+                {
+                    float along = (point - body.Grip).Dot(body.Axis);
+                    return point.DistanceTo(body.Shaft(Math.Clamp(along, -335, SpearPose.Blade)));
+                }
+                Assert.True(Distance(body.Head) >= 158, $"{from} to {next} at {i * 5} ms");
+                Assert.True(Distance(body.Hip + body.Torso.Y * 110) >= 95, $"{from} to {next} at {i * 5} ms");
+            }
+        }
+    }
+
+    [Fact]
+    public void Thunder_rewinds_outside_the_chest_before_taking_off()
+    {
+        var end = SpearPose.Sample(Gesture.Sweep, SpearPose.Follow, default, default);
+        var previous = new SoldierPose(end);
+        for (int i = 1; i <= 40; i++)
+        {
+            var jump = SpearPose.Sample(Gesture.Slam, SpearPose.WindUp * i / 40, end, default);
+            var body = new SoldierPose(jump);
+            var chest = body.Hip + body.Torso.Y * 110;
+            var offset = (body.Grip - chest).Slide(body.Axis);
+            Assert.True(offset.Length() > 120);
+            Assert.True(body.LeftHand.IsEqualApprox(body.Grip));
+            Assert.True(body.RightHand.IsEqualApprox(body.Shaft(-202)));
+            Assert.True(body.Elbow(true).DistanceTo(previous.Elbow(true)) < 45);
+            Assert.True(body.Elbow(false).DistanceTo(previous.Elbow(false)) < 45);
+            previous = body;
+        }
+    }
+
+    [Fact]
     public void Right_hand_takes_the_weapon_and_steps_past_the_planted_left_foot()
     {
         var exchange = SpearPose.Sample(Gesture.Thrust, SpearPose.WindUp, default, default);
@@ -140,6 +184,9 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.Equal(1, hit.Pass);
         Assert.Equal(1, hit.Turn);
         Assert.Equal(0, hit.RearLift);
+        var plant = SpearPose.Sample(Gesture.Thrust, SpearPose.Contact - .015f, default, default);
+        Assert.Equal(0, plant.RearLift);
+        Assert.True(hit.Tip.X - plant.Tip.X > 40);
         foreach (Gesture move in new[] { Gesture.Brace, Gesture.Recoil })
         {
             var guard = SpearPose.Sample(move, SpearPose.Contact, default, default);

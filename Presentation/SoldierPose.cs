@@ -28,7 +28,7 @@ internal readonly struct SoldierPose
 		Head = Neck + new Vector3(79 * p.Lean, 159, 0);
 		Skull = new Basis(Vector3.Back, -.57f * p.Lean) * new Basis(Vector3.Up, headYaw);
 		LeftAnkle = new(54 + p.Step, 41 + p.Lift, -54);
-		RightAnkle = new(-74 + p.RearStep, 41 + p.RearLift, 59 + 36 * Sin(Pi * p.RearStep / 372));
+		RightAnkle = new(-74 + p.RearStep, 41 + p.RearLift, 59 + 36 * Sin(Pi * p.RearStep / 406));
 		RightShoulder = Hip + Torso * new Vector3(-107, 166, 0);
 		LeftShoulder = Hip + Torso * new Vector3(107, 166, 0);
 
@@ -53,7 +53,7 @@ internal readonly struct SoldierPose
 		fore += spacing * p.Pass;
 		Vector3 freeRight = RightShoulder + Torso * new Vector3(-19, -206, 42);
 		Vector3 cast = RightShoulder + new Vector3(247, 31, 28);
-		Vector3 freeLeft = LeftShoulder + new Vector3(-132, -135, -5);
+		Vector3 freeLeft = LeftShoulder + new Vector3(1, -128, -93);
 		for (int i = 0; i < 3; i++)
 		{
 			Vector3 reach = fore - LeftShoulder;
