@@ -15,6 +15,8 @@ using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ;
+using Squ.Combat;
+using Squ.Interop;
 using STS2RitsuLib.Scaffolding.Content;
 
 #nullable enable
@@ -82,27 +84,8 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 			Creature? target,
 			bool runGlobalHooks)
 		{
-			decimal printed = ApplyEnchantment(card, printedValue(card));
-			decimal preview = ApplyEnchantment(card, BaseValue);
-			EnchantedValue = printed;
-
-			if (runGlobalHooks)
-			{
-				preview = Hook.ModifyDamage(
-					card.Owner.RunState,
-					card.CombatState,
-					target,
-					card.Owner.Creature,
-					BaseValue,
-					Props,
-					card,
-					null,
-					ModifyDamageHookType.All,
-					previewMode,
-					out _);
-			}
-
-			PreviewValue = preview;
+			base.UpdateCardPreview(card, previewMode, target, runGlobalHooks);
+			EnchantedValue = ApplyEnchantment(card, printedValue(card));
 		}
 
 		private decimal ApplyEnchantment(CardModel card, decimal value)
@@ -164,7 +147,8 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 		Func<PlayerChoiceContext, PowerModel, decimal, Creature?, CardModel?, Task>? OnPowerAmountChanged,
 		Action Clear,
 		Func<PlayerChoiceContext, CardPlay, Task>? OnCardPlayed = null,
-		Func<PlayerChoiceContext, Task>? OnAttacked = null);
+		Func<PlayerChoiceContext, Task>? OnAttacked = null,
+		Action<decimal>? OnVigorSpent = null);
 
 	protected ChargeCardTemplate(
 		int cost,
@@ -245,7 +229,11 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 			return Task.CompletedTask;
 		}
 
-		return Charge.OnPowerAmountChanged?.Invoke(choiceContext, power, amount, applier, cardSource)
+		var charge = Charge;
+		if (amount < 0 && charge.OnVigorSpent is { } onSpent
+			&& NewsanguoDrunkenMightEffect.IsEffectResource(power, Owner.Creature))
+			onSpent(-amount);
+		return charge.OnPowerAmountChanged?.Invoke(choiceContext, power, amount, applier, cardSource)
 			?? Task.CompletedTask;
 	}
 
@@ -266,7 +254,11 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 			return Task.CompletedTask;
 		}
 
-		return Charge.OnCardPlayed?.Invoke(choiceContext, cardPlay) ?? Task.CompletedTask;
+		var charge = Charge;
+		if (cardPlay.Player == Owner && charge.OnVigorSpent is { } onSpent
+			&& SquVigorSnapshot.GetSpentEnchantmentAmount(cardPlay) is > 0 and var spent)
+			onSpent(spent);
+		return charge.OnCardPlayed?.Invoke(choiceContext, cardPlay) ?? Task.CompletedTask;
 	}
 
 	/// <summary>

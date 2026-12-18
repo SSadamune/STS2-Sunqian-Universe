@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
@@ -12,7 +13,8 @@ namespace Squ.Patches;
 /// <summary>All script records share a scroll-bound folio frame, including hover previews.</summary>
 internal static class ScriptRecordCardFrame
 {
-    internal const string TexturePath = "res://images/ui/script_record_frame.png";
+    private const string TextureName = "images/ui/script_record_frame.png";
+    internal const string TexturePath = "res://" + SquMod.ModId + "/" + TextureName;
     internal const float TitleBandCenterY = -159f;
     internal const float TitleLabelHeight = 36f;
     internal const float ScriptPlaqueScale = 1.08f;
@@ -75,7 +77,7 @@ internal static class ScriptRecordCardFrame
             layout.PlaquePivot = plaque.PivotOffset;
             layout.Applied = true;
         }
-        _texture ??= ResourceLoader.Load<Texture2D>(TexturePath);
+        _texture ??= ModStorage.For(SquMod.ModId).Load<Texture2D>(TextureName);
         frame.Texture = _texture;
         frame.Material = null;
         shadow.Texture = _texture;

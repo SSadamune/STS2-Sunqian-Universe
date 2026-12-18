@@ -61,9 +61,7 @@ internal static class HeadsmanRewardTracker
 			Owner = sourcePower.Owner,
 			SourcePower = sourcePower,
 			EnergySpent = cardPlay.Resources.EnergySpent,
-			ResourceSpend = new AttackResourceSpendTransaction(
-				sourcePower.Owner,
-				cardPlay.Card),
+			ResourceSpend = new AttackResourceSpendTransaction(cardPlay),
 		};
 	}
 
@@ -100,7 +98,7 @@ internal static class HeadsmanRewardTracker
 
 		bool restored = false;
 		// Each refund effect restores its own recorded debit, independently of other refunds.
-		decimal vigorToRestore = track.ResourceSpend.VigorSpent;
+		decimal vigorToRestore = track.ResourceSpend.TotalVigorSpent;
 		if (vigorToRestore > 0m)
 		{
 			await PowerCmd.Apply<VigorPower>(

@@ -84,6 +84,7 @@ public sealed class ScriptCollectionHoverTipTests : SunqianCombatTestSuite
         Assert.DoesNotContain(ModelDb.Card<GuanYuCivilVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "活力");
         Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "力量");
         Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "格挡");
+        Assert.Single(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "能量");
     }
 
     private static void AssertTipsHidden<TCard>(params string[] titles) where TCard : CardModel

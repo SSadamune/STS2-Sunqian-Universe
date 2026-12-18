@@ -293,8 +293,7 @@ public sealed class FamilyOfOriginTests : SunqianCombatTestSuite
         Assert.DoesNotContain(
             all.OfType<HoverTip>(),
             tip => tip.Id.Contains("ENERGY.title", StringComparison.Ordinal)
-                || tip.Id == dexterityTipId
-                || tip.Id.Contains(SquCommonL10n.PlayRateTitleKey, StringComparison.Ordinal));
+                || tip.Id == dexterityTipId);
     }
 
     private static void AssertPage(FamilyOfOrigin evt, string page, int optionCount)

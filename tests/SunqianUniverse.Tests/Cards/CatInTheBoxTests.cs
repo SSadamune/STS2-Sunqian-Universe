@@ -48,8 +48,9 @@ public sealed class CatInTheBoxTests : SunqianCombatTestSuite
         await ApplyPower<SlipperyPower>(enemy, 1);
 
         Assert.Equal(21, SquDoomKillThreshold.GetEffectiveGreenHp(enemy));
-        Assert.Equal(4, Assert.IsType<PoisonPower>(
-            enemy.GetPower<PoisonPower>()).CalculateTotalDamageNextTurn());
+        var poison = Assert.IsType<PoisonPower>(enemy.GetPower<PoisonPower>());
+        Assert.Equal(4, poison.Amount);
+        Assert.Equal(0, poison.CalculateTotalDamageNextTurn());
 
         await Play(Upgrade(await AddToHand<CatInTheBox>()), enemy);
 

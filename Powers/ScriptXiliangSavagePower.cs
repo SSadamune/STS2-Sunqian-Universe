@@ -153,7 +153,9 @@ public sealed class ScriptXiliangSavagePower : ScriptPowerTemplate
 				? carriedVigorBonus
 				: inheritedVigorBonus;
 		snapshot.HasSeenPoweredAttack = true;
-		decimal retainedBonus = retainedVigorBonus + drunkenMightBonus;
+		decimal enchantedBonus = SquVigorSnapshot.ApplyBonusPercentage(
+			Owner, card, SquVigorSnapshot.GetEnchantmentAmount(card));
+		decimal retainedBonus = retainedVigorBonus + drunkenMightBonus + enchantedBonus;
 
 		if (retainedBonus <= 0m || !snapshot.RetainedDamageVars.Add(damageVarName))
 		{

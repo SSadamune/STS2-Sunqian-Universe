@@ -16,6 +16,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Localization;
 using Squ.Audio;
+using Squ.Combat;
 using Squ.Interop;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
@@ -57,8 +58,8 @@ public sealed class CrossTheRiverPower : ModPowerTemplate
 	{
 		if (command.Attacker == Owner
 			&& command.DamageProps.IsPoweredAttack()
-			&& command.ModelSource is CardModel { Type: CardType.Attack }
-			&& GetDamageModifier() != 0m)
+			&& command.ModelSource is CardModel { Type: CardType.Attack } card
+			&& GetDamageModifier(card) != 0m)
 		{
 			SquSfx.PlayRandom(CombatState?.RunState, SquSfx.CrossTheRiverTriggerEvents);
 		}
@@ -81,14 +82,12 @@ public sealed class CrossTheRiverPower : ModPowerTemplate
 			return 0m;
 		}
 
-		return GetDamageModifier();
+		return GetDamageModifier(card);
 	}
 
-	private decimal GetDamageModifier() =>
-		GetVigorAmount() + GetStrengthAmount() + NewsanguoDrunkenMightEffect.GetAmount(Owner);
-
-	private decimal GetVigorAmount() =>
-		Owner.GetPower<VigorPower>()?.Amount ?? 0m;
+	private decimal GetDamageModifier(CardModel card) =>
+		SquVigorSnapshot.GetAmount(Owner) + SquVigorSnapshot.GetEnchantmentAmount(card)
+			+ GetStrengthAmount() + NewsanguoDrunkenMightEffect.GetAmount(Owner);
 
 	private decimal GetStrengthAmount() =>
 		Owner.GetPower<StrengthPower>()?.Amount ?? 0m;

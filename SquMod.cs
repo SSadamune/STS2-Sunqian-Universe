@@ -100,7 +100,6 @@ public static class SquMod
 			.TouchOfOrobasRefinement<BoxLunchRelic, AbundantBoxLunchRelic>()
 			.Apply();
 
-		CardDrawPlayRateTracker.Initialize();
 		CardResolutionTracker.Initialize();
 		HeadsmanRewardTracker.Initialize();
 		AllInResolutionTracker.Initialize();

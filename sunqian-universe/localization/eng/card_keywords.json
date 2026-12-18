@@ -48,7 +48,7 @@
   "SUNQIAN_UNIVERSE_KEYWORD_SUPREME_GENERAL.description": "While a card with [gold]Supreme General[/gold] is resolving, other Attack cards it automatically plays are treated as having received its [gold]Vigor[/gold] bonus.",
   "SUNQIAN_UNIVERSE_KEYWORD_SUPREME_GENERAL.descriptionWithDrunkenMight": "While a card with [gold]Supreme General[/gold] is resolving, other Attack cards it automatically plays are treated as having received its [gold]Vigor[/gold]{DrunkenMightOr} bonus.",
   "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.title": "Family",
-  "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.description": "When its [gold]play rate[/gold] is needed, this card's [gold]play rate[/gold] is treated as [blue]100%[/blue].",
+  "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.description": "Removing this card from your Deck strengthens the relic [gold]Let's Pretend I Never Had These![/gold].",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.title": "Material Reuse",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.description": "If this Script is already in your [gold]Script Collection[/gold], playing its corresponding Script card again upgrades this Script.",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.cardHover": "If this Script is already in your [gold]Script Collection[/gold], playing [gold]{SourceCardName}[/gold] again [gold]upgrades[/gold] this Script."

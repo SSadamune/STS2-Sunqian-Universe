@@ -1,6 +1,7 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
@@ -55,24 +56,31 @@ public sealed class LoyaltyOverKinTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task Higher_rate_exhaust_still_pays_out_for_celebrate_mourning_pulled_to_hand()
+    public async Task Preview_and_play_choose_quest_then_ancient_over_rare_and_basic()
     {
         await CardPileCmd.Add(PileType.Draw.GetPile(Player).Cards.ToArray(), PileType.Discard);
-        CutePet higherRate = await AddCardToPile<CutePet>(PileType.Draw);
-        CelebrateMourning celebrate = await AddCardToPile<CelebrateMourning>(PileType.Draw);
-        int hp = EnemyAt(0).CurrentHp;
+        var basic = await AddCardToPile<StrikeIronclad>(PileType.Draw);
+        var rare = await AddCardToPile<CelebrateMourning>(PileType.Draw);
+        var ancient = await AddCardToPile<LinkToHeaven>(PileType.Draw);
+        var quest = await AddCardToPile<CutePet>(PileType.Draw);
+        var card = await AddToHand<LoyaltyOverKin>();
 
-        await Play(await AddToHand<LoyaltyOverKin>(), EnemyAt(0));
+        Assert.Collection(card.HoverTips.OfType<CardHoverTip>(),
+            tip => Assert.Same(quest, tip.Card),
+            tip => Assert.Same(ancient, tip.Card));
+        string priority = new LocString("cards", card.Id.Entry + ".exhaustPriority").GetFormattedText();
+        Assert.Contains(card.HoverTips.OfType<HoverTip>(), tip =>
+            tip.Id.EndsWith(".targetCards", StringComparison.Ordinal)
+            && tip.Description.StartsWith(priority + "\n", StringComparison.Ordinal)
+            && tip.Description.Contains(quest.Title, StringComparison.Ordinal)
+            && tip.Description.Contains(ancient.Title, StringComparison.Ordinal));
 
-        AssertInPile(higherRate, PileType.Exhaust);
-        AssertInPile(celebrate, PileType.Hand);
-        int expectedDamage = LoyaltyOverKin.DamageAmount
-            + (LoyaltyOverKin.DamageAmount + LoyaltyOverKin.BaseStrength)
-            + (LoyaltyOverKin.DamageAmount + LoyaltyOverKin.BaseStrength * 2);
-        Assert.Equal(hp - expectedDamage, EnemyAt(0).CurrentHp);
-        CardTestAssertions.AssertPowerAmount<StrengthPower>(
-            Player.Creature,
-            LoyaltyOverKin.BaseStrength * 2);
+        await Play(card, EnemyAt(0));
+
+        AssertInPile(quest, PileType.Exhaust);
+        AssertInPile(ancient, PileType.Exhaust);
+        AssertInPile(rare, PileType.Draw);
+        AssertInPile(basic, PileType.Draw);
     }
 
     [Fact]

@@ -21,6 +21,7 @@ public sealed class GuanYuMartialVer : MaterialReuseScriptRecordCardTemplate<Gua
         new HoverTip(SquCommonL10n.AnnotationTitle(), new LocString("cards", Id.Entry + ".annotation")),
         HoverTipFactory.FromPower<StrengthPower>(),
         HoverTipFactory.Static(StaticHoverTip.Block),
+        HoverTipFactory.ForEnergy(this),
     ];
     public override CardAssetProfile AssetProfile => new(PortraitPath: "res://images/cards/GuanDiForm.png");
 }

@@ -3,7 +3,17 @@
 本目录使用 [TestTheSpire](https://github.com/shadowversebydmod/TestTheSpire)
 以 headless 模式启动 Slay the Spire 2，并在真实战斗中执行 xUnit 断言。
 
-## 0.114 适配状态
+## 0.115.0 定向验证
+
+本机使用游戏 0.115.0、RitsuLib 0.6.19 和 TestTheSpire 0.1.8。RitsuLib 的启动日志显示
+`Host=v0.115.0; runtime=0.114.0`。普通模式验证了穿透伤害、全体攻击预览、毒与灼烧
+的基础预览，以及从导出 PCK 加载剧本牌框和特效场景。
+
+DefenseAwareDebuffPreview v0.1.3 已适配 115 的六参生命损失钩子。本机安装该版本后，
+独立联动组 9 项全部通过，覆盖毒与灼烧的触发顺序、连续命中间共享防御、
+玩家和召唤物的预览时机，以及预览前后的战斗状态一致性。
+
+## 0.114 验证记录
 
 使用游戏 0.114.0 和 RitsuLib 0.6.16 验证了构建与 `-ListOnly` 启动，可发现
 601 个常规用例。孙乾宇宙初始化未报告 Harmony 补丁挂载失败。
@@ -42,7 +52,7 @@ TestTheSpire 0.1.8 已适配 `RunState.CreateForTest` 的新签名。在 Windows
 .\tests\run-tests.ps1 -DefenseAwareDebuffPreviewTests -Filter DefenseAwareDebuffPreview
 ```
 
-该模式要求游戏的 `mods/DefenseAwareDebuffPreview` 中已安装 v0.1.2，
+在游戏 0.115.0 上，该模式要求 `mods/DefenseAwareDebuffPreview` 中已安装适配版 v0.1.3，
 并通过 `Sts2RequiredModIds` 将它真正加入 TestTheSpire 载荷。普通模式不会加载它，
 因此两种模式分别覆盖可选模组缺失时的基础色块和存在时的防御感知色块。
 

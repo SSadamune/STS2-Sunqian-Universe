@@ -53,7 +53,8 @@ public sealed class WorkLifeBalance : ChargeCardTemplate
 
 	protected override ChargeHooks Charge => new(
 		OnRetained: null,
-		OnPowerAmountChanged: GainBlockFromSpentVigor,
+		OnPowerAmountChanged: null,
+		OnVigorSpent: GainBlockFromSpentVigor,
 		Clear: ResetBlockUntilPlayed);
 
 	public override CardAssetProfile AssetProfile => new(
@@ -81,21 +82,10 @@ public sealed class WorkLifeBalance : ChargeCardTemplate
 		DynamicVars.Repeat.UpgradeValueBy(UpgradedRepeat - CanonicalRepeat);
 	}
 
-	private Task GainBlockFromSpentVigor(
-		PlayerChoiceContext choiceContext,
-		PowerModel power,
-		decimal amount,
-		Creature? applier,
-		CardModel? cardSource)
+	private void GainBlockFromSpentVigor(decimal amount)
 	{
-		if (!NewsanguoDrunkenMightEffect.IsEffectResource(power, Owner.Creature) || amount >= 0m)
-		{
-			return Task.CompletedTask;
-		}
-
-		DynamicVars.Block.BaseValue += -amount;
+		DynamicVars.Block.BaseValue += amount;
 		RefreshCardVisuals();
-		return Task.CompletedTask;
 	}
 
 	private void ResetBlockUntilPlayed()

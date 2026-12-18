@@ -145,7 +145,7 @@ public sealed class MusouAttack : ModCardTemplate
 	private sealed class DexterityScaledDamageVar : DamageVar
 	{
 		public DexterityScaledDamageVar(decimal baseValue)
-			: base(baseValue, ValueProp.Move)
+			: base(baseValue, ValueProp.Move | ValueProp.IsAoe)
 		{
 		}
 
@@ -171,7 +171,7 @@ public sealed class MusouAttack : ModCardTemplate
 				Hook.ModifyDamage(
 					card.Owner.RunState,
 					combatState,
-					target,
+					null, // AoE preview uses only attacker-side modifiers.
 					card.Owner.Creature,
 					amount,
 					Props,

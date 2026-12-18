@@ -48,7 +48,7 @@
   "SUNQIAN_UNIVERSE_KEYWORD_SUPREME_GENERAL.description": "在具有[gold]上将军[/gold]牌的结算过程中，被自动打出的其它攻击牌视为具有[gold]上将军[/gold]的[gold]活力[/gold]加成。",
   "SUNQIAN_UNIVERSE_KEYWORD_SUPREME_GENERAL.descriptionWithDrunkenMight": "在具有[gold]上将军[/gold]牌的结算过程中，被自动打出的其它攻击牌视为具有[gold]上将军[/gold]的[gold]活力[/gold]{DrunkenMightOr}加成。",
   "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.title": "家人",
-  "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.description": "当需要计算[gold]打出率[/gold]时，这张牌的[gold]打出率[/gold]视为[blue]100%[/blue]。",
+  "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.description": "从卡组中移除此牌后，提升遗物[gold]就当我从来没有这些！[/gold]的效果。",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.title": "素材复用",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.description": "如果[gold]剧本集[/gold]中已有此剧本，当你再次打出能激活此剧本的牌时，会将此剧本[gold]升级[/gold]。",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.cardHover": "如果[gold]剧本集[/gold]中已有此剧本，当你再次打出[gold]{SourceCardName}[/gold]时，会将此剧本[gold]升级[/gold]。"
