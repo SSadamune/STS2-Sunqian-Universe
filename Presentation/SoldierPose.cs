@@ -22,11 +22,13 @@ internal readonly struct SoldierPose
 		_rest = p.Rest;
 		float sweep = p.Sweep;
 		float yaw = Lerp(.64f + 1.91f * p.Turn + 1.18f * p.Palm, .30f - .75f * p.Yaw, sweep);
+		float command = SmoothStep(.4f, 1, p.Order);
 		yaw -= .08f * p.Crouch + .285f * p.Block + .27f * p.Order;
+		yaw += command * (.47f - .40f * p.Yaw);
 		// Look into the turn early, then keep the enemy in sight as the
 		// shoulders pass through profile. The neck follows the rotating ribs.
 		float look = .61f + 1.79f * p.Turn + .96f * p.Palm + .115f * Sin(Tau * p.Turn);
-		float headYaw = Lerp(look, 1.21f - .25f * p.Yaw, sweep) + .63f * p.Order;
+		float headYaw = Lerp(look, 1.21f - .25f * p.Yaw, sweep) + .73f * p.Order;
 		// Settle on a clean profile throughout the grounded hold.
 		headYaw = Lerp(headYaw, Pi / 2, p.Crouch);
 		headYaw = Clamp(headYaw, yaw - 1.24f, yaw + 1.24f);
@@ -43,7 +45,7 @@ internal readonly struct SoldierPose
 		RightAnkle = new(-74 + p.RearStep, 41 + p.RearLift, 59 + 36 * Sin(Pi * p.RearStep / 406));
 		RightShoulder = Hip + Torso * new Vector3(-107, 166 + breath - 5 * p.Rest, 0);
 		LeftShoulder = Hip + Torso * new Vector3(107, 166 + breath, 0);
-		LeftShoulder += new Vector3(30, 16, -12) * SmoothStep(.8f, 1, p.Order);
+		LeftShoulder += new Vector3(30, 16, -12) * (command * (1 - SmoothStep(.4f, 1.6f, p.Yaw)));
 
 		float pitch = SpearPose.Level - p.Spear;
 		pitch += .50f * p.Palm;
@@ -51,7 +53,10 @@ internal readonly struct SoldierPose
 		float yawPole = p.Yaw + high * .66f - .43f * clear;
 		Axis = new(Cos(pitch) * Cos(yawPole), Sin(pitch), Cos(pitch) * Sin(yawPole));
 		float held = p.RightGrip;
-		Vector3 fore = new(p.Wrist.X - 500, SpearPose.Ground - p.Wrist.Y, Lerp(-55, 161, p.Hold) - 68 * p.Block - 78 * p.Order);
+		Vector3 fore = new(p.Wrist.X - 500, SpearPose.Ground - p.Wrist.Y, Lerp(-55, 161, p.Hold) - 68 * p.Block);
+		// Fold across the breastplate towards the near side. Lead the
+		// reverse sweep with the shoulder, then open the elbow into depth.
+		fore.Z += command * (5 + 245 * Sin(.9f * p.Yaw + .14f));
 		// Stay outside the breastplate as the butt passes across the belt.
 		fore.X += p.Hold * (1 - p.Pass) * (1 - p.Block) * Max(0, 169 - (fore.X - p.Hip.X)) * .68f;
 		fore.X += 92 * Sin(Pi * p.Hold);
@@ -66,7 +71,7 @@ internal readonly struct SoldierPose
 		fore = fore.Lerp(wheel, sweep);
 		// In reverse guard the left fist stays low at the ferrule end.
 		// Let the free hand catch the upper half only after the pole clears.
-		float slide = -85 * p.Block;
+		float slide = -85 * p.Block - 262 * command;
 		Vector3 spacing = Axis * (202 - 508 * SmoothStep(0, .46f, p.Block));
 		// During the handoff the reach target drives the rear hand.
 		fore += spacing * p.Pass;

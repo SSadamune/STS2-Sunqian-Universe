@@ -65,7 +65,7 @@ internal partial class NLongtaoMotion : Node2D
 	{
 		_charge = _chainAt = _grace = 0;
 		_thunderHit = 0;
-		_strikeRate = move == Gesture.Slam || move == Gesture.Volley && _pose.Order == 0
+		_strikeRate = move == Gesture.Slam || move == Gesture.Volley && !_pose.CanRepeatOrder
 			? SpearPose.Contact / SpearPose.HeavyContact : 1;
 		_advance = 1;
 		_move = move;
@@ -238,7 +238,7 @@ internal partial class NLongtaoMotion : Node2D
 		_foot = SoldierStage.Project((_move == Gesture.Thrust ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
 		_face = SoldierStage.Project(body.Head + body.Skull * new Vector3(0, -85, 141));
 		_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
-			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Brace or Gesture.Recoil);
+			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Volley or Gesture.Brace or Gesture.Recoil);
 		if (_frontLight.Visible) _frontLight.QueueRedraw();
 	}
 
@@ -311,10 +311,10 @@ internal partial class NLongtaoMotion : Node2D
 	private void DrawOrder()
 	{
 		if (_elapsed is < .048f or >= .36f) return;
-		// A glint at the salute, then a straight pulse along the line of command.
-		float lift = _start.Order > 0 ? 0 : 1 - Mathf.SmoothStep(0, .05f, Mathf.Abs(_elapsed - SpearPose.WindUp));
-		float send = Mathf.SmoothStep(.149f, SpearPose.Contact, _elapsed);
-		float age = Mathf.Clamp((_elapsed - SpearPose.Contact) / .165f, 0, 1);
+		// The glint returns as the blade recedes on the far side of the arc.
+		float lift = _start.CanRepeatOrder ? 0 : 1 - Mathf.SmoothStep(0, .037f, Mathf.Abs(_elapsed - SpearPose.Salute));
+		float send = Mathf.SmoothStep(SpearPose.Contact, .25f, _elapsed);
+		float age = Mathf.Clamp((_elapsed - .25f) / .11f, 0, 1);
 		float flash = send * (1 - age) * (1 - age);
 		Vector2 tip = _pose.Tip;
 		Vector2 dir = (tip - _pose.Shaft(350)).Normalized();
@@ -360,11 +360,13 @@ internal partial class NLongtaoMotion : Node2D
 			for (int i = 0; i < 3; i++)
 				_frontInk.Arc(center, 68 * strength, _time * 6 + i * 2.094f, 1.71f, 7, new(_light, strength));
 		}
-		if (_move == Gesture.Sweep && _elapsed >= SpearPose.WindUp && _elapsed < SpearPose.Follow + .09f)
+		bool order = _move == Gesture.Volley;
+		float begin = order && !_start.CanRepeatOrder ? SpearPose.AcrossChest : SpearPose.WindUp;
+		if ((_move == Gesture.Sweep || order) && _elapsed >= begin && _elapsed < SpearPose.Follow + .09f)
 		{
 			// A ribbon swept out by a radial interval of the blade in the XZ plane.
 			float end = Mathf.Min(_elapsed, SpearPose.Follow);
-			float start = Mathf.Max(SpearPose.WindUp, _elapsed - .112f);
+			float start = Mathf.Max(begin, _elapsed - (order ? .065f : .112f));
 			var prior = Sample(start);
 			var lastBody = new SoldierPose(prior);
 			for (int i = 1; i <= 32; i++)

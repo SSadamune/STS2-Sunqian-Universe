@@ -53,7 +53,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		}
 		// Return to a single upright grip between opposite sides of the
 		// body or when the right hand must change ends of the haft.
-		if ((a.Palm > 0 || a.Order > 0) && b.Hold > 0 || (b.Palm > 0 || b.Order > 0) && a.Hold > 0 ||
+		if (a.Order > 0 && b.Order == 0 || a.Palm > 0 && b.Hold > 0 || (b.Palm > 0 || b.Order > 0) && a.Hold > 0 ||
 			(a.Block > 0) != (b.Block > 0) && a.Hold > 0 && b.Hold > 0)
 		{
 			var ready = Blend(a, b, .5f) with
@@ -82,6 +82,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	internal const float Blade = 627;
 	internal const float Ground = 969;
 	internal float RightGrip => Block > 0 ? Mathf.SmoothStep(.38f, .92f, Block) : Hold;
+	internal bool CanRepeatOrder => Order >= .4f;
 	internal Vector2 Wrist => new Vector2(684, 638) + Reach;
 	internal Vector2 Shaft(float s) => SoldierStage.Project(new SoldierPose(this).Shaft(s));
 	internal Vector2 Tip => Shaft(Blade);
@@ -118,9 +119,9 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			Gesture.Slam => (new SpearPose(new(8, -9), -.445f, new(-52, -180), Level - 2.89f, 103, new(0, -211), 112, 1,
 					Turn: .54f, RearLift: 34, Overhead: 1),
 				Land, Land with { Hip = new(121, 158), Lean = 1.15f }),
-			Gesture.Volley => (new SpearPose(new(-14, -18), -.072f, new(51, -314), .18f, 0, Order: .4f),
-				new SpearPose(new(16, -8), .046f, new(209, -174), 1.34f, 0, Order: 1),
-				new SpearPose(new(12, -10), .023f, new(196, -161), 1.27f, 0, Order: 1)),
+			Gesture.Volley => (new SpearPose(new(-11, -9), -.072f, new(51, -307), .18f, 0, Order: .4f),
+				new SpearPose(new(16, 2), .046f, new(151, -91), Level, 0, Yaw: .31f, Order: 1),
+				new SpearPose(new(16, 5), .07f, new(97, -91), Level, 0, Yaw: -.94f, Order: 1)),
 			Gesture.Brace => (Guard, Guard with { Hip = new(14, 52), Lean = .084f, Reach = new(119, 62), Spear = -1.09f },
 				Guard with { Hip = new(5, 55), Lean = .056f, Reach = new(103, 71), Spear = -1.11f }),
 			Gesture.Recoil => (Guard, Guard with { Hip = new(-53, 51), Lean = -.32f, Reach = new(-5, 92), Spear = -1.17f },
@@ -141,17 +142,23 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		{
 			// An immediate second shot can draw straight back from the
 			// previous order without saluting again.
-			bool repeat = start.Order > 0;
-			float retract = repeat ? 0 : WindUp;
-			float send = repeat ? WindUp : .141f;
-			var chamber = new SpearPose(new(-21, -6), -.095f, new(-53, -143), .62f, 0,
-				wind.Travel, Yaw: .95f, Order: .78f);
-			if (seconds < retract) return Mix(start, wind, Ease(seconds / WindUp));
-			if (seconds < send) return Blend(repeat ? start : wind, chamber, Mathf.SmoothStep(retract, send, seconds));
+			bool repeat = start.CanRepeatOrder;
+			float retract = repeat ? 0 : Salute;
+			float send = repeat ? WindUp : AcrossChest;
+			var chamber = new SpearPose(new(-15, 4), -.052f, new(-212, -91), Level, 0,
+				wind.Travel, Yaw: 1.84f, Order: 1);
+			if (seconds < retract) return Mix(start, wind, Ease(seconds / Salute));
+			if (seconds < send)
+			{
+				float draw = (seconds - retract) / (send - retract);
+				var pull = Blend(repeat ? start : wind, chamber, Ease(draw));
+				float arc = Mathf.Sin(Mathf.Pi * draw);
+				return pull with { Reach = pull.Reach + new Vector2(120, 0) * (arc * arc) };
+			}
 			float extend = (seconds - send) / (Contact - send);
 			return Blend(chamber, hit, Ease(extend)) with
 			{
-				Spear = Mathf.Lerp(chamber.Spear, hit.Spear, Ease(extend * 1.32f))
+				Yaw = Mathf.Lerp(chamber.Yaw, hit.Yaw, extend * extend * (2 - extend))
 			};
 		}
 		if (seconds < WindUp)
@@ -256,6 +263,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			// Keep angular velocity through impact. Only the end of the arc brakes.
 			float progress = move switch
 			{
+				Gesture.Volley => t * (2 - t),
 				Gesture.Slam => 1 - (1 - t) * (1 - t) * (1 - t),
 				Gesture.Sweep => t * (.96f + t * (1.08f - 1.04f * t)),
 				Gesture.RisingCut => t * (1.06f + t * (.88f - .94f * t)),
@@ -310,6 +318,8 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	}
 
 	internal const float WindUp = .098f;
+	internal const float Salute = .076f;
+	internal const float AcrossChest = .136f;
 	internal const float Contact = .195f;
 	internal const float HeavyContact = .36f;
 	internal const float Follow = .29f;
