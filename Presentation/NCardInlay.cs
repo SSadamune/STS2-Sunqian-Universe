@@ -97,7 +97,7 @@ internal partial class NCardInlay : Node2D
 	public override void _Draw()
 	{
 		if (!_border) return;
-		// Only ornament the bevel. State changes are confined to the portrait.
+		// The same meander is decorative across all states.
 		Vector2[] edge = [new(139, -128), new(139, 155), new(133, 161), new(133, 186),
 			new(125, 194), new(0, 194)];
 		Vector2[] corner = [new(139, 165), new(139, 191), new(130, 200), new(96, 200),
