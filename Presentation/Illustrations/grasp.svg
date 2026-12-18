@@ -18,10 +18,10 @@
 </g>
 <g transform="translate(96)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
   <path d="M49 55 L82 51 Q86 64 72 70 L53 70Z"/>
-  <path d="M18 64 L14 43 Q11 22 28 25 Q33 13 45 19 Q52 10 62 18 Q79 15 81 34 L78 52 L71 72 Q63 86 36 81 Q21 78 18 64Z"/>
-  <path fill="#a46d50" stroke="none" d="M16 33 Q22 46 31 39 Q39 43 47 36 Q56 41 63 32 Q72 37 79 30 L76 46 Q69 45 63 42 Q57 51 48 46 Q42 54 31 48 Q24 54 20 49Z"/>
+  <path d="M18 65 Q12 45 15 34 Q17 25 29 25 Q35 17 45 20 Q54 14 63 19 Q80 18 81 36 L80 54 Q75 78 59 81 Q24 86 18 65Z"/>
+  <path fill="#a46d50" stroke="none" d="M18 31 Q23 36 30 30 Q37 34 46 27 Q54 31 63 25 Q73 30 78 25 L79 31 Q71 35 63 31 Q56 36 46 33 Q38 40 30 36 Q24 41 17 37Z"/>
   <path fill="#875738" stroke="none" d="M19 51 Q30 75 70 69 Q58 86 31 77 Q22 73 19 51Z"/>
-  <path fill="none" stroke="#513329" stroke-width="3.6" d="M29 25 Q29 38 32 48 M45 20 Q44 30 48 45 M62 18 Q62 29 64 41"/>
+  <path fill="none" stroke="#754832" stroke-width="3" d="M29 25 L30 32 M45 20 L46 29 M63 19 L63 26"/>
 </g>
 <!-- Longitudinal grips. Both are LEFT hands. The palm shows the thumb
      above the shaft; the back shows its tip underneath. -->

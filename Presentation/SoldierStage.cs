@@ -114,11 +114,11 @@ internal sealed class SoldierStage
 
 	private void Draw()
 	{
-		float back = SmoothStep(1.62f, 2.23f, Yaw(_body.Torso));
+		float back = SmoothStep(1.62f, 2.23f, Yaw(_body.Torso)) * (1 - _pose.FollowThrough);
 		bool rightNear = _body.RightShoulder.Z >= _body.LeftShoulder.Z;
 		bool farPole = _body.Grip.Z < -10 && _pose.Hold < .3f;
-		// The command travels across the chest, then behind the silhouette.
-		// The butt clears the cape before the wrist passes the far shoulder.
+		// The command points past the far shoulder. The cut crosses
+		// the chest first, then wraps around the far hip.
 		bool behindCape = farPole && (_pose.Order > 0 || _pose.Cut > 0);
 		bool hideButt = _pose.Pass > .54f;
 		if (behindCape) Pole();
@@ -335,7 +335,7 @@ internal sealed class SoldierStage
 		float back = SmoothStep(1.58f, 2.37f, Yaw(_body.Torso));
 		float lift = Max(0, _pose.Lean) * 193 + .62f * lag.Length() + 95 * _pose.Pass + 144 * _pose.Crouch
 			+ 119 * _pose.Cut * SmoothStep(65, 248, _pose.Step);
-		var end = root + new Vector2(-88 - lift + 13 * Sin(_time * 2.6f), 389 - lift * .73f);
+		var end = root + new Vector2(-88 - lift + 13 * Sin(_time * 2.6f), 389 - lift * .73f - 113 * _pose.FollowThrough);
 		end += new Vector2(lag.X * .58f, lag.Y * .37f);
 		Cloth(new(425, 812, 416, 421), root, end, 300 + back * 61 - 72 * _pose.Crouch, 1, 0, -12, opacity);
 	}
@@ -534,7 +534,9 @@ internal sealed class SoldierStage
 		var grip = GripAt(_body, right);
 		var axis = grip.Axis;
 		float side = Vector2.FromAngle(wrist).Cross(axis);
-		float planted = grip.Cel == Grasp.Palm ? SmoothStep(.95f, .998f, -side) * _pose.Rest : 0;
+		// Keep the fingers wrapped around the vertical haft during the stamp.
+		float rest = _pose.Rest * (1 - SmoothStep(0, .35f, _pose.Plant));
+		float planted = grip.Cel == Grasp.Palm ? SmoothStep(.95f, .998f, -side) * rest : 0;
 		if (planted < 1)
 		{
 			_canvas.DrawSetTransformMatrix(GraspFrame(pos, axis, scale, grip.Mirror));

@@ -65,7 +65,7 @@ internal partial class NLongtaoMotion : Node2D
 	{
 		_charge = _chainAt = _grace = 0;
 		_thunderHit = 0;
-		_strikeRate = move == Gesture.Slam || move == Gesture.Volley && !_pose.CanRepeatOrder
+		_strikeRate = move is Gesture.Slam or Gesture.Flourish || move == Gesture.Volley && !_pose.CanRepeatOrder
 			? SpearPose.Contact / SpearPose.HeavyContact : 1;
 		_advance = 1;
 		_move = move;
@@ -232,7 +232,7 @@ internal partial class NLongtaoMotion : Node2D
 		_foot = SoldierStage.Project((_move == Gesture.Thrust ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
 		_face = SoldierStage.Project(body.Head + body.Skull * new Vector3(0, -85, 141));
 		_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
-			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Volley or Gesture.Brace or Gesture.Recoil);
+			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Volley or Gesture.Brace or Gesture.Recoil or Gesture.Flourish);
 		if (_frontLight.Visible) _frontLight.QueueRedraw();
 	}
 
@@ -253,7 +253,7 @@ internal partial class NLongtaoMotion : Node2D
 			DrawOrder();
 			return;
 		}
-		if (_elapsed is < .022f or >= .32f || _move == Gesture.Recoil) return;
+		if (_elapsed is < .022f or >= .32f || _move is Gesture.Recoil or Gesture.Flourish) return;
 		float alpha = Mathf.Sin((_elapsed - .022f) * Mathf.Pi / .298f);
 		if (_move == Gesture.Slam)
 			alpha *= .24f + .76f * Mathf.SmoothStep(SpearPose.WindUp, .157f, _elapsed);
@@ -340,9 +340,31 @@ internal partial class NLongtaoMotion : Node2D
 		}
 	}
 
+	private void DrawStamp()
+	{
+		float age = (_elapsed - SpearPose.Contact) / .235f;
+		if (age < 0 || age >= 1) return;
+		var impact = Sample(SpearPose.Contact);
+		var foot = impact.Shaft(SpearPose.Butt) + impact.Travel - _pose.Travel;
+		float fade = 1 - age;
+		float radius = 16 + 195 * Mathf.Sqrt(age);
+		_frontLight.DrawSetTransform(foot, 0, new(1, .16f));
+		_frontInk.Arc(Vector2.Zero, radius, 0, Mathf.Tau, 21 * fade, new(_light, .8f * fade));
+		_frontInk.Arc(Vector2.Zero, radius * .83f, 0, Mathf.Tau, 9 * fade, new(Colors.FloralWhite, .9f * fade));
+		_frontLight.DrawSetTransform(Vector2.Zero);
+		_frontInk.Spark(foot, 57 * fade * fade, new(Colors.FloralWhite, fade * fade), 0);
+		for (int i = 0; i < 6; i++)
+		{
+			var dir = new Vector2(i % 2 == 0 ? 1 : -1, -.1f - i * .09f);
+			var mote = foot + dir * (radius * (.82f - .07f * i)) + Vector2.Down * (age * age * 53);
+			_frontInk.Taper(mote - dir * 28 * fade, mote, 7 * fade, new(_light, fade));
+		}
+	}
+
 	private void DrawForeground()
 	{
 		if (!StagePlayback.Effects) return;
+		if (_move == Gesture.Flourish) DrawStamp();
 		if (_move is Gesture.Brace or Gesture.Recoil && _elapsed >= SpearPose.WindUp && _elapsed < SpearPose.Follow)
 			DrawParry();
 		if (_pose.Palm > .55f)
