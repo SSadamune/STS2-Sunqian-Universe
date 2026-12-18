@@ -55,8 +55,12 @@ internal static class StageCardPlayPatch
 	[HarmonyPrefix]
 	private static void Prefix(CardPlay cardPlay)
 	{
-		if (!StagePlayback.Enabled || cardPlay.Player.Character is not SunqianCharacter) return;
+		bool owned = CardMotif.Owns(cardPlay.Card);
+		if ((!owned && cardPlay.Player.Character is not SunqianCharacter) || !StagePlayback.Enabled) return;
 		var actor = NCombatRoom.Instance?.GetCreatureNode(cardPlay.Player.Creature);
-		StagePlayback.Motion(actor)?.Play(SpearPose.For(cardPlay.Card), (CardMotif.Owns(cardPlay.Card) ? CardMotif.For(cardPlay.Card) : Motif.Star).Tint());
+		if (actor == null) return;
+		Motif mark = owned ? CardMotif.For(cardPlay.Card) : Motif.Star;
+		StagePlayback.Motion(actor)?.Play(SpearPose.For(cardPlay.Card), mark.Tint());
+		if (owned) StageEffects.Play(actor, cardPlay.Card, mark);
 	}
 }

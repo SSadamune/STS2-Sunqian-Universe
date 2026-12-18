@@ -25,6 +25,8 @@ internal partial class NLongtaoMotion : Node2D
 	private float _time, _elapsed = SpearPose.Duration;
 	private bool _showing;
 
+	internal Vector2? TipPosition => _showing ? _weapon.ToGlobal(Tip) : null;
+
 	internal static NLongtaoMotion Attach(Sprite2D sprite)
 	{
 		var motion = new NLongtaoMotion { Name = LayerName, _sprite = sprite };

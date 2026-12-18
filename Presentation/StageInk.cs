@@ -8,10 +8,34 @@ internal sealed class StageInk(CanvasItem canvas)
 	private readonly Vector2[] _quad = new Vector2[4];
 	private readonly Color[] _colors = new Color[4];
 
+	internal void Arc(Vector2 center, float radius, float angle, float sweep, float width, Color ink)
+	{
+		int steps = Mathf.Max(4, Mathf.CeilToInt(Mathf.Abs(sweep) * 13));
+		Vector2 previous = center + Vector2.FromAngle(angle) * radius;
+		Vector2 offset = Vector2.Zero;
+		for (int i = 1; i <= steps; i++)
+		{
+			float t = i / (float)steps;
+			Vector2 direction = Vector2.FromAngle(angle + sweep * t);
+			Vector2 next = center + direction * radius;
+			Vector2 nextOffset = direction * (width * Mathf.Sin(t * Mathf.Pi));
+			Ribbon(previous, next, offset, nextOffset, ink);
+			previous = next;
+			offset = nextOffset;
+		}
+	}
+
 	internal void Stroke(Vector2 a, Vector2 b, float widthA, float widthB, Color ink)
 	{
 		Vector2 normal = (b - a).Normalized().Orthogonal();
 		Ribbon(a, b, normal * widthA, normal * widthB, ink);
+	}
+
+	internal void Taper(Vector2 a, Vector2 b, float width, Color ink, float peak = .5f)
+	{
+		var mid = a.Lerp(b, peak);
+		Stroke(a, mid, 0, width, ink);
+		Stroke(mid, b, width, 0, ink);
 	}
 
 	internal void Ribbon(Vector2 a, Vector2 b, Vector2 offsetA, Vector2 offsetB, Color ink)
