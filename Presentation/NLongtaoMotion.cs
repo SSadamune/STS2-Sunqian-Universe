@@ -305,7 +305,7 @@ internal partial class NLongtaoMotion : Node2D
 	private void DrawOrder()
 	{
 		if (_elapsed is < .048f or >= .36f) return;
-		// The glint returns as the blade recedes on the far side of the arc.
+		// Flash along the pointing line after the arm has extended.
 		float lift = _start.CanRepeatOrder ? 0 : 1 - Mathf.SmoothStep(0, .037f, Mathf.Abs(_elapsed - SpearPose.Salute));
 		float send = Mathf.SmoothStep(SpearPose.Contact, .25f, _elapsed);
 		float age = Mathf.Clamp((_elapsed - .25f) / .11f, 0, 1);
@@ -348,18 +348,24 @@ internal partial class NLongtaoMotion : Node2D
 		if (_pose.Palm > .55f)
 		{
 			float strength = Mathf.SmoothStep(.55f, 1, _pose.Palm);
-			Vector2 center = _castingHand + new Vector2(60, -114);
+			Vector2 center = _castingHand + new Vector2(79 + 33 * strength, -16);
 			_frontInk.Spark(center, 106 * strength, new(_light, strength), _time * 3);
 			_frontInk.Spark(center, 48 * strength, new(Colors.White, strength), -_time * 3);
 			for (int i = 0; i < 3; i++)
 				_frontInk.Arc(center, 68 * strength, _time * 6 + i * 2.094f, 1.71f, 7, new(_light, strength));
+			if (_move == Gesture.Invoke && _elapsed >= SpearPose.Contact)
+			{
+				// A short pressure wave leaves the heel of the hand on contact.
+				float wave = Mathf.Clamp((_elapsed - SpearPose.Contact) / .15f, 0, 1);
+				float pulse = Mathf.Sin(Mathf.Pi * wave);
+				Vector2 origin = center + Vector2.Right * (193 * wave);
+				_frontInk.Arc(origin, 61 + 98 * wave, -.93f, 1.86f, 16 * pulse, new(_light, .72f * pulse));
+				_frontInk.Arc(origin, 59 + 98 * wave, -.65f, 1.3f, 5 * pulse, new(Colors.White, pulse));
+				_frontInk.Taper(center, origin + Vector2.Right * 112, 14 * pulse, new(_light, pulse));
+			}
 		}
-		bool order = _move == Gesture.Volley;
-		// Light the outgoing arc once the spear clears the face.
-		float begin = order ? SpearPose.Contact - .018f : SpearPose.WindUp;
-		float trail = order ? .065f : .112f;
-		float fadeOut = order ? .056f : .09f;
-		if ((_move == Gesture.Sweep || order) && _elapsed >= begin && _elapsed < SpearPose.Follow + fadeOut)
+		const float begin = SpearPose.WindUp, trail = .112f, fadeOut = .09f;
+		if (_move == Gesture.Sweep && _elapsed >= begin && _elapsed < SpearPose.Follow + fadeOut)
 		{
 			// A ribbon swept out by a radial interval of the blade in the XZ plane.
 			float end = Mathf.Min(_elapsed, SpearPose.Follow);

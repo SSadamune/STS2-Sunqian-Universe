@@ -50,16 +50,27 @@
   <path d="M29 26 Q26 34 29 49 M45 21 Q41 33 45 48 M62 20 Q58 31 62 46" fill="none" stroke="#87573b" stroke-width="3.5"/>
   <path d="M26 68 L25 63 M43 72 L43 66 M60 70 L61 63" fill="none" stroke="#66402b" stroke-width="3"/>
 </g>
-<g transform="translate(0 96)" fill="url(#skin)" stroke="#241b19" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
-<path d="M12 32 Q25 33 39 23 Q55 10 62 17 q11 6 -4 15 L61 34 Q80 24 91 32 c12 5 8 16 -2 14 Q75 38 76 43 Q86 39 97 45 c12 5 8 16 -2 14 Q81 53 75 56 Q82 51 93 58 c12 5 8 16 -2 14 Q77 65 71 68 Q71 67 82 68 c12 5 8 16 -2 14 Q66 81 55 79 Q41 79 16 68Z"/>
-<path fill="#a77254" stroke="none" d="M16 54 Q35 74 83 72 L56 77 Q41 78 18 67Z"/><path fill="#b47a57" stroke="none" d="M35 30 Q55 38 40 59 Q52 46 65 48 Q54 44 61 33Z"/>
+<!-- Right palm from the little-finger side. Register the heel at
+     (26,112) through finger extension. Stored sideways on the second row. -->
+<g transform="translate(160 96) rotate(90)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#b57b53" d="M46 83 Q54 74 67 74 Q88 68 82 81 L66 97 L53 110Z"/>
+  <path d="M20 94 Q22 82 29 74 L46 75 Q44 61 56 63 Q54 50 66 51 Q75 39 80 54 Q92 50 90 65 L69 71 Q71 84 76 99 Q84 123 64 131 Q53 137 33 132 L11 131 L10 96Z"/>
+  <path fill="#a56b4d" stroke="none" d="M11 116 Q40 124 50 115 Q59 106 54 90 Q71 95 68 114 Q68 134 40 131 L13 129Z"/>
+  <path fill="none" stroke="#794b36" stroke-width="3.2" d="M56 63 L39 73 Q44 86 37 95 M66 51 L49 69 M80 54 L59 65"/>
+  <path fill="none" stroke="#ffd4a3" stroke-width="3" d="M85 62 L64 67 Q65 80 70 96"/>
 </g>
-<g transform="translate(160 96)" fill="url(#skin)" stroke="#241b19" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
-<path d="M12 32 Q25 33 39 23 Q55 6.5 69.5 13.5 q11 6 -4 15 L61 34 Q98.5 24.5 109.5 29 c12 5 8 16 -2 14 Q93.5 38.5 76 43 Q105 39 116 44 c12 5 8 16 -2 14 Q100 53 75 56 Q98.5 52.5 109.5 59 c12 5 8 16 -2 14 Q93.5 66.5 71 68 Q83 69 94 70 c12 5 8 16 -2 14 Q78 83 55 79 Q41 79 16 68Z"/>
-<path fill="#a77254" stroke="none" d="M16 54 Q35 74 83 72 L56 77 Q41 78 18 67Z"/><path fill="#b47a57" stroke="none" d="M35 30 Q55 38 40 59 Q52 46 65 48 Q54 44 61 33Z"/>
+<g transform="translate(320 96) rotate(90)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#b57b53" d="M46 83 Q54 74 67 74 Q88 68 82 81 L66 97 L53 110Z"/>
+  <path d="M20 94 Q22 82 29 74 L34 57 Q32 43 44 45 Q42 32 54 33 Q63 21 68 36 Q80 32 78 47 L69 71 Q71 84 76 99 Q84 123 64 131 Q53 137 33 132 L11 131 L10 96Z"/>
+  <path fill="#a56b4d" stroke="none" d="M11 116 Q40 124 50 115 Q59 106 54 90 Q71 95 68 114 Q68 134 40 131 L13 129Z"/>
+  <path fill="none" stroke="#794b36" stroke-width="3.2" d="M44 45 L39 73 Q44 86 37 95 M54 33 L49 69 M68 36 L59 65"/>
+  <path fill="none" stroke="#ffd4a3" stroke-width="3" d="M73 44 L64 67 Q65 80 70 96"/>
 </g>
-<g transform="translate(320 96)" fill="url(#skin)" stroke="#241b19" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
-<path d="M12 32 Q25 33 39 23 Q55 3 77 10 q11 6 -4 15 L61 34 Q117 25 128 26 c12 5 8 16 -2 14 Q112 39 76 43 Q124 39 135 43 c12 5 8 16 -2 14 Q119 53 75 56 Q115 54 126 60 c12 5 8 16 -2 14 Q110 68 71 68 Q95 71 106 72 c12 5 8 16 -2 14 Q90 85 55 79 Q41 79 16 68Z"/>
-<path fill="#a77254" stroke="none" d="M16 54 Q35 74 83 72 L56 77 Q41 78 18 67Z"/><path fill="#b47a57" stroke="none" d="M35 30 Q55 38 40 59 Q52 46 65 48 Q54 44 61 33Z"/>
+<g transform="translate(480 96) rotate(90)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#b57b53" d="M46 83 Q54 74 67 74 Q88 68 82 81 L66 97 L53 110Z"/>
+  <path d="M20 94 Q22 82 29 74 L22 41 Q20 27 32 29 Q30 16 42 17 Q51 5 56 20 Q68 16 66 31 L69 71 Q71 84 76 99 Q84 123 64 131 Q53 137 33 132 L11 131 L10 96Z"/>
+  <path fill="#a56b4d" stroke="none" d="M11 116 Q40 124 50 115 Q59 106 54 90 Q71 95 68 114 Q68 134 40 131 L13 129Z"/>
+  <path fill="none" stroke="#794b36" stroke-width="3.2" d="M32 29 L39 73 Q44 86 37 95 M42 17 L49 69 M56 20 L59 65"/>
+  <path fill="none" stroke="#ffd4a3" stroke-width="3" d="M61 28 L64 67 Q65 80 70 96"/>
 </g>
 </svg>

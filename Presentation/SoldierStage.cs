@@ -163,7 +163,7 @@ internal sealed class SoldierStage
 		new(.64f, new(461, 445, 371, 315)), new(1.13f, new(580, 540, 413, 425), true),
 		new(1.57f, new(912, 445, 284, 313)), new(2.04f, new(1077, 540, 418, 429), true)
 	];
-	private static readonly Cel RestingFace = new(.61f, default, Crest: -42f / 314);
+	private static readonly Cel RestingFace = Face(.61f, 916, 181, 896);
 
 	// Each portrait spans the same crown-to-chin distance. Register the
 	// dome independently of the changing nose, cheek guards and crest.
@@ -186,24 +186,68 @@ internal sealed class SoldierStage
 		return i;
 	}
 
+	// X coordinates relative to each helmet's centre. Register the ear
+	// boss and the nose separately as their apparent speeds differ.
+	private static readonly Vector2[] FaceGuides =
+	[
+		new(-110, 6), new(-100, 39), new(-96, 61), new(-92, 70),
+		new(-77, 91), new(-54, 105), new(-21, 120), new(-2, 123),
+		new(37, 124), new(64, 123), new(94, 120), new(107, 122)
+	];
+
+	private void PortraitTurn(Cel cel, Vector2 source, Vector2 target, Vector2 pivot, Vector2 size, float roll, float alpha)
+	{
+		// Pin the crown to the plume. Interpolate below the brow,
+		// with the outside contour fixed on both sides of the helmet.
+		var atlas = Art.Heads;
+		Vector2 tex = atlas.GetSize();
+		_canvas.DrawSetTransform(pivot, roll);
+		_white[0] = new(Colors.White, alpha);
+		Span<float> from = stackalloc float[] { -144, source.X, source.Y, 144 };
+		Span<float> to = stackalloc float[] { -144, target.X, target.Y, 144 };
+		for (int x = 0; x < 3; x++)
+		for (int row = 0; row < 2; row++)
+		{
+			for (int k = 0; k < 4; k++)
+			{
+				int col = x + (k is 1 or 2 ? 1 : 0);
+				int line = row + (k < 2 ? 0 : 1);
+				float v = line * .5f;
+				float u = line == 0 ? from[col] : to[col];
+				_quad[k] = new Vector2(u / 288, v - .03f) * size;
+				_uv[k] = (cel.Area.Position + new Vector2(144 + from[col], v * 350)) / tex;
+			}
+			_canvas.DrawPrimitive(_quad, _white, _uv, atlas);
+		}
+		_white[0] = Colors.White;
+		_canvas.DrawSetTransform(Vector2.Zero);
+	}
+
 	private void Turn(Cel[] keys, float yaw, Vector2 pivot, Vector2 size, float roll, float y)
 	{
 		int i = Interval(keys, yaw);
 		var a = keys[i];
 		var b = keys[i + 1];
-		// Keep the exposure short across the nose and eyes. Armour can
-		// overlap longer as the buckle travels behind the far arm.
-		float margin = keys == Faces ? .46f : .18f;
-		float t = SmoothStep(margin, 1 - margin, InverseLerp(a.Angle, b.Angle, yaw));
+		bool head = keys == Faces;
+		float phase = Clamp(InverseLerp(a.Angle, b.Angle, yaw), 0, 1);
+		Vector2 target = head ? FaceGuides[i].Lerp(FaceGuides[i + 1], phase) : default;
+		float margin = head ? .28f : .18f;
+		float t = SmoothStep(margin, 1 - margin, phase);
 		// Bring in the upper layer before fading the lower silhouette.
 		if (t < 1) Paint(a, 1 - SmoothStep(.72f, 1, t));
 		if (t > 0) Paint(b, SmoothStep(0, .82f, t));
 
 		void Paint(Cel cel, float alpha)
 		{
-			bool head = keys == Faces;
+			int index = cel == a ? i : i + 1;
 			if (head && cel == RestingFace)
 			{
+				// Register the original portrait to the nearest turn drawing.
+				// Finish that handoff before blending to the next angle.
+				float turn = SmoothStep(.004f, .085f, Abs(yaw - cel.Angle));
+				if (turn > 0) PortraitTurn(cel, FaceGuides[index], target, pivot, size, roll, alpha * SmoothStep(0, .8f, turn));
+				if (turn >= 1) return;
+				alpha *= 1 - SmoothStep(.22f, 1, turn);
 				const float scale = .95f;
 				Vector2 origin = pivot - new Vector2(485, 78).Rotated(roll) * scale;
 				_canvas.DrawSetTransform(origin, roll, Vector2.One * scale);
@@ -213,9 +257,8 @@ internal sealed class SoldierStage
 				_canvas.DrawSetTransform(Vector2.Zero);
 				return;
 			}
-			var atlas = head ? Art.Heads
-				: (cel.Inbetween ? Art.Pivot : Art.Armour);
-			Stamp(atlas, cel.Area, pivot, size, roll, .5f, y, opacity: alpha);
+			if (head) PortraitTurn(cel, FaceGuides[index], target, pivot, size, roll, alpha);
+			else Stamp(cel.Inbetween ? Art.Pivot : Art.Armour, cel.Area, pivot, size, roll, .5f, y, opacity: alpha);
 		}
 	}
 
@@ -224,9 +267,10 @@ internal sealed class SoldierStage
 		float yaw = Yaw(_body.Torso);
 		var hip = Project(_body.Hip);
 		float belt = Yaw(_body.Belt);
+		float stride = _pose.Cut * SmoothStep(65, 248, _pose.Step);
 		float bend = _pose.Crouch;
 		Turn(Skirt, Abs(belt), hip, new(SignNonZero(belt) * (283 - 36 * Sin(Abs(belt)) + 37 * bend),
-			180 - 73 * bend), .09f * _pose.Lean + .13f * bend, .12f);
+			180 - 73 * bend - 77 * stride), .09f * _pose.Lean + .13f * bend + .21f * stride, .12f);
 		float width = 248 - 52 * Sin(Abs(yaw));
 		Stamp(Art.Limbs, new(900, 29, 282, 366), Project(_body.Neck), new(131, 108), Roll(_body.Torso));
 		Turn(Chest, Abs(yaw), hip, new(SignNonZero(yaw) * width, 267), Roll(_body.Torso), .88f);
@@ -289,7 +333,8 @@ internal sealed class SoldierStage
 		var root = Project(_body.Neck);
 		var lag = (_train - root - _pose.Travel).LimitLength(168);
 		float back = SmoothStep(1.58f, 2.37f, Yaw(_body.Torso));
-		float lift = Max(0, _pose.Lean) * 193 + .62f * lag.Length() + 95 * _pose.Pass + 144 * _pose.Crouch;
+		float lift = Max(0, _pose.Lean) * 193 + .62f * lag.Length() + 95 * _pose.Pass + 144 * _pose.Crouch
+			+ 119 * _pose.Cut * SmoothStep(65, 248, _pose.Step);
 		var end = root + new Vector2(-88 - lift + 13 * Sin(_time * 2.6f), 389 - lift * .73f);
 		end += new Vector2(lag.X * .58f, lag.Y * .37f);
 		Cloth(new(425, 812, 416, 421), root, end, 300 + back * 61 - 72 * _pose.Crouch, 1, 0, -12, opacity);
@@ -356,10 +401,10 @@ internal sealed class SoldierStage
 	// straight down the forearm. Keep the thumb end fixed through guard.
 	internal enum Grasp { Palm, Back, AlongPalm, AlongBack, Knuckles }
 
-	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right)
+	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right, bool Thrust)
 	{
-		internal bool Lengthwise => Reach > .77f && Arm.Dot(Axis) > .72f && Abs(Facing) > .22f;
-		internal Grasp Cel => Lengthwise
+		internal bool Lengthwise => Thrust || Reach > .77f && Arm.Dot(Axis) > .72f && Abs(Facing) > .22f;
+		internal Grasp Cel => Thrust ? Grasp.AlongBack : Lengthwise
 			? (Facing >= 0 ? Grasp.AlongPalm : Grasp.AlongBack)
 			: Abs(Facing) < .51f || Abs(Arm.Cross(Axis)) < .44f ? Grasp.Knuckles
 			: Facing > 0 ? Grasp.Palm : Grasp.Back;
@@ -383,7 +428,7 @@ internal sealed class SoldierStage
 		var axis = (Project(hand + body.Axis * 10) - pos).Normalized();
 		var forearm = (hand - elbow).Normalized();
 		float facing = body.GripNormal(right).Dot(TowardEye(hand));
-		return new(axis, arm, forearm.Dot(body.Axis), facing, right);
+		return new(axis, arm, forearm.Dot(body.Axis), facing, right, right && body.ThrustGrip);
 	}
 
 	// Mirror *across* the pole. Flipping a world-space axis instead
@@ -468,9 +513,12 @@ internal sealed class SoldierStage
 
 		if (right && _pose.Palm > .42f)
 		{
-			// Reflect the open left-hand drawings for the right casting hand.
-			float spread = 2 * SmoothStep(.42f, .98f, _pose.Palm);
-			_canvas.DrawSetTransformMatrix(HandFrame(pos, wrist, scale * .86f, true, new(39, 49), new(14, 49)));
+			// Plant the wrist against the bracer, then extend the fingers
+			// vertically as the palm heel drives along the line of attack.
+			float spread = 2 * SmoothStep(.42f, .78f, _pose.Palm);
+			float tilt = Lerp(.63f + wrist * .45f, .055f, SmoothStep(.42f, .92f, _pose.Palm));
+			_canvas.DrawSetTransformMatrix(new Transform2D(tilt - Pi / 2, Vector2.One * scale * .88f, 0, pos)
+				.TranslatedLocal(new Vector2(-48, -26)));
 			_canvas.DrawTextureRectRegion(Art.Grasp, new Rect2(0, 0, 160, 96), new Rect2(Round(spread) * 640, 384, 640, 384));
 			return;
 		}

@@ -79,7 +79,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		}
 		// Return to a single upright grip between opposite sides of the
 		// body or when the right hand must change ends of the haft.
-		if (a.Cut > 0 && b.Cut == 0 || b.Cut > 0 && (a.Hold > 0 || a.Palm > 0) ||
+		if (a.Cut > 0 && (b.Cut == 0 || b.Spear < 0 && a.Spear > 0) || b.Cut > 0 && (a.Hold > 0 || a.Palm > 0) ||
 			a.Order > 0 && b.Order == 0 || a.Palm > 0 && b.Hold > 0 || (b.Palm > 0 || b.Order > 0) && a.Hold > 0 ||
 			(a.Block > 0) != (b.Block > 0) && a.Hold > 0 && b.Hold > 0)
 		{
@@ -129,15 +129,15 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		{
 			// The right hand takes the load while both hands still share the shaft.
 			Gesture.Thrust => (Transfer with { RearLift = 81 },
-				new SpearPose(new(157, 57), .334f, new(365, -17), 1.422f, 0, Hold: 1,
+				new SpearPose(new(157, 57), .334f, new(365, -39), 1.422f, 0, Hold: 1,
 					Turn: 1, Pass: 1, RearStep: 406),
-				new SpearPose(new(148, 61), .282f, new(298, -4), 1.447f, 0, Hold: 1,
+				new SpearPose(new(148, 61), .282f, new(326, -27), 1.447f, 0, Hold: 1,
 					Turn: .985f, Pass: 1, RearStep: 406)),
 			// Load the rear foot, then open the left shoulder over the lead knee.
 			Gesture.DiagonalCut => (new SpearPose(new(-53, 30), -.085f, new(-180, -106), -.88f, 0,
 					Yaw: -.41f, Cut: 1),
-				new SpearPose(new(99, 70), .269f, new(261, 26), Level + .14f, 186, Yaw: .05f, Cut: 1),
-				new SpearPose(new(119, 87), .343f, new(257, 88), Level + .32f, 186, Yaw: .11f, Cut: 1)),
+				new SpearPose(new(119, 80), .272f, new(262, 79), Level + .14f, 250, Yaw: .05f, Cut: 1),
+				new SpearPose(new(164, 99), .31f, new(264, 144), Level + .30f, 250, Yaw: .11f, Cut: 1)),
 			// The attacking arc is entirely horizontal in world space.
 			Gesture.Sweep => (new SpearPose(new(-24, 39), -.076f, new(-104, -30), Level, 89,
 					Hold: 1, Yaw: -1.40f, Turn: .34f, Sweep: 1),
@@ -153,8 +153,8 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 					Turn: .54f, RearLift: 34, Overhead: 1),
 				Land, Land with { Hip = new(121, 158), Lean = 1.15f }),
 			Gesture.Volley => (new SpearPose(new(-10, -13), -.009f, new(51, -307), -.13f, 0, Order: .4f, Rest: 1),
-				new SpearPose(new(5, -10), .029f, new(128, -91), Level - .32f, 0, Yaw: .31f, Order: 1, Rest: 1),
-				new SpearPose(new(10, -9), .033f, new(52, -91), Level - .32f, 0, Yaw: -.94f, Order: 1, Rest: 1)),
+				new SpearPose(new(15, -7), .055f, new(137, -82), Level - .057f, 0, Yaw: -.12f, Order: 1, Rest: 1),
+				new SpearPose(new(13, -8), .047f, new(132, -81), Level - .053f, 0, Yaw: -.12f, Order: 1, Rest: 1)),
 			Gesture.Brace => (Guard, Guard with { Hip = new(14, 52), Lean = .084f, Reach = new(119, 62), Spear = -1.09f },
 				Guard with { Hip = new(5, 55), Lean = .056f, Reach = new(103, 71), Spear = -1.11f }),
 			Gesture.Recoil => (Guard, Guard with { Hip = new(-53, 51), Lean = -.32f, Reach = new(-5, 92), Spear = -1.17f },
@@ -178,20 +178,25 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			bool repeat = start.CanRepeatOrder;
 			float retract = repeat ? 0 : Salute;
 			float send = repeat ? WindUp : AcrossChest;
-			var chamber = new SpearPose(new(-12, -11), .004f, new(-149, -91), .43f, 0,
-				wind.Travel, Yaw: 1.84f, Order: 1, Rest: 1);
+			var chamber = new SpearPose(new(-12, -11), .004f, new(-155, -78), .45f, 0,
+				wind.Travel, Yaw: 2.47f, Order: 1, Rest: 1);
 			if (seconds < retract) return Mix(start, wind, Ease(seconds / Salute));
 			if (seconds < send)
 			{
 				float draw = (seconds - retract) / (send - retract);
 				var pull = Blend(repeat ? start : wind, chamber, Ease(draw));
+				if (repeat) return pull;
+				// Clear the visor with the elbow as the shaft comes down.
 				float arc = Mathf.Sin(Mathf.Pi * draw);
-				return pull with { Reach = pull.Reach + new Vector2(120, 0) * (arc * arc) };
+				return pull with { Reach = pull.Reach + new Vector2(74 * arc * arc, 0) };
 			}
 			float extend = (seconds - send) / (Contact - send);
 			return Blend(chamber, hit, Ease(extend)) with
 			{
-				Yaw = Mathf.Lerp(chamber.Yaw, hit.Yaw, extend * extend * (2 - extend))
+				// Fold the point through depth while the hand is still close
+				// to the chest. Then drive the level shaft straight ahead.
+				Spear = Mathf.Lerp(chamber.Spear, hit.Spear, Ease(extend * 1.64f)),
+				Yaw = Mathf.Lerp(chamber.Yaw, hit.Yaw, Ease(extend * 1.26f))
 			};
 		}
 		if (seconds < WindUp)
