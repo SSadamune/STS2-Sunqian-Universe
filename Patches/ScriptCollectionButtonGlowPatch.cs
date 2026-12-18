@@ -54,9 +54,9 @@ internal static class ScriptCollectionButtonGlowPatch
 		render_mode unshaded;
 		uniform vec2 icon_size = vec2(80.0);
 		const float margin = 12.0;
-		float alpha_at(sampler2D tex, vec2 uv) {
-			if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
-			return texture(tex, uv).a;
+		// Keep the built-in TEXTURE sampler in fragment() for the headless compiler.
+		bool in_icon(vec2 uv) {
+			return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
 		}
 		void vertex() {
 			VERTEX += (UV * 2.0 - 1.0) * margin;
@@ -70,10 +70,14 @@ internal static class ScriptCollectionButtonGlowPatch
 				for (int i = 0; i < 16; i++) {
 					float angle = float(i) * 6.2831853 / 16.0;
 					vec2 offset = vec2(cos(angle), sin(angle)) * radius / icon_size;
-					halo = max(halo, alpha_at(TEXTURE, uv + offset) * strength);
+					vec2 sample_uv = uv + offset;
+					if (in_icon(sample_uv)) {
+						halo = max(halo, texture(TEXTURE, sample_uv).a * strength);
+					}
 				}
 			}
-			COLOR = vec4(0.68, 0.25, 1.0, halo * (1.0 - alpha_at(TEXTURE, uv)) * 0.95);
+			float fill = in_icon(uv) ? texture(TEXTURE, uv).a : 0.0;
+			COLOR = vec4(0.68, 0.25, 1.0, halo * (1.0 - fill) * 0.95);
 		}
 		""";
 }
