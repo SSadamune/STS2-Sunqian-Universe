@@ -36,6 +36,12 @@ internal static class LongtaoRigPatch
 		if (__instance.Entity.Player?.Character is SunqianCharacter &&
 			__instance.Body is Sprite2D sprite && StagePlayback.Motion(__instance) == null)
 			NLongtaoMotion.Attach(sprite);
+		foreach (var power in __instance.Entity.Powers)
+		{
+			if (!StageAura.Supports(power)) continue;
+			NStageAura.Refresh(__instance);
+			break;
+		}
 	}
 }
 

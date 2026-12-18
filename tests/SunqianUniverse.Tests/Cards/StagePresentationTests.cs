@@ -1,8 +1,10 @@
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Models;
 using StrikeIronclad = MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using Squ.Cards;
 using Squ.Character;
+using Squ.Powers;
 using Squ.Presentation;
 using TestTheSpire;
 using Xunit;
@@ -13,6 +15,26 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<SunqianCharacter>().AddEnemy<BigDummy>().WithSeed("stage-presentation");
+
+    [Fact]
+    public async Task Persistent_effects_follow_each_creature_and_clear_independently()
+    {
+        var hero = Player.Creature;
+        var enemy = EnemyAt(0);
+        await ApplyPower<TinderPower>(hero, 3);
+        await ApplyPower<BurningPower>(enemy, 5);
+        await ApplyPower<IronChainPower>(enemy, 1);
+        Assert.True(StageAura.Read(hero.Powers).Tinder);
+        Assert.False(StageAura.Read(hero.Powers).Chained);
+        Assert.Equal(0, StageAura.Read(hero.Powers).Burning);
+        Assert.Equal(5, StageAura.Read(enemy.Powers).Burning);
+        Assert.True(StageAura.Read(enemy.Powers).Chained);
+        await PowerCmd.Remove(enemy.GetPower<BurningPower>()!);
+        Assert.True(StageAura.Read(enemy.Powers).Chained);
+        Assert.Equal(0, StageAura.Read(enemy.Powers).Burning);
+        await PowerCmd.Remove(enemy.GetPower<IronChainPower>()!);
+        Assert.Equal(default(StageAura), StageAura.Read(enemy.Powers));
+    }
 
     [Fact]
     public void Rapid_moves_blend_from_the_interrupted_pose_and_return_to_idle()
