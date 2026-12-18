@@ -135,6 +135,18 @@ internal partial class NLongtaoMotion : Node2D
 		else if (_elapsed >= SpearPose.Contact && trigger is "Cast" or "PowerUp") Play(Gesture.Invoke, Motif.Fan.Tint());
 	}
 
+	// At low frame rates the damage callback can run between the final
+	// two falling poses. Land on that frame, once for the whole group.
+	internal void LandOnImpact()
+	{
+		if (!_showing || _move != Gesture.Slam || _charge > 0 ||
+			_elapsed is < SpearPose.WindUp or >= SpearPose.Contact) return;
+		_elapsed = SpearPose.Contact;
+		_pose = Sample(_elapsed);
+		Apply(_pose);
+		QueueRedraw();
+	}
+
 	public override void _Process(double delta)
 	{
 		if (!StagePlayback.Enabled || _sprite.Texture is not { } texture ||
@@ -157,10 +169,16 @@ internal partial class NLongtaoMotion : Node2D
 			_chargeTime += (float)delta;
 			var crouch = SpearPose.Charge with { Spear = 1.12f + Mathf.Sin(_time * 7) * .03f };
 			_pose = SpearPose.Mix(_start, crouch, Mathf.SmoothStep(0, .32f, _chargeTime));
-			Apply(_pose);
-			QueueRedraw();
-			if (_chargeTime >= _charge + (_releaseOnAttack ? .5f : 0)) Play(Gesture.Slam, _light);
-			return;
+			float remaining = _chargeTime - _charge - (_releaseOnAttack ? .5f : 0);
+			if (remaining < 0)
+			{
+				Apply(_pose);
+				QueueRedraw();
+				return;
+			}
+			// Carry the fraction of the frame beyond the charge into take-off.
+			Play(Gesture.Slam, _light);
+			delta = remaining;
 		}
 		bool moving = _elapsed < SpearPose.Duration;
 		float step = (float)delta * StagePlayback.Speed;

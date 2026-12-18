@@ -60,8 +60,15 @@ internal static class StageImpactPatch
 	private static void Prefix(Creature? dealer, DamageResult results, Creature target, CardModel? cardSource)
 	{
 		if (cardSource is not { Type: CardType.Attack } || !CardMotif.Owns(cardSource) ||
-			!StagePlayback.Effects || dealer == null || dealer.Side == target.Side || results.TotalDamage <= 0 ||
-			NCombatRoom.Instance is not { } room || room.GetCreatureNodeIncludingDying(target) is not { } victim)
+			!StagePlayback.Enabled || dealer == null || dealer.Side == target.Side ||
+			NCombatRoom.Instance is not { } room) return;
+
+		var actor = room.GetCreatureNode(dealer);
+		var motion = StagePlayback.Motion(actor);
+		if (cardSource is ThunderOnStillLake or MusouAttack or TableFlip)
+			motion?.LandOnImpact();
+		if (!StagePlayback.Effects || results.TotalDamage <= 0 ||
+			room.GetCreatureNodeIncludingDying(target) is not { } victim)
 			return;
 
 		Effect effect = StageEffects.Impact(cardSource, results.WasFullyBlocked);
@@ -69,8 +76,7 @@ internal static class StageImpactPatch
 		// Keep the dedicated projectile and cinematic hit scenes in the foreground.
 		if (cardSource is SalvoStrike or ChickenFootCheeseScript or FireMeteorShower or MusouAttack or TableFlip)
 			size *= .65f;
-		var actor = room.GetCreatureNode(dealer);
-		Vector2? from = StagePlayback.Motion(actor)?.TipPosition ?? actor?.VfxSpawnPosition;
+		Vector2? from = motion?.TipPosition ?? actor?.VfxSpawnPosition;
 		StageEffects.Emit(victim, effect, CardMotif.For(cardSource), size, from);
 	}
 }
