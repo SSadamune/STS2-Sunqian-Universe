@@ -39,8 +39,10 @@ internal readonly struct SoldierPose
 		float breath = p.Breath;
 		Neck = Hip + Torso * new Vector3(0, 221 + breath, 0);
 		float high = _overhead = p.Overhead;
-		Head = Neck + new Vector3(79 * p.Lean + 23 * high - 17 * p.Block, 159 - 69 * high, 0);
-		Skull = new Basis(Vector3.Back, -.57f * p.Lean - .21f * high) * new Basis(Vector3.Up, headYaw);
+		// Settle the helmet over the collar and keep the chin slightly tucked.
+		Head = Neck + new Vector3(79 * p.Lean + 23 * high - 17 * p.Block - 5 * p.Rest,
+			159 - 69 * high - 3 * p.Rest, 0);
+		Skull = new Basis(Vector3.Back, -.57f * p.Lean - .21f * high - .023f * p.Rest) * new Basis(Vector3.Up, headYaw);
 		LeftAnkle = new(54 + p.Step, 41 + p.Lift, -54);
 		RightAnkle = new(-74 + p.RearStep, 41 + p.RearLift, 59 + 36 * Sin(Pi * p.RearStep / 406));
 		RightShoulder = Hip + Torso * new Vector3(-107, 166 + breath - 5 * p.Rest, 0);

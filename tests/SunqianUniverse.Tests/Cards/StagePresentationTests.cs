@@ -222,6 +222,9 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             Assert.True(body.Shaft(-343).DistanceTo(first.Shaft(-343)) < .01f);
             Assert.InRange(MathF.Abs(body.RightHand.X - body.RightShoulder.X), 0, 20);
             Assert.True(body.RightHand.Y < body.Hip.Y - 70);
+            Assert.InRange(body.Head.X - body.Neck.X, -10, 0);
+            Assert.InRange(body.Head.Y - body.Neck.Y, 150, 160);
+            Assert.InRange(body.Skull.Y.X, .01f, .05f);
             Assert.InRange(MathF.Abs(body.Knee(true).X - body.RightAnkle.X), 0, 20);
             Assert.InRange(MathF.Abs(body.Knee(false).X - body.LeftAnkle.X), 0, 20);
         }
@@ -268,7 +271,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True(chamber.LeftHand.X < chamber.Hip.X && chamber.LeftHand.Z > 150);
         Assert.InRange(chamber.LeftHand.Y - chamber.Hip.Y, 120, 180);
         Assert.True(finish.LeftHand.X > finish.Hip.X + 220 && finish.LeftHand.Z < -160);
-        Assert.True(chamber.Torso.X.Z > -.1f && finish.Torso.X.Z < -.8f);
+        Assert.True(MathF.Abs(chamber.Torso.X.Z) < .2f && finish.Torso.X.Z < -.8f);
         foreach (float along in new[] { -343, 0, 300, SpearPose.Blade })
         {
             Assert.True(chamber.Shaft(along).Z > 100);
@@ -294,13 +297,16 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     public void Quick_follow_up_returns_to_the_chest_without_a_second_salute()
     {
         var idle = SpearPose.Idle(0);
-        foreach (var t in new[] { SpearPose.Follow, .485f })
+        foreach (var t in new[] { SpearPose.Follow, .47f, .515f })
         {
             var prior = SpearPose.Sample(Gesture.Volley, t, idle, idle);
             for (int i = 0; i <= 290; i++)
             {
                 var body = new SoldierPose(SpearPose.Sample(Gesture.Volley, i * .001f, prior, idle));
                 Assert.True(body.LeftHand.Y < body.Neck.Y + 10);
+                var chest = body.Hip + body.Torso.Y * 110;
+                var along = Math.Clamp((chest - body.Grip).Dot(body.Axis), -343, SpearPose.Blade);
+                Assert.True(chest.DistanceTo(body.Shaft(along)) >= 95);
                 if (i == 98) Assert.True(body.LeftHand.X < 0 && body.LeftHand.Z > 150);
                 if (i == 195) Assert.True(body.LeftHand.X > 310 && body.Axis.X > .9f);
                 if (i == 290) Assert.True(body.LeftHand.Z < -160 && body.Axis.Z < -.75f);

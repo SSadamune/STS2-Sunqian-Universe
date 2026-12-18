@@ -16,7 +16,7 @@ internal sealed class SoldierStage
 	private static readonly Vector2 Centre = new(800, 509);
 	private static readonly Vector2 CanvasCentre = new(782, 322);
 	private readonly Node2D _canvas;
-	private readonly Texture2D _weapon;
+	private readonly Texture2D _original;
 	private SoldierPose _body;
 	private SpearPose _pose;
 	private float _time, _previousTime;
@@ -55,9 +55,9 @@ internal sealed class SoldierStage
 
 	private static float Scale(Vector3 point) => Distance / (Distance - View.Z.Dot(point - Focus));
 
-	internal SoldierStage(Node2D parent, Texture2D weapon)
+	internal SoldierStage(Node2D parent, Texture2D original)
 	{
-		_weapon = weapon;
+		_original = original;
 		var viewport = new SubViewport
 		{
 			Size = new(1152, 874),
@@ -156,9 +156,10 @@ internal sealed class SoldierStage
 		new(.64f, new(461, 445, 371, 315)), new(1.13f, new(580, 540, 413, 425), true),
 		new(1.57f, new(912, 445, 284, 313)), new(2.04f, new(1077, 540, 418, 429), true)
 	];
+	private static readonly Cel RestingFace = new(.61f, default);
 	private static readonly Cel[] Faces =
 	[
-		Face(0, 0, 265), Face(.28f, 0, 260, true), Face(.61f, 1, 758),
+		Face(0, 0, 265), Face(.28f, 0, 260, true), RestingFace,
 		Face(.84f, 1, 753, true), Face(1.11f, 2, 1247), Face(1.34f, 2, 1251, true),
 		Face(Pi / 2, 3, 247), Face(1.78f, 3, 251, true), Face(1.98f, 4, 748),
 		Face(2.13f, 4, 749, true), Face(2.27f, 5, 1257), Face(2.40f, 5, 1263, true)
@@ -187,6 +188,17 @@ internal sealed class SoldierStage
 		void Paint(Cel cel, float alpha)
 		{
 			bool head = keys == Faces;
+			if (head && cel == RestingFace)
+			{
+				float scale = size.Y / 409 * .95f;
+				Vector2 origin = pivot - new Vector2(441, 78).Rotated(roll) * scale;
+				_canvas.DrawSetTransform(origin, roll, Vector2.One * scale);
+				_white[0] = new Color(Colors.White, alpha);
+				_canvas.DrawPolygon(Portrait, _white, PortraitUv, _original);
+				_white[0] = Colors.White;
+				_canvas.DrawSetTransform(Vector2.Zero);
+				return;
+			}
 			var atlas = head ? (cel.Inbetween ? Art.Turns : Art.Heads)
 				: (cel.Inbetween ? Art.Pivot : Art.Armour);
 			Stamp(atlas, cel.Area, pivot, size, roll, cel.Pin, y, opacity: alpha);
@@ -215,6 +227,21 @@ internal sealed class SoldierStage
 
 	private static float SignNonZero(float x) => x < 0 ? -1 : 1;
 
+	// Trace the helmet, chin strap and neck as a single cel on Longtao.png.
+	// Leave the crest and shoulder plates free to move with their own joints.
+	private static readonly Vector2[] Portrait =
+	[
+		new(414, 93), new(422, 74), new(446, 66), new(458, 71),
+		new(465, 85), new(482, 108), new(511, 122), new(538, 132),
+		new(564, 149), new(594, 179), new(604, 184), new(613, 222),
+		new(625, 246), new(628, 295), new(625, 328), new(629, 417),
+		new(622, 428), new(588, 433), new(576, 453), new(563, 462),
+		new(535, 465), new(539, 493), new(521, 501), new(473, 470), new(430, 453),
+		new(438, 436), new(369, 434), new(340, 428), new(326, 276),
+		new(350, 186), new(365, 179), new(393, 148), new(418, 126)
+	];
+	private static readonly Vector2[] PortraitUv = System.Array.ConvertAll(Portrait, p => p / 1024);
+
 	private void Head(bool plumeOnly = false)
 	{
 		float yaw = Yaw(_body.Skull);
@@ -223,7 +250,12 @@ internal sealed class SoldierStage
 		float turn = Sin(yaw);
 		// The plume attaches to the skull, independent of the drawing index.
 		float tuck = 1 - .105f * _pose.Overhead;
-		Vector2 pin = pos + new Vector2(-10 * turn, -217).Rotated(angle) * tuck;
+		var socket = new Vector2(-10 * turn, -217);
+		// The original three-quarter helmet has a raked crest. Bring its
+		// socket forward as the face turns so the eyes stay registered.
+		float portrait = SmoothStep(.28f, .61f, yaw) * (1 - SmoothStep(.61f, .84f, yaw));
+		socket = socket.Lerp(new Vector2(-32 - 15 * _pose.Rest, -214 + 20 * _pose.Rest), portrait);
+		Vector2 pin = pos + socket.Rotated(angle) * tuck;
 		if (plumeOnly || _pose.Overhead == 0) Plume(pin, pos, turn);
 		if (!plumeOnly) Turn(Faces, yaw, pin, new Vector2((336 - 19 * turn) * 1.22f, 409) * tuck, angle, .027f);
 	}
@@ -386,6 +418,6 @@ internal sealed class SoldierStage
 		_quad[2] = b - normal * Scale(end); _quad[3] = a - normal * Scale(start);
 		_uv[0] = PoleUv(bottom, -width); _uv[1] = PoleUv(top, -width);
 		_uv[2] = PoleUv(top, width); _uv[3] = PoleUv(bottom, width);
-		_canvas.DrawPrimitive(_quad, _white, _uv, _weapon);
+		_canvas.DrawPrimitive(_quad, _white, _uv, _original);
 	}
 }
