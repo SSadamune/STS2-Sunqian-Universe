@@ -52,6 +52,8 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             Assert.Equal(idle.Lean, end.Lean, 5);
             Assert.Equal(idle.Spear, end.Spear, 5);
             Assert.Equal(0, end.Step);
+            Assert.True(end.Travel.IsZeroApprox());
+            Assert.Equal(0, end.Lift);
             start = hit;
         }
         Assert.Equal(Gesture.Thrust, SpearPose.For(ModelDb.Card<StrikeLongtao>()));
@@ -59,6 +61,11 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.Equal(Gesture.Sweep, SpearPose.For(ModelDb.Card<ThunderOnStillLake>()));
         Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<FireNova>()));
         Assert.Equal(Gesture.Flourish, SpearPose.For(ModelDb.Card<SunqianScript>()));
+        Assert.Equal(Gesture.Dash, SpearPose.For(ModelDb.Card<Blitzkrieg>()));
+        Assert.Equal(Gesture.RisingCut, SpearPose.For(ModelDb.Card<TableFlip>()));
+        var dash = SpearPose.Sample(Gesture.Dash, SpearPose.Contact, default, idle, 1.5f);
+        var next = SpearPose.Sample(Gesture.Sweep, SpearPose.WindUp, dash, idle);
+        Assert.True(next.Travel.X > dash.Travel.X / 2);
     }
 
     [Fact]

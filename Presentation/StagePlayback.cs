@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.TestSupport;
 using Godot;
 using Squ.Character;
+using Squ.Cards;
 
 namespace Squ.Presentation;
 
@@ -66,7 +67,23 @@ internal static class StageCardPlayPatch
 		var actor = NCombatRoom.Instance?.GetCreatureNode(cardPlay.Player.Creature);
 		if (actor == null) return;
 		Motif mark = owned ? CardMotif.For(cardPlay.Card) : Motif.Star;
-		StagePlayback.Motion(actor)?.Play(SpearPose.For(cardPlay.Card), mark.Tint());
+		if (StagePlayback.Motion(actor) is { } motion)
+		{
+			var card = cardPlay.Card;
+			var light = card switch
+			{
+				MusouAttack or LaserSwordAssassination => new Color("89e6ff"),
+				StarryNightStrike or Blitzkrieg => new Color("dba1ff"),
+				ThunderOnStillLake => new Color("74beff"),
+				_ => mark.Tint()
+			};
+			motion.Play(SpearPose.For(card), light);
+			if (card is MusouAttack) motion.Charge(MusouAttack.ResolutionDelaySeconds, releaseOnAttack: false);
+			if (card is TableFlip) motion.Charge(3, releaseOnAttack: true);
+			if (cardPlay.Target is { IsEnemy: true } target &&
+				NCombatRoom.Instance?.GetCreatureNode(target) is { } enemy)
+				motion.Aim(enemy.VfxSpawnPosition);
+		}
 		if (owned) StageEffects.Play(actor, cardPlay.Card, mark);
 	}
 }
