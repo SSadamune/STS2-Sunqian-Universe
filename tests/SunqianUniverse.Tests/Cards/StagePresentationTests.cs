@@ -270,26 +270,35 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         var salute = At(SpearPose.Salute);
         var chamber = At(SpearPose.AcrossChest);
         var finish = At(SpearPose.Follow);
-        Assert.True(salute.LeftHand.Y > salute.Neck.Y + 100 && salute.Axis.Y > .9f);
+        Assert.True(salute.LeftHand.Y > salute.Neck.Y + 100 && salute.Axis.Y > .99f);
+        Assert.True((salute.LeftHand - salute.Elbow(false)).Slide(salute.Axis).Length() > 80);
         Assert.True(MathF.Abs(chamber.LeftHand.X - chamber.Hip.X) < 60 && chamber.LeftHand.Z > 150);
         Assert.InRange(chamber.LeftHand.Y - chamber.Hip.Y, 120, 180);
-        Assert.True(finish.LeftHand.X > finish.Hip.X + 170 && finish.LeftHand.Z < -280);
+        Assert.True(finish.LeftHand.X > finish.Hip.X + 280 && finish.LeftHand.Z < -240);
+        Assert.True(finish.LeftHand.DistanceTo(finish.LeftShoulder) > 255);
+        var arm = SoldierStage.Project(finish.LeftHand) - SoldierStage.Project(finish.Elbow(false));
+        var shaft = SoldierStage.Project(finish.Shaft(SpearPose.Blade)) - SoldierStage.Project(finish.LeftHand);
+        Assert.True(MathF.Abs(arm.Cross(shaft.Normalized())) > 48);
         // The forearm sweeps through depth while the general keeps his stance.
         var idle = At(0);
+        static float Yaw(Godot.Basis part) => MathF.Atan2(-part.X.Z, part.Z.Z);
+        Assert.True(Yaw(chamber.Torso) < Yaw(idle.Torso) - .07f);
+        Assert.True(Yaw(finish.Torso) > Yaw(idle.Torso) + .12f);
         // The entire shaft starts in front and ends behind the cape.
         Assert.True(chamber.Shaft(SpearPose.Butt).Z > 0 && chamber.Shaft(SpearPose.Blade).Z > 300);
         Assert.True(finish.Shaft(SpearPose.Butt).Z < -40 && finish.Shaft(SpearPose.Blade).Z < -300);
         Assert.True(chamber.Shaft(SpearPose.Blade).X < chamber.Head.X - 100);
         Assert.True(chamber.Shaft(SpearPose.Blade).Y > chamber.Head.Y + 150);
-        Assert.True(finish.Shaft(SpearPose.Butt).X < finish.Hip.X - 205);
+        Assert.True(finish.Shaft(SpearPose.Butt).X < finish.RightShoulder.X - 50);
         Assert.True(finish.Axis.X > .85f && finish.Axis.Y > .25f);
         for (int i = 0; i <= 630; i++)
         {
             float t = i * .001f;
             var body = At(t);
             Assert.Equal(idle.Skull.X.Z, body.Skull.X.Z, 4);
-            Assert.Equal(idle.Torso.X.Z, body.Torso.X.Z, 4);
-            Assert.True(body.RightHand.DistanceTo(idle.RightHand) < 24);
+            Assert.InRange(MathF.Abs(Yaw(body.Torso) - Yaw(idle.Torso)), 0, .17f);
+            Assert.InRange(MathF.Abs(Yaw(body.Belt) - Yaw(idle.Belt)), 0, .05f);
+            Assert.True(body.RightHand.DistanceTo(idle.RightHand) < 27);
             Assert.True(body.Head.DistanceTo(idle.Head) < 28);
             float grip = (body.LeftHand - body.Grip).Dot(body.Axis);
             Assert.True(body.LeftHand.DistanceTo(body.Shaft(grip)) < .001f);
@@ -384,7 +393,75 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public void Grip_views_follow_the_elbow_and_keep_the_thumb_toward_the_point()
+    public void Resting_grip_meets_the_planted_staff_squarely_through_a_breath()
+    {
+        for (int i = 0; i <= 600; i++)
+        {
+            var body = new SoldierPose(SpearPose.Idle(i * .005f));
+            var forearm = SoldierStage.Project(body.LeftHand) - SoldierStage.Project(body.Elbow(false));
+            var pole = SoldierStage.Project(body.Shaft(10)) - SoldierStage.Project(body.Grip);
+            Assert.True(forearm.Length() > 85);
+            Assert.InRange(MathF.Abs(forearm.Normalized().Dot(pole.Normalized())), 0, .05f);
+        }
+    }
+
+    [Fact]
+    public void Painted_cuffs_point_back_to_the_elbow_when_mirrored()
+    {
+        var pos = new Godot.Vector2(206, 85);
+        foreach (bool mirror in new[] { false, true })
+        for (int i = -12; i <= 12; i++)
+        {
+            float angle = i * MathF.PI / 12;
+            void Check(Godot.Vector2 centre, Godot.Vector2 cuff)
+            {
+                var frame = SoldierStage.HandFrame(pos, angle, .97f, mirror, centre, cuff);
+                Assert.InRange(pos.DistanceTo(frame * centre), 0, .001f);
+                Assert.True((pos - frame * cuff).Normalized().Dot(Godot.Vector2.FromAngle(angle)) > .9999f);
+            }
+            Check(new(397, 746), new(391, 714));
+            Check(new(685, 640), new(647, 636));
+            Check(new(39, 49), new(14, 49));
+
+            var shaft = Godot.Vector2.FromAngle(angle);
+            var grip = SoldierStage.GraspFrame(pos, shaft, .97f, mirror);
+            Assert.True(grip.X.Normalized().IsEqualApprox(shaft));
+            Assert.True(grip.Y.Normalized().IsEqualApprox(shaft.Orthogonal() * (mirror ? 1 : -1)));
+        }
+    }
+
+    [Fact]
+    public void Lengthwise_grips_can_roll_without_reversing_the_shaft_or_exchanging_hands()
+    {
+        var idle = SpearPose.Idle(0);
+        SoldierStage.GripView Grip(Gesture move, bool right, float t = SpearPose.Follow)
+        {
+            var pose = SpearPose.Sample(move, t, idle, idle);
+            return SoldierStage.GripAt(new SoldierPose(pose), pose, right);
+        }
+
+        var chamber = Grip(Gesture.Volley, false, SpearPose.AcrossChest);
+        var order = Grip(Gesture.Volley, false);
+        var strike = Grip(Gesture.Thrust, true);
+        var overhand = Grip(Gesture.DiagonalCut, false);
+        Assert.True(chamber.Palm < .1f && order.Palm > .9f);
+        Assert.True(strike.Palm > .9f && overhand.Palm < .1f);
+        Assert.Equal(order.Cel, strike.Cel);
+        Assert.NotEqual(order.Mirror, strike.Mirror);
+        Assert.Equal(chamber.Cel, overhand.Cel);
+        Assert.NotEqual(order.Cel, overhand.Cel);
+        foreach (var view in new[] { order, strike, overhand })
+        {
+            Assert.True(view.Longitudinal > .95f);
+            Assert.True(view.Axis.X > .8f && view.Wrist.Dot(view.Axis) < -30);
+        }
+        Assert.True(order.Axis.Cross(order.Wrist) < 0);
+        Assert.True(strike.Axis.Cross(strike.Wrist) > 0);
+        Assert.True(overhand.Axis.Cross(overhand.Wrist) > 0);
+    }
+
+    [Fact]
+    public void Grip_normals_follow_the_elbow_and_stay_perpendicular_to_the_shaft()
     {
         var idle = SpearPose.Idle(0);
         SoldierPose At(Gesture gesture, float time) => new(SpearPose.Sample(gesture, time, idle, idle));

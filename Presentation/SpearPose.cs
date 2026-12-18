@@ -138,7 +138,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			Gesture.Slam => (new SpearPose(new(8, -9), -.445f, new(-52, -180), Level - 2.89f, 103, new(0, -211), 112, 1,
 					Turn: .54f, RearLift: 34, Overhead: 1),
 				Land, Land with { Hip = new(121, 158), Lean = 1.15f }),
-			Gesture.Volley => (new SpearPose(new(-10, -13), -.009f, new(51, -307), .18f, 0, Order: .4f, Rest: 1),
+			Gesture.Volley => (new SpearPose(new(-10, -13), -.009f, new(51, -307), -.13f, 0, Order: .4f, Rest: 1),
 				new SpearPose(new(5, -10), .029f, new(142, -91), Level - .32f, 0, Yaw: .31f, Order: 1, Rest: 1),
 				new SpearPose(new(10, -9), .033f, new(52, -91), Level - .32f, 0, Yaw: -.94f, Order: 1, Rest: 1)),
 			Gesture.Brace => (Guard, Guard with { Hip = new(14, 52), Lean = .084f, Reach = new(119, 62), Spear = -1.09f },

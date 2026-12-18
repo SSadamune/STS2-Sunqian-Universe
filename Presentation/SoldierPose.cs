@@ -12,7 +12,7 @@ internal readonly struct SoldierPose
 	internal readonly Vector3 Grip, Axis, LeftHand, RightHand;
 	internal readonly Vector3 RightShoulder, LeftShoulder;
 	private readonly float _leftLink, _rightLink;
-	private readonly float _crouch, _rest, _overhead, _catchTurn;
+	private readonly float _crouch, _rest, _overhead, _catchTurn, _salute, _open;
 
 	internal Vector3 Shaft(float along) => Grip + Axis * along;
 
@@ -31,15 +31,21 @@ internal readonly struct SoldierPose
 	{
 		_crouch = p.Crouch;
 		_rest = p.Rest;
+		_salute = SmoothStep(0, .27f, p.Order) * (1 - SmoothStep(.4f, .86f, p.Order))
+			* SmoothStep(0, 97, -p.Reach.Y);
 		_catchTurn = SmoothStep(0, .18f, p.Pass) * (1 - SmoothStep(.33f, .73f, p.Pass))
 			* SmoothStep(.48f, 1, p.Hold);
 		float sweep = p.Sweep;
 		float yaw = Lerp(.64f + 1.91f * p.Turn + 1.18f * p.Palm, .30f - .75f * p.Yaw, sweep);
 		float command = SmoothStep(.4f, 1, p.Order);
-		float open = command * SmoothStep(.05f, .94f, -p.Yaw);
+		_open = command * SmoothStep(.05f, .94f, -p.Yaw);
 		float drive = p.Cut * SmoothStep(-.80f, 1.31f, p.Spear);
 		yaw += .91f * drive - .48f * p.Cut;
 		yaw -= .08f * p.Crouch + .285f * p.Block;
+		// Settle back as the fist comes in, then let the ribs follow it
+		// through a short arc. The eyes remain trained on the target.
+		float orderTurn = -.043f * _salute + command * Lerp(-.095f, .16f, SmoothStep(-1.84f, .86f, -p.Yaw));
+		yaw += orderTurn;
 		// Look into the turn early, then keep the enemy in sight as the
 		// shoulders pass through profile. The neck follows the rotating ribs.
 		float look = .61f + 1.79f * p.Turn + .96f * p.Palm + .115f * Sin(Tau * p.Turn);
@@ -51,7 +57,7 @@ internal readonly struct SoldierPose
 
 		Hip = new(p.Hip.X, 278 - p.Hip.Y, 0);
 		Torso = new Basis(Vector3.Back, -p.Lean) * new Basis(Vector3.Up, yaw);
-		Belt = new Basis(Vector3.Up, Lerp(.63f, yaw, .71f));
+		Belt = new Basis(Vector3.Up, Lerp(.63f, yaw - orderTurn, .71f) + .29f * orderTurn);
 		float breath = p.Breath;
 		Neck = Hip + Torso * new Vector3(0, 221 + breath, 0);
 		float high = _overhead = p.Overhead;
@@ -63,9 +69,10 @@ internal readonly struct SoldierPose
 		RightAnkle = new(-74 + p.RearStep, 41 + p.RearLift, 59 + 36 * Sin(Pi * p.RearStep / 406));
 		RightShoulder = Hip + Torso * new Vector3(-107, 166 + breath - 5 * p.Rest, 0);
 		LeftShoulder = Hip + Torso * new Vector3(107, 166 + breath, 0);
-		// Issue the order with the arm alone. Protract the scapula slightly
-		// at extension without turning the shoulder line or changing the gaze.
-		LeftShoulder += new Vector3(14, 4, 0) * (command * (1 - SmoothStep(.4f, 1.6f, p.Yaw)));
+		// Raise the shoulder with the salute, then reach from the shoulder
+		// blade as the elbow opens. The rear arm counterbalances the turn.
+		LeftShoulder += new Vector3(0, 12, 0) * _salute;
+		LeftShoulder += new Vector3(24, 6, 0) * (command * (1 - SmoothStep(.4f, 1.6f, p.Yaw)));
 		LeftShoulder += new Vector3(31, 0, -14) * drive;
 
 		float pitch = SpearPose.Level - p.Spear;
@@ -79,7 +86,8 @@ internal readonly struct SoldierPose
 		float held = p.RightGrip;
 		Vector3 fore = new(p.Wrist.X - 500, SpearPose.Ground - p.Wrist.Y, Lerp(-55, 161, p.Hold) - 68 * p.Block);
 		// The left wrist passes in front of the chest, then behind the cape.
-		fore.Z += command * (5 + 238 * Sin(.9f * p.Yaw + .14f)) - 78 * open;
+		fore.Z += command * (5 + 238 * Sin(.9f * p.Yaw + .14f)) - 51 * _open;
+		fore.X += 68 * _open;
 		fore.Z += 244 * p.Cut - 357 * drive;
 		fore += new Vector3(126, 87, 0) * Sin(Pi * p.Cut);
 		// Stay outside the breastplate as the butt passes across the belt.
@@ -119,6 +127,7 @@ internal readonly struct SoldierPose
 		}
 		Vector3 freeRight = RightShoulder + Torso * new Vector3(-19 - 7 * p.Rest, -206 - 39 * p.Rest, 42 - 13 * p.Rest);
 		freeRight += new Vector3(-144, 42, -68) * drive;
+		freeRight += new Vector3(-20, 4, -10) * _open;
 		Vector3 cast = RightShoulder + new Vector3(247, 31, 28);
 		Vector3 freeLeft = LeftShoulder + new Vector3(1, -128, -93);
 		for (int i = 0; i < 3; i++)
@@ -167,6 +176,16 @@ internal readonly struct SoldierPose
 		pole = pole.Lerp(right ? new Vector3(-1, 0, 1) : new Vector3(1, 0, -1),
 			SmoothStep(right ? .54f : .2f, right ? 1 : .69f, _overhead));
 		if (!right) pole = pole.Lerp(new Vector3(-1, 0, -1), SmoothStep(.71f, 1, _overhead));
+		// Drop the resting elbow until the forearm meets the original
+		// grip at a right angle to the planted spear.
+		if (!right)
+		{
+			pole = pole.Lerp(new Vector3(0, -1, -.58f), _rest);
+			// Lift from the elbow, leaving room between the bracer and shaft.
+			pole = pole.Lerp(new Vector3(-1, -.4f, -.78f), _salute);
+			// Finish with a long shoulder-to-wrist line above the shaft.
+			pole = pole.Lerp(new Vector3(-.6f, 1.15f, -1), _open);
+		}
 		// Flare the leading elbow out as the shoulder dips below the knee.
 		// A relaxed hanging elbow would pass through the floor here.
 		if (!right) pole = pole.Lerp(new Vector3(1, .68f, -.38f), SmoothStep(.25f, .94f, _crouch));

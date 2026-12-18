@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="768" viewBox="0 0 480 192">
+<!-- Each cel has the blade to the right. The pole passes through (48,48).
+     Palm, back and the narrower grip seen along an outstretched arm. -->
+<defs>
+  <linearGradient id="skin" x2="0.35" y2="1">
+    <stop stop-color="#edc09a"/><stop offset=".6" stop-color="#d8a581"/><stop offset="1" stop-color="#ae7859"/>
+  </linearGradient>
+</defs>
+<g fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M16 56 Q17 79 39 83 Q63 88 76 70 L82 58 L68 51 L34 52Z"/>
+  <path fill="#905f45" stroke="none" d="M19 57 Q38 61 53 56 L70 61 Q43 63 46 82 Q25 79 19 57"/>
+  <path d="M33 28 Q24 20 18 29 Q14 34 17 44 L19 51 Q24 56 31 51 Q35 43 33 28Z"/>
+  <path d="M47 22 Q41 13 34 20 Q28 24 31 46 Q32 56 40 55 Q51 55 47 22Z"/>
+  <path d="M64 21 Q61 11 50 16 Q43 19 46 45 Q46 53 55 53 Q65 54 64 21Z"/>
+  <path d="M79 37 Q82 21 70 19 Q59 17 62 41 Q62 51 71 50 Q82 50 79 37Z"/>
+  <path d="M45 68 Q49 57 60 54 L48 47 Q42 43 45 36 Q49 30 58 33 L74 39 Q87 45 81 61 Q78 71 68 77"/>
+  <path fill="#b47c58" stroke="none" d="M45 74 Q49 58 64 54 L48 44 Q58 47 71 53 Q59 57 57 66Z"/>
+</g>
+<g transform="translate(96)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M49 55 L82 51 Q86 64 72 70 L53 70Z"/>
+  <path d="M18 64 L14 43 Q11 22 28 25 Q33 13 45 19 Q52 10 62 18 Q79 15 81 34 L78 52 L71 72 Q63 86 36 81 Q21 78 18 64Z"/>
+  <path fill="#a46d50" stroke="none" d="M16 33 Q22 46 31 39 Q39 43 47 36 Q56 41 63 32 Q72 37 79 30 L76 46 Q69 45 63 42 Q57 51 48 46 Q42 54 31 48 Q24 54 20 49Z"/>
+  <path fill="#875738" stroke="none" d="M19 51 Q30 75 70 69 Q58 86 31 77 Q22 73 19 51Z"/>
+  <path fill="none" stroke="#513329" stroke-width="3.6" d="M29 25 Q29 38 32 48 M45 20 Q44 30 48 45 M62 18 Q62 29 64 41"/>
+</g>
+<!-- Longitudinal grips. Both are LEFT hands. The palm shows the thumb
+     above the shaft; the back shows its tip underneath. -->
+<g transform="translate(192)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 35 Q21 45 30 53 L71 57 Q84 46 74 32 Q56 20 18 26Z" fill="#966343"/>
+  <path d="M77 43 Q81 61 71 67 Q66 73 61 66 L57 52 Q50 46 57 38 Q61 34 69 38Z"/>
+  <path d="M63 56 Q65 77 53 77 Q47 77 44 67 L41 51 Q44 40 56 42 Q62 44 63 56Z"/>
+  <path d="M48 61 Q48 74 40 74 Q31 75 28 63 L26 52 Q26 44 35 44 Q45 44 48 61Z"/>
+  <path d="M32 60 Q35 71 27 70 Q18 71 15 58 Q12 48 19 47 Q28 45 32 60Z"/>
+  <path d="M9 20 Q19 19 32 17 Q51 14 64 21 Q80 26 87 39 Q91 48 80 49 Q75 49 66 40 L55 40 Q33 49 11 45Z"/>
+  <path fill="#b6835e" stroke="none" d="M12 34 Q31 45 55 32 L68 35 Q79 46 85 42 Q83 54 67 38 L54 38 Q31 47 13 43Z"/>
+  <path fill="none" stroke="#72482f" stroke-width="2.6" d="M64 38 L62 32"/>
+</g>
+<g transform="translate(288)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M40 67 Q55 52 67 56 L79 51 Q90 49 86 59 Q78 73 54 73Z"/>
+  <path d="M9 42 L19 38 Q25 22 35 24 Q41 15 52 19 Q60 13 68 20 Q81 16 82 35 L78 50 Q73 56 67 66 Q58 75 39 74 L10 77Z"/>
+  <path fill="#ad7752" stroke="none" d="M12 62 Q49 71 64 54 Q74 50 80 33 L76 49 Q66 59 65 65 Q52 75 12 75Z"/>
+  <path fill="#bd8660" stroke="none" d="M23 34 Q34 39 38 30 Q43 36 55 28 Q61 35 69 28 L76 33 Q66 39 57 35 Q48 44 39 39 Q31 44 23 34Z"/>
+  <path fill="none" stroke="#68412e" stroke-width="3.4" d="M35 24 L38 36 M52 19 L55 35 M68 20 L69 34"/>
+</g>
+<g transform="translate(0 96)" fill="url(#skin)" stroke="#241b19" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M12 32 Q25 33 39 23 Q55 10 62 17 q11 6 -4 15 L61 34 Q80 24 91 32 c12 5 8 16 -2 14 Q75 38 76 43 Q86 39 97 45 c12 5 8 16 -2 14 Q81 53 75 56 Q82 51 93 58 c12 5 8 16 -2 14 Q77 65 71 68 Q71 67 82 68 c12 5 8 16 -2 14 Q66 81 55 79 Q41 79 16 68Z"/>
+<path fill="#a77254" stroke="none" d="M16 54 Q35 74 83 72 L56 77 Q41 78 18 67Z"/><path fill="#b47a57" stroke="none" d="M35 30 Q55 38 40 59 Q52 46 65 48 Q54 44 61 33Z"/>
+</g>
+<g transform="translate(160 96)" fill="url(#skin)" stroke="#241b19" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M12 32 Q25 33 39 23 Q55 6.5 69.5 13.5 q11 6 -4 15 L61 34 Q98.5 24.5 109.5 29 c12 5 8 16 -2 14 Q93.5 38.5 76 43 Q105 39 116 44 c12 5 8 16 -2 14 Q100 53 75 56 Q98.5 52.5 109.5 59 c12 5 8 16 -2 14 Q93.5 66.5 71 68 Q83 69 94 70 c12 5 8 16 -2 14 Q78 83 55 79 Q41 79 16 68Z"/>
+<path fill="#a77254" stroke="none" d="M16 54 Q35 74 83 72 L56 77 Q41 78 18 67Z"/><path fill="#b47a57" stroke="none" d="M35 30 Q55 38 40 59 Q52 46 65 48 Q54 44 61 33Z"/>
+</g>
+<g transform="translate(320 96)" fill="url(#skin)" stroke="#241b19" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
+<path d="M12 32 Q25 33 39 23 Q55 3 77 10 q11 6 -4 15 L61 34 Q117 25 128 26 c12 5 8 16 -2 14 Q112 39 76 43 Q124 39 135 43 c12 5 8 16 -2 14 Q119 53 75 56 Q115 54 126 60 c12 5 8 16 -2 14 Q110 68 71 68 Q95 71 106 72 c12 5 8 16 -2 14 Q90 85 55 79 Q41 79 16 68Z"/>
+<path fill="#a77254" stroke="none" d="M16 54 Q35 74 83 72 L56 77 Q41 78 18 67Z"/><path fill="#b47a57" stroke="none" d="M35 30 Q55 38 40 59 Q52 46 65 48 Q54 44 61 33Z"/>
+</g>
+</svg>
