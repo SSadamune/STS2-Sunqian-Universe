@@ -1,103 +1,289 @@
 #nullable enable
 using Godot;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 
 namespace Squ.Presentation;
 
-/// <summary>Paint inside the game's frame alpha below the rules, banner, enchantments and cost.</summary>
+/// <summary>The static finish and moving foil use the same bevels in card-local units.</summary>
 internal partial class NArmourFrame : Node2D
 {
-	private const string Lacquer = """
-		shader_type canvas_item;
-		render_mode unshaded;
-		varying vec2 pos;
-		varying vec3 tint;
+	internal static int Shape(CardModel card) => card switch
+	{
+		{ Rarity: CardRarity.Ancient } => 0,
+		{ Type: CardType.Attack } => 1,
+		{ Type: CardType.Power } => 2,
+		_ => 0,
+	};
 
-		void vertex() {
-			pos = VERTEX;
-			tint = COLOR.rgb;
+	internal const string Relief = """
+		float ridge(float d, float width) {
+			return 1.0 - smoothstep(0.0, width, abs(d));
+		}
+		float clipped(vec2 p, vec2 extent, float cut) {
+			vec2 q = extent - abs(p);
+			return min(min(q.x, q.y), (q.x+q.y-cut)*.7071);
+		}
+		// Each guard is folded over the outside rail. Positive distances are metal.
+		float shoulder(float x, float y) {
+			float u = x-104., v = y+198.;
+			return min(min(13.+v-.50*(45.-u), (45.-u)-.21*(v+13.)),
+				min(u-.34*v, .86*u+30.-v));
+		}
+		float heel(float x, float y) {
+			float s = 148.-x, t = 208.-y;
+			return min(min(1.+s-.10*t, 1.+t-.09*s), min(s+t-16., 54.-s-.69*t));
+		}
+		float stock(vec2 p) {
+			float x = abs(p.x), y = p.y;
+			float edge = clipped(p,vec2(145.,202.),25.);
+			edge = min(edge,142.5-x+1.7*cos(y*.026));
+			edge = min(edge,y+203.-4.*ridge(x-79.,33.));
+			float fin = min(min(149.-x-.16*(y+141.), x-115.), min(y+153.-.45*(x-120.), -93.-y-.82*(149.-x)));
+			float crest = min(106.-x, min(y+210.-.22*x,-183.-y));
+			float foot = min(117.-x, min(210.-y-.19*x, y-174.));
+			return max(max(max(edge,fin),max(crest,foot)),max(shoulder(x,y),heel(x,y)));
+		}
+		float sill(float x, float form) {
+			if (form==1.) return 15. - .332*x;
+			return 10. - max(0.,x-106.);
 		}
 
-		float line(float d, float w) {
-			return 1.0 - smoothstep(max(0.0, w - .65), w + .65, abs(d));
-		}
-		float inset(vec2 p, vec2 halfsize, float clip) {
-			vec2 d = halfsize - abs(p);
-			return min(min(d.x,d.y), (d.x + d.y - clip) * .7071);
-		}
-
-		void fragment() {
-			float x = abs(pos.x);
-			float y = pos.y;
-			float grain = fract(52.982 * fract(dot(floor(pos), vec2(.06711,.00584)))) - .5;
-			float gleam = .5 + .5 * sin(x * .051 + y * .026);
-			float band = .5 + .5 * cos(x * .11 - y * .08);
-			vec3 shadow = vec3(.041,.044,.078);
-			vec3 bronze = mix(vec3(.39,.216,.134),vec3(.94,.739,.407),gleam);
-			vec3 gold = mix(bronze,vec3(1.0,.909,.632),.26 + .39 * band);
-			vec3 steel = mix(vec3(.055,.099,.175),vec3(.172,.279,.329),gleam);
-			float margin = inset(pos,vec2(145.0,206.0),14.0);
-			vec3 paint = mix(shadow,steel,smoothstep(.5,5.0,margin));
-			// Engraved scales alternate half a tile down the two forged rails.
-			float row = floor((y + 211.0) / 16.0);
-			vec2 tile = vec2(mod(x + mod(row,2.0)*6.0,12.0)-6.0,mod(y+211.0,16.0)-8.0);
-			float scallop = tile.y - 3.5 + abs(tile.x)*.65;
-			paint *= .82 + .18 * smoothstep(-7.0,4.0,scallop);
-			paint += vec3(.065,.09,.09)*line(scallop,.72);
-			paint = mix(paint,shadow,line(margin-4.0,1.5));
-			paint = mix(paint,gold,line(margin-1.3,1.15));
-			paint = mix(paint,bronze,line(margin-5.4,.55));
-			// Recessed ink panel with faint overlapping waves at its foot.
-			float panel = inset(pos,vec2(128.0,185.0),10.0);
-			float wave = length(vec2(mod(x,42.0)-21.0, y-194.0));
-			float rings = line(mod(wave,5.0)-2.5,.54) * smoothstep(136.0,187.0,y);
-			vec3 ink = mix(vec3(.116,.125,.158),vec3(.056,.078,.131),smoothstep(45.0,202.0,y));
-			ink += vec3(.016,.02,.023) * cos(pos.x*.023);
-			ink += vec3(.052,.064,.075)*rings;
-			paint = mix(paint,shadow,smoothstep(-5.0,-3.0,panel));
-			paint = mix(paint,bronze,line(panel+2.0,1.05));
-			paint = mix(paint,ink,smoothstep(.0,3.0,panel));
-			// Lamellar corner guards with overlapping gilded bevels and swept points.
-			float point = x + .78*y;
-			float wing = min(point-259.0,margin-3.0);
-			if (wing > -1.0) {
-				float cut = x - .48*y;
-				vec3 plate = mix(bronze*.56,gold,.29 + .47*band);
-				plate *= .65 + .35 * smoothstep(261.0,291.0,point);
-				plate = mix(plate,shadow,line(point-267.0,2.2));
-				plate = mix(plate,gold,line(point-271.0,.9));
-				plate = mix(plate,steel*.52,smoothstep(275.0,277.0,point));
-				plate = mix(plate,gold,line(point-278.0,.88));
-				plate = mix(plate,bronze,line(cut-42.0,1.0)*smoothstep(279.0,284.0,point));
-				paint = mix(paint,plate,smoothstep(-1.0,1.0,wing));
-				paint = mix(paint,gold,line(wing,.75));
+		// Height, copper, gilt and signed portrait distance. The deep channels
+		// are cut into the plate before either light pass is evaluated.
+		vec4 relief(vec2 p, float form) {
+			float x = abs(p.x), y = p.y;
+			float edge = stock(p);
+			float top = -152. + .00042*x*x;
+			float window = min(119.5-x, min(sill(x,form)-y, y-top));
+			if (form==2.) {
+				vec2 arc = max(vec2(x-61.5, y+48.), vec2(0.));
+				window = min(y-top, 58.-length(arc));
 			}
-			float spear = abs(y-195.0) + x*.057;
-			paint = mix(paint,bronze,line(spear-6.6,.7));
-			paint = mix(paint,gold,line(y-195.0,.75)*(1.0-smoothstep(.0,100.0,x)));
-			paint += grain * .025;
-			COLOR = vec4(paint * tint, COLOR.a);
+			float rim = -window;
+			float panel = clipped(p,vec2(126.,182.),12.);
+			float rail = 1.-smoothstep(0.,5.,panel);
+			float head = 1.-smoothstep(top,top+1.,y);
+			float h = .11 + .28*rail + .26*head;
+			float copper = .0, gilt = .0;
+			// A stepped outside lip and mortised guard.
+			h += .64*ridge(edge-3.5,3.5) - .34*ridge(edge-7.,1.8);
+			copper += ridge(edge-3.,2.8);
+			gilt += ridge(edge-2.,1.12);
+			float rib = x-134.;
+			float chevron = mod(y+.91*abs(rib)+220.,34.)-17.;
+			float scale = ridge(rib,6.7)*smoothstep(-158.,-139.,y);
+			h += scale*(.24+.24*chevron/17.-.49*ridge(chevron+14.,2.));
+			copper += scale*ridge(chevron+11.5,2.6);
+			h += .28*ridge(panel+1.8,2.2) - .18*ridge(panel-1.,1.7);
+			gilt += .76*ridge(panel+1.8,1.3);
+
+			// Double chamfer following the illustration (point, arch or flat).
+			if (rim < 14.) {
+				h = .21 + .74*ridge(rim-4.5,5.) + .26*ridge(rim-9.,1.7);
+				copper = ridge(rim-4.,5.)+.84*ridge(rim-9.,1.75);
+				gilt = ridge(rim-2.,1.85);
+			}
+			float arch = abs(y+176.+.00039*x*x);
+			float tab = arch + max(0.,x-107.)*.72;
+			float seam = 20. - tab;
+			if (head>.5 && seam>-3.) {
+				h = .44 + .19*ridge(tab-15.,6.) - .23*ridge(seam+1.,2.);
+				copper = .92*ridge(seam-1.,2.7);
+				gilt = .92*ridge(seam-2.,1.12);
+				float inlay = x+1.28*arch+7.;
+				float barb = ridge(inlay-125.,3.)+ridge(inlay-117.,1.8);
+				h += .47*barb - .34*ridge(inlay-121.,2.5);
+				copper += barb;
+				gilt += ridge(inlay-126.,1.6);
+			}
+			// Two swept, folded blades cover the ends of the name plate.
+			float wing = shoulder(x,y);
+			float run = x-.48*(y+174.);
+			if (wing>-1.) {
+				float flute = run - 132.;
+				float blade = abs(flute)+.36*(y+181.);
+				float vein = ridge(blade-13.,2.);
+				float spine = ridge(flute,14.);
+				h = .15 + .76*spine + .43*ridge(wing-3.,3.) - .22*ridge(wing-7.,2.) + .32*vein;
+				copper = .73*ridge(wing-5.,4.) + .95*ridge(flute-4.,5.);
+				gilt = ridge(wing-2.,1.45)+ridge(flute,1.85)+.72*vein;
+			}
+			float shoulderLine = x-.28*(y+159.)-122.;
+			if (x>119. && y< -80. && y> -161. && shoulderLine>0. && wing<0.) {
+				float side = min(edge, shoulderLine);
+				h = .37+.5*ridge(side-6.,5.) - .26*ridge(side-10.,1.6);
+				copper = ridge(side-3.7,3.9);
+				gilt = ridge(side-1.9,1.3);
+			}
+			// Interlocked tail pieces finish in a floating double bevel.
+			float tail = heel(x,y);
+			if (tail> -1.) {
+				float rake = x+.69*y-237.;
+				float slot = ridge(rake-17.,3.);
+				h = .29 + .58*ridge(tail-6.,6.) + .41*ridge(rake-12.,4.) - .22*slot;
+				copper = .9*ridge(tail-5.,4.5)+ridge(rake-13.,3.);
+				gilt = ridge(tail-2.,1.6)+ridge(rake-10.,1.4)+.61*ridge(rake-21.,1.3);
+			}
+			if (x<108. && y>=182.) {
+				float flute = abs(y-195.)+.119*x;
+				float bevel = ridge(flute-10.,3.);
+				h += .44*bevel + .18*ridge(y-195.,4.) - .32*ridge(flute-6.,2.);
+				copper += bevel;
+				gilt += ridge(flute-11.,1.2);
+				float cut = abs(y-195.)+.29*x;
+				h += .45*ridge(cut-9.,4.) - .23*ridge(cut-14.,2.);
+				gilt += ridge(cut-8.,1.5);
+				copper += ridge(cut-6.,4.);
+			}
+			return vec4(max(0.,h),min(copper,1.),min(gilt,1.),window);
+		}
+
+		// Screen-space slope tracks the card when the hand fans or zooms.
+		vec3 facet(float height) {
+			vec2 slope = vec2(dFdx(height),dFdy(height));
+			return normalize(vec3(-slope*3.6,1.));
 		}
 		""";
 
-	private static ShaderMaterial? _finish;
-	private Texture2D? _cutout;
+	private const string Finish = """
+		shader_type canvas_item;
+		render_mode unshaded;
+		varying vec2 pos;
+		uniform float shape;
+		uniform float rank;
+		void vertex() { pos = VERTEX; }
+		""" + Relief + """
+		void fragment() {
+			vec4 map = relief(pos, shape);
+			vec3 n = facet(map.x);
+			float x=abs(pos.x), y=pos.y;
+			float edge = stock(pos);
+			float grain = fract(52.982 * fract(dot(floor(pos*vec2(.38,1.4)),vec2(.06711,.00584))))-.5;
+			float sheen = .5+.5*cos(pos.x*.051+y*.023+n.x*2.8);
+			float flash = pow(.5+.5*cos(x*.064-y*.021+n.y*3.7),5.);
+			float light = max(0.,dot(n,vec3(-.47,.68,.55)));
+			float depth = smoothstep(.08,.64,map.x);
+			vec3 violet = mix(vec3(.034,.018,.062),vec3(.19,.086,.285),depth);
+			violet += vec3(.096,.056,.13)*sheen + vec3(.11,.072,.148)*flash;
+			vec3 copper = mix(vec3(.41,.158,.087),vec3(.94,.545,.278),sheen);
+			vec3 gold = mix(vec3(.75,.409,.13),vec3(1.,.91,.57),.28+.72*sheen);
+			vec3 trim = mix(copper,gold,map.z);
+			vec3 paint = mix(violet,trim,max(map.y,map.z));
+			paint *= .31+.5*depth+.3*light;
+			paint += (.044+.19*flash+.082*sheen)*light*depth;
+			paint += grain*.043;
+			// A charcoal rules field, with a subtle hammered arc at the foot.
+			float panel = clipped(pos,vec2(126.,182.),12.);
+			float arc = length(vec2(mod(x,36.)-18.,y-194.));
+			float rings = ridge(mod(arc,5.)-2.5,.93)*smoothstep(135.,193.,y);
+			vec3 ink = mix(vec3(.157,.106,.205),vec3(.067,.041,.106),smoothstep(24.,190.,y));
+			ink += .011*grain + vec3(.044,.029,.047)*rings;
+			paint = mix(paint,ink,smoothstep(0.,4.,panel)*smoothstep(10.,19.,-map.w)*smoothstep(-148.,-140.,y));
+			// Rarity is still visible on the arch and portrait trim.
+			float ribbon = 1.-smoothstep(-161.,-151.,y);
+			vec3 accent = rank>1.5 ? gold : vec3(.70,.51,.96);
+			float wire = max(ridge(map.w+3.,2.7),ridge(y+198.+.00043*x*x,1.9)*ribbon);
+			paint = mix(paint,accent,step(.5,rank)*wire*.92);
+			paint *= .46+.54*smoothstep(0.,2.,edge);
+			float opacity = smoothstep(-.5,.5,edge)*(1.-smoothstep(-.5,.5,map.w));
+			COLOR = vec4(paint*COLOR.rgb, opacity*COLOR.a);
+		}
+		""";
 
-	public NArmourFrame()
+	private const string Shadow = """
+		shader_type canvas_item;
+		render_mode unshaded;
+		varying vec2 pos;
+		varying vec4 shade;
+		void vertex() {
+			pos = VERTEX-vec2(150.,211.);
+			shade = COLOR;
+		}
+		""" + Relief + """
+		void fragment() {
+			COLOR = vec4(shade.rgb, shade.a*smoothstep(-2.,2.,stock(pos)));
+		}
+		""";
+
+	private const string Plate = """
+		shader_type canvas_item;
+		render_mode unshaded;
+		varying float row;
+		void vertex() { row = VERTEX.y; }
+		void fragment() {
+			float light = .5+.5*cos(.14*row-.8);
+			vec3 face = mix(vec3(.71,.39,.19), vec3(1.,.86,.57),.4+.6*light);
+			COLOR.rgb = face * (.37 + .73 * COLOR.g) + .12 * (1.-smoothstep(0.,2.,abs(row-6.)));
+		}
+		""";
+
+	private static readonly ShaderMaterial?[,] Finishes = new ShaderMaterial[3,3];
+	private static Shader? _steel;
+	private static ShaderMaterial? _plate, _shade;
+	private TextureRect _shadow = null!;
+	private Material? _originalShadow;
+	private TextureRect _frame = null!, _banner = null!, _border = null!, _portrait = null!;
+	private Vector2 _portraitOrigin;
+	private NinePatchRect _plaque = null!;
+	private Material? _originalPlate;
+	private Color _frameColor, _bannerColor, _borderColor;
+
+	internal void Bind(NCard card, CardModel model)
 	{
-		_finish ??= new ShaderMaterial { Shader = new Shader { Code = Lacquer } };
-		Material = _finish;
+		if (_frame == null)
+		{
+			_frame = card.GetNode<TextureRect>("%Frame");
+			_banner = card.GetNode<TextureRect>("%TitleBanner");
+			_border = card.GetNode<TextureRect>("%PortraitBorder");
+			_portrait = card.GetNode<TextureRect>("%Portrait");
+			_shadow = card.GetNode<TextureRect>("CardContainer/Shadow");
+			_plaque = card.GetNode<NinePatchRect>("%TypePlaque");
+			Position = -_frame.Position;
+			Hide();
+			_frame.AddChild(this);
+		}
+		if (!Visible)
+		{
+			_frameColor = _frame.SelfModulate;
+			_bannerColor = _banner.SelfModulate;
+			_borderColor = _border.SelfModulate;
+			_originalShadow = _shadow.Material;
+			_shadow.Material = _shade ??= new ShaderMaterial { Shader = new Shader { Code = Shadow } };
+			_portraitOrigin = _portrait.Position;
+			_portrait.Position += new Vector2(0, 9);
+			_frame.SelfModulate = _banner.SelfModulate = _border.SelfModulate = Colors.Transparent;
+		}
+		if (_plaque.Material != _plate || _plate == null)
+		{
+			_originalPlate = _plaque.Material;
+			_plaque.Material = _plate ??= new ShaderMaterial { Shader = new Shader { Code = Plate } };
+		}
+		int shape = Shape(model);
+		int rank = model.Rarity switch { CardRarity.Rare => 2, CardRarity.Uncommon => 1, _ => 0 };
+		if (Finishes[shape,rank] is not { } finish)
+		{
+			finish = new ShaderMaterial { Shader = _steel ??= new Shader { Code = Finish } };
+			finish.SetShaderParameter("shape", shape);
+			finish.SetShaderParameter("rank", rank);
+			Finishes[shape,rank] = finish;
+		}
+		Material = finish;
+		Show();
 	}
 
-	internal void SyncTexture()
+	internal void Clear()
 	{
-		var cutout = GetParent<TextureRect>().Texture;
-		if (_cutout == cutout) return;
-		_cutout = cutout;
-		QueueRedraw();
+		if (!Visible) return;
+		_frame.SelfModulate = _frameColor;
+		_banner.SelfModulate = _bannerColor;
+		_border.SelfModulate = _borderColor;
+		_portrait.Position = _portraitOrigin;
+		_shadow.Material = _originalShadow;
+		if (_plaque.Material == _plate) _plaque.Material = _originalPlate;
+		Hide();
 	}
 
-	public override void _Draw()
-	{
-		if (_cutout != null) DrawTextureRect(_cutout, new(-150, -211, 300, 422), false);
-	}
+	public override void _Draw() => DrawRect(new(-150,-211,300,422), Colors.White);
 }

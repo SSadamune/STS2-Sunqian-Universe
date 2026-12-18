@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -181,9 +182,28 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.Equal(originalHighlight, node.CardHighlight.Visible);
             Assert.Same(originalMaterial, title.Material);
             Assert.Equal(originalTitle, new Rect2(title.Position, title.Size));
-            Assert.Equal(originalPortrait, new Rect2(portrait.Position, portrait.Size));
+            var metalPortrait = new Rect2(portrait.Position, portrait.Size);
+            Assert.Equal(0f, frame.SelfModulate.A);
             Assert.True(node.GetNode<TextureRect>("%TitleBanner").Visible);
             Assert.True(node.GetNode<TextureRect>("%PortraitBorder").Visible);
+
+            node.Model = record;
+            node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(1f, frame.SelfModulate.A);
+            Assert.Equal(ScriptRecordCardFrame.PortraitTopY, portrait.Position.Y);
+            Assert.Same(ScriptRecordCardInk.Print, title.Material);
+
+            node.Model = Combat.CreateCard<GruntScript>(Player);
+            node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(metalPortrait, new Rect2(portrait.Position, portrait.Size));
+
+            node.Model = Combat.CreateCard<StrikeIronclad>(Player);
+            node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(originalPortrait, new Rect2(portrait.Position, portrait.Size));
+            Assert.Equal(1f, frame.SelfModulate.A);
+            Assert.Equal(1f, node.GetNode<Control>("%TitleBanner").SelfModulate.A);
+            Assert.Equal(1f, node.GetNode<Control>("%PortraitBorder").SelfModulate.A);
+            Assert.Same(originalMaterial, title.Material);
         }
         finally { node.QueueFree(); }
         string? previewPath = System.Environment.GetEnvironmentVariable("SUNQIAN_SCRIPT_FRAME_PREVIEW");

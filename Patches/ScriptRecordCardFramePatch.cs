@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
+using Squ.Presentation;
 
 #nullable enable
 
@@ -78,6 +79,8 @@ internal static class ScriptRecordCardFrame
         }
         if (!layout.Applied)
         {
+            // A reused holder must shed the metal frame's portrait offset first.
+            NCardInlay.Find(card)?.Clear();
             layout.DescriptionRect = new Rect2(description.Position, description.Size);
             layout.ShadowTexture = shadow.Texture;
             layout.TitleRect = new Rect2(title.Position, title.Size);
@@ -120,6 +123,7 @@ internal static class ScriptRecordCardFrame
 internal static class ScriptRecordCardPortraitFramePatch
 {
     [HarmonyPostfix]
+    [HarmonyPriority(Priority.First)]
     private static void Postfix(NCard __instance) => ScriptRecordCardFrame.Apply(__instance);
 }
 

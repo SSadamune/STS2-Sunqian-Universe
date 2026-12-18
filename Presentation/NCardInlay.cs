@@ -34,7 +34,7 @@ internal partial class NCardInlay : Node2D
 	{
 		_highlighted = false;
 		_foil?.Reset();
-		_frame?.Hide();
+		_frame?.Clear();
 		Hide();
 	}
 
@@ -66,17 +66,10 @@ internal partial class NCardInlay : Node2D
 			return;
 		}
 		bool border = model.Rarity != CardRarity.Ancient;
-		if (border && layer._frame == null)
-		{
-			var frame = card.GetNode<TextureRect>("%Frame");
-			layer._frame = new NArmourFrame { Position = -frame.Position };
-			frame.AddChild(layer._frame);
-		}
-		if (layer._frame != null)
-		{
-			layer._frame.Visible = border;
-			if (border) layer._frame.SyncTexture();
-		}
+		if (border)
+			(layer._frame ??= new NArmourFrame()).Bind(card, model);
+		else
+			layer._frame?.Clear();
 		layer.Show();
 		if (layer._foil == null && StagePlayback.Effects)
 		{
@@ -143,6 +136,24 @@ internal static class CardInlayPatch
 {
 	[HarmonyPostfix]
 	private static void Postfix(NCard __instance) => NCardInlay.Refresh(__instance);
+}
+
+[HarmonyPatch(typeof(NCard), "UpdateTitleLabel")]
+internal static class ArmourTitlePatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NCard __instance)
+	{
+		if (__instance.Visibility != ModelVisibility.Visible ||
+			__instance.Model is not { Rarity: not CardRarity.Ancient, CurrentUpgradeLevel: 0 } model ||
+			model is ScriptRecordCardTemplate ||
+			!CardMotif.Owns(model)) return;
+		var title = __instance.GetNode<Control>("%TitleLabel");
+		if (model.Rarity == CardRarity.Uncommon)
+			title.AddThemeColorOverride("font_color", new Color("e9d6ff"));
+		title.AddThemeColorOverride("font_outline_color",
+			new Color(model.Rarity == CardRarity.Rare ? "542613" : "241228"));
+	}
 }
 
 [HarmonyPatch]

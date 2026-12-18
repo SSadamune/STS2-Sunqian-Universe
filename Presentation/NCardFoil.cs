@@ -20,6 +20,7 @@ internal partial class NCardFoil : Node2D
 		render_mode unshaded, blend_add;
 		uniform vec4 ink : source_color;
 		uniform float shape;
+		uniform bool forged;
 		uniform float motif;
 		uniform float seed;
 		uniform float power;
@@ -35,6 +36,7 @@ internal partial class NCardFoil : Node2D
 			return 1.0 - smoothstep(0.0, width, abs(d));
 		}
 
+		""" + NArmourFrame.Relief + """
 		void fragment() {
 			// Distance inside the rounded card stock.
 			float x = abs(pos.x);
@@ -42,6 +44,9 @@ internal partial class NCardFoil : Node2D
 			float radius = 20.0;
 			vec2 q = abs(pos) - extent + radius;
 			float bevel = radius - length(max(q, vec2(0.0))) - min(max(q.x, q.y), 0.0);
+			vec4 metalMap = relief(pos,shape);
+			vec3 normal = facet(metalMap.x);
+			if (forged) bevel = stock(pos);
 			float mask = smoothstep(.0, 2.0, bevel);
 
 			// One reflection crosses the full sheet. Soften it on the lettering,
@@ -51,6 +56,12 @@ internal partial class NCardFoil : Node2D
 			if (shape == 1.0) base -= x * .30;
 			if (shape == 2.0) base -= pow(max(0.0, x - 56.0), 2.0) * .017;
 			float edge = min(119.0 - x, min(base - pos.y, pos.y - top));
+			if (forged) {
+				edge = metalMap.w;
+				mask *= smoothstep(.0,1.,bevel);
+				// Leave the native type text readable even during a charged strike.
+				mask *= .16+.84*smoothstep(11.,21.,max(abs(pos.y-19.),x-24.));
+			}
 			float art = smoothstep(-6.0, 8.0, edge);
 			float metal = 1.0 - smoothstep(7.0, 26.0, bevel);
 			float paper = max(art, metal);
@@ -122,6 +133,22 @@ internal partial class NCardFoil : Node2D
 				light += art * .37 * streak(base - pos.y - 12.0 - flow * 7.0, 1.8);
 				light += .24 * streak(bevel - 10.0 - 4.0 * sin(path * 31.0 + t * 2.0), 2.1);
 			}
+			if (forged) {
+				float trim = max(metalMap.y,metalMap.z);
+				float reliefMask = smoothstep(.13,.48,metalMap.x) * (1.-art);
+				float trough = smoothstep(.06,.53,metalMap.x);
+				// The front of each raised facet catches the wandering light
+				// before the back. Low channels receive only a weak reflection.
+				vec3 lamp = normalize(vec3(cos(t*2.7), sin(t*2.7), .86));
+				float spec = pow(max(dot(normal,lamp),0.), 12.);
+				float rake = streak(d + .07*dot(normal.xy,vec2(.89,-.45)),.032);
+				float cast = (.11+.89*trough)*(.38+.31*trim);
+				light *= mix(cast,1.,art);
+				light += reliefMask * (.48+.56*trim) *
+					(spec*(.57+.55*chase+.47*ready) + pulse*rake*.72);
+				vec3 steel = mix(vec3(.79,.54,1.), vec3(1.,.70,.32), trim);
+				color = mix(color,steel,reliefMask*.69);
+			}
 			vec3 shine = mix(color, vec3(1.0, .97, .84), min(.92, light * .64));
 			COLOR = vec4(shine, clamp(light * energy * mask, 0.0, .67) * COLOR.a);
 		}
@@ -150,13 +177,8 @@ internal partial class NCardFoil : Node2D
 		{
 			Reset();
 			_model = card;
-			float shape = card switch
-			{
-				{ Rarity: CardRarity.Ancient } => 0,
-				{ Type: CardType.Attack } => 1,
-				{ Type: CardType.Power } => 2,
-				_ => 0,
-			};
+			float shape = NArmourFrame.Shape(card);
+			_material.SetShaderParameter("forged", card.Rarity != CardRarity.Ancient);
 			float motif = mark switch
 			{
 				Motif.Fire => 1,
@@ -167,7 +189,7 @@ internal partial class NCardFoil : Node2D
 			};
 			_material.SetShaderParameter("shape", shape);
 			_material.SetShaderParameter("motif", motif);
-			_material.SetShaderParameter("ink", mark.Tint());
+			_material.SetShaderParameter("ink", mark == Motif.Scroll ? new Color("e3acff") : mark.Tint());
 		}
 		bool playing = _pile != pile && pile == PileType.Play;
 		_pile = pile;
