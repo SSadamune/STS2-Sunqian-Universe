@@ -17,6 +17,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 using Squ;
 using Squ.Combat;
 using Squ.Interop;
+using Squ.Presentation;
 using STS2RitsuLib.Scaffolding.Content;
 
 #nullable enable
@@ -272,6 +273,8 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 			return;
 		}
 
-		NCard.FindOnTable(this)?.UpdateVisuals(pile.Type, CardPreviewMode.Normal);
+		var card = NCard.FindOnTable(this);
+		card?.UpdateVisuals(pile.Type, CardPreviewMode.Normal);
+		NCardInlay.Foil(card)?.Flash();
 	}
 }

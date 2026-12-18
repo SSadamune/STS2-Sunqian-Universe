@@ -16,15 +16,29 @@ internal partial class NCardInlay : Node2D
 	private static readonly Color Ink = new("21162d");
 	private readonly record struct Style(Motif Mark, bool Upgraded, bool Record, bool Active, bool Ancient);
 	private Style? _style;
+	private NCardFoil? _foil;
+
+	internal static NCardFoil? Foil(NCard? card) =>
+		card != null && CardMotif.Owns(card.Model) && card.Visibility == ModelVisibility.Visible
+			? Find(card)?._foil : null;
+
+	internal void Clear()
+	{
+		_foil?.Reset();
+		Hide();
+	}
+
+	internal static NCardInlay? Find(NCard card) =>
+		card.IsNodeReady() ? card.Body.GetNodeOrNull<NCardInlay>(LayerName) : null;
 
 	internal static void Refresh(NCard card)
 	{
 		if (!card.IsNodeReady()) return;
-		var layer = card.Body.GetNodeOrNull<NCardInlay>(LayerName);
+		var layer = Find(card);
 		var model = card.Model;
 		if (model == null || !CardMotif.Owns(model) || card.Visibility != ModelVisibility.Visible)
 		{
-			layer?.Hide();
+			layer?.Clear();
 			return;
 		}
 
@@ -37,6 +51,12 @@ internal partial class NCardInlay : Node2D
 		var style = new Style(CardMotif.For(model), model.IsUpgraded, model is ScriptRecordCardTemplate,
 			active, model.Rarity == CardRarity.Ancient);
 		layer.Show();
+		if (layer._foil == null && StagePlayback.Enabled)
+		{
+			layer._foil = new NCardFoil { ShowBehindParent = true };
+			layer.AddChild(layer._foil);
+		}
+		layer._foil?.Bind(model, card.DisplayingPile, style.Mark, active);
 		if (style == layer._style) return;
 		layer._style = style;
 		layer.QueueRedraw();
@@ -96,9 +116,16 @@ internal static class CardInlayPatch
 	private static void Postfix(NCard __instance) => NCardInlay.Refresh(__instance);
 }
 
-[HarmonyPatch(typeof(NCard), nameof(NCard.OnReturnedFromPool))]
+[HarmonyPatch]
 internal static class CardInlayPoolPatch
 {
+	[HarmonyTargetMethods]
+	private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
+	{
+		yield return AccessTools.Method(typeof(NCard), nameof(NCard.OnFreedToPool));
+		yield return AccessTools.Method(typeof(NCard), nameof(NCard.OnReturnedFromPool));
+	}
+
 	[HarmonyPostfix]
-	private static void Postfix(NCard __instance) => NCardInlay.Refresh(__instance);
+	private static void Postfix(NCard __instance) => NCardInlay.Find(__instance)?.Clear();
 }
