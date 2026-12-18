@@ -126,13 +126,7 @@ internal partial class NLongtaoMotion : Node2D
 			// A shower may finish an entire recovery between projectiles.
 			// Only repeat the order while a ranged card is still in play.
 			bool chaining = _move == Gesture.Volley ? volley : _elapsed < SpearPose.Duration;
-			Gesture next = !chaining ? Gesture.Thrust : _move switch
-			{
-				Gesture.Thrust or Gesture.Dash => Gesture.Sweep,
-				Gesture.Sweep => Gesture.RisingCut,
-				Gesture.Volley => Gesture.Volley,
-				_ => Gesture.Thrust
-			};
+			Gesture next = chaining ? SpearPose.NextAttack(_move) : Gesture.Thrust;
 			Play(next, chaining ? _light : Motif.Spear.Tint());
 		}
 		else if (_elapsed >= SpearPose.Contact && trigger is "Cast" or "PowerUp") Play(Gesture.Invoke, Motif.Fan.Tint());
@@ -252,7 +246,7 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		if (_move == Gesture.Dash && _elapsed < SpearPose.Duration)
 			DrawWake();
-		if (_move is Gesture.Thrust or Gesture.Dash or Gesture.Slam && _elapsed is > .17f and < .35f)
+		if (_move is Gesture.Thrust or Gesture.Dash or Gesture.Slam or Gesture.DiagonalCut && _elapsed is > .17f and < .35f)
 			DrawFootfall();
 		if (_move == Gesture.Volley)
 		{
@@ -265,7 +259,7 @@ internal partial class NLongtaoMotion : Node2D
 			alpha *= .24f + .76f * Mathf.SmoothStep(SpearPose.WindUp, .157f, _elapsed);
 		Vector2 tip = _pose.Tip;
 		if (_move is Gesture.Invoke or Gesture.Brace or Gesture.Sweep) return;
-		if (_move is Gesture.Thrust or Gesture.RisingCut && _elapsed < SpearPose.WindUp) return;
+		if (_move is Gesture.Thrust or Gesture.RisingCut or Gesture.DiagonalCut && _elapsed < SpearPose.WindUp) return;
 		if (_move == Gesture.Thrust && _elapsed is > .13f and < .255f)
 		{
 			var tail = _pose.Shaft(85);
@@ -273,7 +267,7 @@ internal partial class NLongtaoMotion : Node2D
 			_ink.Taper(tail, tip, 21 * speed, new(_light, speed * .86f), .68f);
 			_ink.Taper(tail + new Vector2(-65, 21), tip, 6 * speed, new(Colors.White, speed * .7f));
 		}
-		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Dash or Gesture.RisingCut)
+		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Dash or Gesture.RisingCut or Gesture.DiagonalCut)
 		{
 			// Draw behind the weapon. Sample the same curved tip path as the blade.
 			Vector2 prev = tip;
@@ -283,7 +277,7 @@ internal partial class NLongtaoMotion : Node2D
 			for (int i = 1; i <= 24; i++)
 			{
 				float sampleTime = Mathf.Max(0, _elapsed - i * .004f);
-				if (sampleTime < SpearPose.WindUp && (_move is Gesture.Thrust or Gesture.RisingCut ||
+				if (sampleTime < SpearPose.WindUp && (_move is Gesture.Thrust or Gesture.RisingCut or Gesture.DiagonalCut ||
 					_move == Gesture.Slam && _elapsed >= SpearPose.WindUp)) break;
 				var p = Sample(sampleTime);
 				var body = new SoldierPose(p);
@@ -419,7 +413,7 @@ internal partial class NLongtaoMotion : Node2D
 
 	private void DrawFootfall()
 	{
-		float age = (_elapsed - (_move == Gesture.Thrust ? .176f : SpearPose.Contact)) / .15f;
+		float age = (_elapsed - (_move is Gesture.Thrust or Gesture.DiagonalCut ? .176f : SpearPose.Contact)) / .15f;
 		if (age <= 0 || age >= 1) return;
 		float radius = Mathf.Sqrt(age);
 		for (int i = 0; i < 8; i++)
