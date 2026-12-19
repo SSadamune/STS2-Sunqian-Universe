@@ -2,6 +2,7 @@
 using Godot;
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using static Godot.Mathf;
 
 namespace Squ.Presentation;
@@ -25,25 +26,62 @@ internal sealed class SoldierStage
 	private readonly Color[] _white = [Colors.White];
 	internal readonly Sprite2D Illustration;
 
-	// The atlases are embedded once, with their alpha intact. Delay decoding
-	// until the first living fighter is actually shown.
+	// Each worker owns its Image. Only the main thread publishes GPU textures.
 	private static class Art
 	{
-		internal static readonly Texture2D Heads = Load("yaw"), Armour = Load("body"),
-			Pivot = Load("pivot"),
-			Limbs = Load("limb"), Grasp = Load("grasp");
+		internal static readonly string[] Names = ["yaw", "body", "pivot", "limb", "grasp"];
+		private static readonly Texture2D?[] Textures = new Texture2D?[Names.Length];
+		private static readonly Task<Image>?[] Pending = new Task<Image>?[Names.Length];
+		internal static Texture2D Heads => Get(0);
+		internal static Texture2D Armour => Get(1);
+		internal static Texture2D Pivot => Get(2);
+		internal static Texture2D Limbs => Get(3);
+		internal static Texture2D Grasp => Get(4);
 
-		private static Texture2D Load(string part)
+		internal static async Task Prepare(int i, SceneTree tree)
+		{
+			if (Textures[i] != null) return;
+			var decode = Pending[i] ??= Task.Run(() => Decode(Names[i]));
+			while (!decode.IsCompleted)
+				await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			Get(i);
+		}
+
+		private static Texture2D Get(int i)
+		{
+			if (Textures[i] is { } texture) return texture;
+			// Direct combat entry may race warmup. Reuse its decode instead of starting another.
+			var pending = Pending[i];
+			Pending[i] = null;
+			using var picture = pending == null || pending.IsFaulted
+				? Decode(Names[i]) : pending.GetAwaiter().GetResult();
+			return Textures[i] = ImageTexture.CreateFromImage(picture);
+		}
+
+		private static Image Decode(string part)
 		{
 			using var stream = typeof(SoldierStage).Assembly.GetManifestResourceStream($"Longtao.{part}.png")
 				?? throw new InvalidDataException(part);
 			byte[] bytes = new byte[stream.Length];
 			stream.ReadExactly(bytes);
-			using var picture = new Image();
-			if (picture.LoadPngFromBuffer(bytes) != Error.Ok) throw new InvalidDataException(part);
+			var picture = new Image();
+			if (picture.LoadPngFromBuffer(bytes) != Error.Ok)
+			{
+				picture.Dispose();
+				throw new InvalidDataException(part);
+			}
 			picture.FixAlphaEdges();
 			picture.GenerateMipmaps();
-			return ImageTexture.CreateFromImage(picture);
+			return picture;
+		}
+	}
+
+	internal static async Task PrepareArt(SceneTree tree)
+	{
+		for (int i = 0; i < Art.Names.Length; i++)
+		{
+			await Art.Prepare(i, tree);
+			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 		}
 	}
 

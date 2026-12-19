@@ -1,5 +1,7 @@
 #nullable enable
 using System.Linq;
+using System.Threading.Tasks;
+using MegaCrit.Sts2.Core.Runs;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands.Builders;
@@ -22,6 +24,67 @@ using STS2RitsuLib.Data;
 using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Squ.Presentation;
+
+// Start only for a selected hero or a party that actually includes him. No combat
+// command waits on this task. A direct load can always use the normal getters.
+internal static class StageWarmup
+{
+	private static Task? _preparation;
+
+	internal static void Request(RunState? run = null)
+	{
+		if (_preparation != null || (run != null && !run.Players.Any(p => p.Character is SunqianCharacter))
+			|| !StagePlayback.Enabled || NGame.Instance?.IsInsideTree() != true) return;
+		_preparation = Prepare(NGame.Instance.GetTree(), StagePlayback.Effects);
+		TaskHelper.RunSafely(_preparation);
+	}
+
+	internal static async Task Prepare(SceneTree tree, bool effects)
+	{
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		var art = SoldierStage.PrepareArt(tree);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		var scenes = PrepareScenes(tree);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		if (effects) await PrepareMaterials(tree);
+		await Task.WhenAll(new[] { art, scenes });
+	}
+
+	private static async Task PrepareScenes(SceneTree tree)
+	{
+		await ModSceneCache.Prepare(NPartTimeGeneralFinaleVfx.SceneName, tree);
+		await ModSceneCache.Prepare(SquHitVfx.FinaleAnticipationScenePath, tree);
+	}
+
+	private static async Task PrepareMaterials(SceneTree tree)
+	{
+		// Submit the actual shaders once off screen, without touching the player's hand.
+		var viewport = new SubViewport
+		{
+			Disable3D = true, Size = new(16, 16), RenderTargetUpdateMode = SubViewport.UpdateMode.Once
+		};
+		try
+		{
+			var scroll = new NStageEffects { Position = new(-93, 32) };
+			viewport.AddChild(scroll);
+			tree.Root.AddChild(viewport);
+			scroll.Emit(Effect.Scroll, Motif.Scroll, Vector2.Zero, Vector2.Zero, 1);
+			scroll.SetProcess(false);
+			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			scroll.Visible = false;
+			viewport.AddChild(new NCardFoil());
+			viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			viewport.AddChild(new ColorRect { Size = new(16, 16), Material = Patches.ScriptRecordCardInk.Foil(true) });
+			viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		}
+		finally
+		{
+			viewport.QueueFree();
+		}
+	}
+}
 
 internal static class StagePlayback
 {
