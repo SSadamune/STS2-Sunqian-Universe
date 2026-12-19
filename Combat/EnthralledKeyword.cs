@@ -20,17 +20,14 @@ public static class EnthralledKeyword
 
 	public static bool AllowsPlay(CardModel listener, CardModel card, AutoPlayType autoPlayType)
 	{
-		if (card.Owner != listener.Owner)
+		// Keywords can invoke every combat listener again. Only a card in
+		// the acting player's hand can restrict a manual play.
+		if (autoPlayType != AutoPlayType.None || card.Owner != listener.Owner)
 		{
 			return true;
 		}
 
-		if (listener.Pile?.Type != PileType.Hand)
-		{
-			return true;
-		}
-
-		if (autoPlayType != AutoPlayType.None)
+		if (listener.Pile?.Type != PileType.Hand || !listener.Keywords.Contains(SquKeywords.Enthralled))
 		{
 			return true;
 		}
