@@ -1,14 +1,56 @@
 #nullable enable
+using System.Collections.Generic;
+using System.IO;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using Squ.Cards;
 
 namespace Squ.Presentation;
 
-/// <summary>The static finish and moving foil share the outer silhouette in card-local units.</summary>
+/// <summary>Static card faces. Script cards keep the original armour and the foil keeps its mask.</summary>
 internal partial class NArmourFrame : Node2D
 {
+	internal static bool IsScript(CardModel model) =>
+		model is ScriptCardTemplate or MilkDragonBowangScriptPreview or ChickenFootCheeseScriptStrikePreview;
+
+	internal static bool AppliesTo(CardModel model) => IsScript(model) ||
+		model.Rarity is CardRarity.Basic or CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare;
+
+	private static readonly Dictionary<CardRarity, Texture2D> Faces = new();
+	private static readonly Dictionary<CardType, Texture2D> Icons = new();
+	private static Texture2D? _cup;
+	internal Texture2D? TypeIcon { get; private set; }
+	internal Color TypeIconColor { get; private set; }
+
+	private static Texture2D? Icon(CardType type)
+	{
+		if (type is not (CardType.Attack or CardType.Skill or CardType.Power)) return null;
+		if (Icons.TryGetValue(type, out var texture)) return texture;
+		return Icons[type] = LoadTexture(type.ToString());
+	}
+
+	private static Texture2D Face(CardRarity rarity)
+	{
+		if (Faces.TryGetValue(rarity, out var texture)) return texture;
+		return Faces[rarity] = LoadTexture(rarity.ToString());
+	}
+
+	private static Texture2D LoadTexture(string part)
+	{
+		string name = $"CardFrames.{part}.png";
+		using var stream = typeof(NArmourFrame).Assembly.GetManifestResourceStream(name)
+			?? throw new InvalidDataException(name);
+		byte[] bytes = new byte[stream.Length];
+		stream.ReadExactly(bytes);
+		using var image = new Image();
+		if (image.LoadPngFromBuffer(bytes) != Error.Ok) throw new InvalidDataException(name);
+		image.FixAlphaEdges();
+		image.GenerateMipmaps();
+		return ImageTexture.CreateFromImage(image);
+	}
+
 	private static int Shape(CardModel card) => card switch
 	{
 		{ Rarity: CardRarity.Ancient } => 0,
@@ -236,7 +278,11 @@ internal partial class NArmourFrame : Node2D
 	private TextureRect _shadow = null!;
 	private Material? _originalShadow;
 	private TextureRect _frame = null!, _banner = null!, _border = null!, _portrait = null!;
-	private Vector2 _portraitOrigin;
+	private Vector2 _portraitOrigin, _portraitScale;
+	private Texture2D? _face, _shadowTexture;
+	private TextureRect _energy = null!;
+	private Texture2D? _energyTexture;
+	private Color _plaqueColor;
 	private NinePatchRect _plaque = null!;
 	private Material? _originalPlate;
 	private Color _frameColor, _bannerColor, _borderColor;
@@ -250,10 +296,33 @@ internal partial class NArmourFrame : Node2D
 			_border = card.GetNode<TextureRect>("%PortraitBorder");
 			_portrait = card.GetNode<TextureRect>("%Portrait");
 			_shadow = card.GetNode<TextureRect>("CardContainer/Shadow");
+			_energy = card.GetNode<TextureRect>("%EnergyIcon");
 			_plaque = card.GetNode<NinePatchRect>("%TypePlaque");
 			Position = -_frame.Position;
 			Hide();
 			_frame.AddChild(this);
+		}
+		Texture2D? face = IsScript(model) ? null : Face(model.Rarity);
+		if (_face != face)
+		{
+			Clear();
+			_face = face;
+			// Tint the shared white glyph with a bright midtone from the frame.
+			TypeIconColor = model.Rarity switch
+			{
+				CardRarity.Basic => new Color("d18aff"),
+				CardRarity.Common => new Color("c2d1e5"),
+				CardRarity.Uncommon => new Color("57deff"),
+				CardRarity.Rare => new Color("ffcb52"),
+				_ => Colors.White,
+			};
+			QueueRedraw();
+		}
+		var icon = face == null ? null : Icon(model.Type);
+		if (TypeIcon != icon)
+		{
+			TypeIcon = icon;
+			QueueRedraw();
 		}
 		if (!Visible)
 		{
@@ -261,10 +330,37 @@ internal partial class NArmourFrame : Node2D
 			_bannerColor = _banner.SelfModulate;
 			_borderColor = _border.SelfModulate;
 			_originalShadow = _shadow.Material;
-			_shadow.Material = _shade ??= new ShaderMaterial { Shader = new Shader { Code = Shadow } };
+			_shadowTexture = _shadow.Texture;
+			_plaqueColor = _plaque.SelfModulate;
 			_portraitOrigin = _portrait.Position;
-			_portrait.Position += new Vector2(0, 9);
+			_portraitScale = _portrait.Scale;
 			_frame.SelfModulate = _banner.SelfModulate = _border.SelfModulate = Colors.Transparent;
+			if (face != null)
+			{
+				// The portrait pivots at its centre. Bleed past the 264-unit aperture.
+				_portrait.Scale *= 1.08f;
+				_portrait.Position += new Vector2(0, 13);
+				_shadow.Texture = face;
+				_plaque.SelfModulate = Colors.Transparent;
+				Material = null;
+				TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+			}
+			else
+			{
+				_shadow.Material = _shade ??= new ShaderMaterial { Shader = new Shader { Code = Shadow } };
+				_portrait.Position += new Vector2(0, 9);
+			}
+		}
+		Show();
+		if (face != null)
+		{
+			// Reload can supply a fresh icon without changing the frame.
+			if (_energy.Texture != _cup || _cup == null)
+			{
+				_energyTexture = _energy.Texture;
+				_energy.Texture = _cup ??= LoadTexture("Cup");
+			}
+			return;
 		}
 		if (_plaque.Material != _plate || _plate == null)
 		{
@@ -281,20 +377,35 @@ internal partial class NArmourFrame : Node2D
 			Finishes[shape,rank] = finish;
 		}
 		Material = finish;
-		Show();
 	}
 
 	internal void Clear()
 	{
 		if (!Visible) return;
+		TypeIcon = null;
 		_frame.SelfModulate = _frameColor;
 		_banner.SelfModulate = _bannerColor;
 		_border.SelfModulate = _borderColor;
 		_portrait.Position = _portraitOrigin;
+		_portrait.Scale = _portraitScale;
+		_plaque.SelfModulate = _plaqueColor;
+		_shadow.Texture = _shadowTexture;
+		if (_cup != null && _energy.Texture == _cup) _energy.Texture = _energyTexture;
 		_shadow.Material = _originalShadow;
-		if (_plaque.Material == _plate) _plaque.Material = _originalPlate;
+		if (_plate != null && _plaque.Material == _plate) _plaque.Material = _originalPlate;
 		Hide();
 	}
 
-	public override void _Draw() => DrawRect(new(-150,-211,300,422), Colors.White);
+	public override void _Draw()
+	{
+		Rect2 rect = new(-150, -211, 300, 422);
+		if (_face == null)
+		{
+			DrawRect(rect, Colors.White);
+			return;
+		}
+		DrawTextureRect(_face, rect, false);
+		// Centre the glyph on the inset at (127, 31) relative to the top edge.
+		if (TypeIcon != null) DrawTextureRect(TypeIcon, new Rect2(107, -200, 40, 40), false, TypeIconColor);
+	}
 }

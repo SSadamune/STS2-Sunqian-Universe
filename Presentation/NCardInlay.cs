@@ -113,8 +113,7 @@ internal partial class NCardInlay : Node2D
 			return;
 		}
 		layer._scriptFoil?.Hide();
-		bool border = model.Rarity != CardRarity.Ancient;
-		if (border)
+		if (NArmourFrame.AppliesTo(model))
 			(layer._frame ??= new NArmourFrame()).Bind(card, model);
 		else
 			layer._frame?.Clear();
@@ -198,10 +197,15 @@ internal static class ArmourTitlePatch
 	private static void Postfix(NCard __instance)
 	{
 		if (__instance.Visibility != ModelVisibility.Visible ||
-			__instance.Model is not { Rarity: not CardRarity.Ancient, CurrentUpgradeLevel: 0 } model ||
-			model is ScriptRecordCardTemplate ||
-			!CardMotif.Owns(model)) return;
+			__instance.Model is not { CurrentUpgradeLevel: 0 } model ||
+			!CardMotif.Owns(model) || !NArmourFrame.AppliesTo(model)) return;
 		var title = __instance.GetNode<Control>("%TitleLabel");
+		if (!NArmourFrame.IsScript(model))
+		{
+			title.AddThemeColorOverride("font_color", new Color("faf6ff"));
+			title.AddThemeColorOverride("font_outline_color", new Color("180d2b"));
+			return;
+		}
 		if (model.Rarity == CardRarity.Uncommon)
 			title.AddThemeColorOverride("font_color", new Color("e9d6ff"));
 		title.AddThemeColorOverride("font_outline_color",
