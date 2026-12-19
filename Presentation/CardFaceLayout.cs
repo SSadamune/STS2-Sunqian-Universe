@@ -57,6 +57,8 @@ internal sealed class CardFaceLayout
 
 	private readonly CardFrameStyle _style;
 	private readonly Font? _originalFont;
+	private readonly Vector2 _titlePivot;
+	private readonly float _titleRotation;
 	private readonly bool _clipTitle;
 	private readonly int _minTitleSize;
 	private readonly Color? _titleShadow;
@@ -74,6 +76,8 @@ internal sealed class CardFaceLayout
 		_mask = style == CardFrameStyle.Refraction ? GlassMask : PaperMask;
 		var title = card.GetNode<MegaLabel>("%TitleLabel");
 		_title = new(title);
+		_titlePivot = title.PivotOffset;
+		_titleRotation = title.Rotation;
 		_description = new(card.GetNode<Control>("%DescriptionLabel"));
 		_energy = new(card.GetNode<Control>("%EnergyIcon"));
 		_type = card.GetNode<Label>("%TypeLabel");
@@ -93,17 +97,21 @@ internal sealed class CardFaceLayout
 			title.AddThemeFontOverride("font", font);
 		title.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
 		title.AddThemeConstantOverride("outline_size", 0);
-		_cost.AddThemeConstantOverride("outline_size", 1);
+		_cost.AddThemeConstantOverride("outline_size", style == CardFrameStyle.Ink ? 8 : 1);
 		_energyColor = _energy.Node.SelfModulate;
-		// SelfModulate leaves the native energy value, cost modifiers and unplayable cross visible.
-		_type.SelfModulate = _energy.Node.SelfModulate = Colors.Transparent;
+		// Ink uses the card pool's own cup. Other templates draw the vessel on the frame.
+		_type.SelfModulate = Colors.Transparent;
+		if (style != CardFrameStyle.Ink) _energy.Node.SelfModulate = Colors.Transparent;
 		switch (style)
 		{
 			case CardFrameStyle.Refraction:
 				Place(248, 235, 292, 424, 241, .88f, 297, 454, .77f);
 				break;
 			case CardFrameStyle.Ink:
-				Place(260, 173, 299, 430, 256, .90f, 40, 264, .73f);
+				Place(260, 173, 299, 430, 256, .90f, 40, 265, .78f);
+				// Match the slant of inkTitle in violet-frames.cjs without skewing glyphs.
+				title.PivotOffset = title.Size * .5f;
+				title.RotationDegrees = -3.3f;
 				break;
 			case CardFrameStyle.Astrolabe:
 				Place(314, 252, 340, 452, 246, .81f, 180, 235, .69f);
@@ -154,6 +162,8 @@ internal sealed class CardFaceLayout
 		if (_costOutline is { } costOutline) _cost.AddThemeConstantOverride("outline_size", costOutline);
 		else _cost.RemoveThemeConstantOverride("outline_size");
 		_title.Restore();
+		title.PivotOffset = _titlePivot;
+		title.Rotation = _titleRotation;
 		title.ClipText = _clipTitle;
 		_description.Restore();
 		_energy.Restore();
@@ -166,19 +176,23 @@ internal sealed class CardFaceLayout
 	internal void DrawType(CanvasItem canvas, Color tint)
 	{
 		if (string.IsNullOrEmpty(_caption)) return;
-		var font = _type.GetThemeFont("font");
+		var hanSeal = _style == CardFrameStyle.Ink && IsHanPair(_caption);
+		var font = hanSeal && Song != null ? Song : _type.GetThemeFont("font");
 		void Draw(string text, float x, float y, int size, float width, Color color)
 		{
 			while (size > 7 && font.GetStringSize(text, fontSize: size).X > width) --size;
 			var start = Point(x, y) + new Vector2(-width * .5f, (font.GetAscent(size) - font.GetDescent(size)) * .5f);
-			canvas.DrawString(font, start, text, HorizontalAlignment.Center, width, size, color);
+			canvas.DrawString(font, start, text, HorizontalAlignment.Center, width, size, color,
+				oversampling: hanSeal ? 2f : 0f);
 		}
 		if (_style == CardFrameStyle.Ink)
 		{
-			if (IsHanPair(_caption))
+			if (hanSeal)
 			{
-				Draw(_caption[..1], 309, 243, 13, 26, Colors.White);
-				Draw(_caption[1..], 309, 260, 13, 26, Colors.White);
+				// 技能 and 能力 already use the same characters in both scripts.
+				var seal = _caption == "攻击" ? "攻擊" : _caption;
+				Draw(seal[..1], 309, 243, 14, 26, Colors.White);
+				Draw(seal[1..], 309, 260, 14, 26, Colors.White);
 			}
 			else Draw(_caption, 309, 252, 12, 30, Colors.White);
 		}

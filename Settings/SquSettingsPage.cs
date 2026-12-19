@@ -174,7 +174,7 @@ public static class SquSettingsPage
 								new(CardFrameStyle.Default, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default", "原版")),
 								new(CardFrameStyle.Amethyst, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.amethyst", "紫水晶")),
 								new(CardFrameStyle.Refraction, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction", "折光")),
-								new(CardFrameStyle.Ink, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink", "雁书")),
+								new(CardFrameStyle.Ink, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink", "新三国国道")),
 								new(CardFrameStyle.Astrolabe, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.astrolabe", "月相天仪")),
 							],
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameDescription", "选择孙乾卡牌的外观。剧本记录保留纸页样式。"),

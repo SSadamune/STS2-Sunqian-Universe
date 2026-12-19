@@ -3,7 +3,7 @@
 const path = require('node:path');
 const sharp = require('sharp');
 const {
-    drawing: { at, box, dot, grad, group, l, mirror, p, pt, repeat, ring, rng, star },
+    drawing: { at, box, dot, grad, l, mirror, p, pt, repeat, ring, rng, star },
 } = require('./card-studies/plates.cjs');
 const output = path.resolve(__dirname, '../Presentation/CardFrames');
 const levels = ['Basic', 'Common', 'Uncommon', 'Rare'];
@@ -122,15 +122,101 @@ function Refraction(t) {
     return [defs, base + upper + lower + accent + panel + label + bevel + border + flare(17, 245, 7), 34];
 }
 
-function Ink(t) {
-    const random = rng(2192),
-        paper = 'f7efdf',
-        [light, , white] = palette[t];
-    const swipe = at(
+// A narrow ink landscape below the last line of rules text (y = 430).
+function postRoad() {
+    const random = rng(307),
+        wash = 'c3b3d9',
+        ink = '1d152e',
+        pine = '352846';
+    // Successive translucent ridges let the paper show through between the pines.
+    const ridge = (y, phase, color, opacity) => {
+        const points = repeat(183, (i) => {
+            const x = i * 2;
+            const h = 5 * Math.sin(x / 19 + phase) + 2 * Math.sin(x / 6) + 4 * random();
+            return 'L' + pt(x, y + h);
+        });
+        return p('M-2 512' + points + 'V512Z', color, 'none', 0, opacity);
+    };
+    const crown = (x, y, size, color) =>
+        at(x, y,
+            p('M-18 3L-13 -1Q-12 -5 -8 -4L-4 -6Q1 -9 5 -5Q10 -6 12 -2L18 3L9 2L5 4L-3 1L-9 3Z', color) +
+            repeat(28, (i) => {
+                const u = i * 1.2 - 16;
+                return at(u, .019 * u * u - random() * 6, p('M-3 2L0 -2L4 1L2 1L4 3Z', color), u * 1.3);
+            }), 0, size);
+    const tree = (x, y, size, color) =>
+        at(x, y,
+            p('M-2 0L0 -15L-10 -22L0 -17L1 -31L-6 -35L1 -33L3 -42L3 -27L14 -32L3 -24L2 0Z', color) +
+            crown(2, -39, .82, color) + crown(13, -31, .63, color) +
+            crown(-9, -29, .74, color) + crown(-12, -21, .56, color), 0, size);
+    // The tall bent trunk and its two separate fans must read even in hand.
+    const crooked =
+        p('M157 481L162 463L161 458L151 454L162 455L164 448L173 441L176 440L179 441L175 444L167 450L165 459L166 462L162 481Z', ink) +
+        crown(152, 453, .66, ink) + at(180, 442, crown(0, 0, .92, ink), 10);
+    const grass = (start, end, ground, color, opacity = 1) =>
+        repeat((end - start) * 2, (i) => {
+            const x = start + i / 2, y = ground(x) + random() * 3;
+            const h = 1 + random() ** 2 * 5;
+            return p('M' + pt(x, y) + 'l' + pt(h * .7, -h) + 'l' + pt(1.6 - h * .7, h) + 'Z', color, 'none', 0, opacity);
+        });
+    // Each rut follows the same climb, from the near bend to the crest.
+    const track = (a, b) => {
+        const edge = (t) => [
+            [142 + 78 * t, 514], [73 + 67 * t, 489], [141 + 29 * t, 488], [169 + 22 * t, 470],
+            [193 + 16 * t, 454], [253 + 9 * t, 460], [239 + 4 * t, 448],
+        ];
+        const curve = ([start, c1, c2, bend, c3, c4, end]) =>
+            `${start}C${c1} ${c2} ${bend}C${c3} ${c4} ${end}`;
+        return 'M' + curve(edge(a)) + 'L' + curve(edge(b).reverse()) + 'Z';
+    };
+    return [
+        grad('hill', ['584569', '392944', '231b33']) +
+            '<radialGradient id="fog"><stop stop-color="#ede3fc" stop-opacity=".52"/>' +
+            '<stop offset="1" stop-color="#ede3fc" stop-opacity="0"/></radialGradient>' +
+            grad('median', ['554560', '594961:.74', '8f846e:0']) +
+            grad('track', ['f0e6da', 'dbced1', 'b0a2b9']),
+        ridge(443, 1, 'b39dd2', .22) +
+            ridge(453, 3, wash, .28) +
+            ridge(464, 5, wash, .45) +
+            box(67, 425, 269, 66, 'url(#fog)') +
+            repeat(42, (i) => crown(i * 9, 475 + random() * 6, .18 + random() * .36, '796888')) +
+            p('M0 476Q73 467 146 485Q206 470 245 472T360 475V512H0Z', '756585') +
+            tree(55, 492, .73, '453756') + tree(83, 482, .55, '534567') +
+            tree(112, 479, .84, pine) + tree(197, 461, .37, '534260') +
+            tree(215, 455, .50, pine) + tree(229, 453, .34, '483858') +
+            tree(267, 459, .35, '514164') + tree(321, 480, .37, '514164') +
+            // Both flanks fall away from the road. Keep the far bend on the skyline.
+            p('M0 503C69 491 122 483 169 465S232 446 250 449C301 454 325 481 360 490V515H0Z', 'url(#hill)') +
+            p('M95 500Q140 480 169 465Q215 443 250 449C301 454 325 481 360 490V515H129Z', wash, 'none', 0, .4) +
+            at(-6, -6, crooked) + tree(21, 517, 1.67, ink) + tree(76, 496, .77, pine) +
+            p('M0 501Q84 495 142 482L126 515H0ZM157 492C253 438 262 468 360 497V515H173Z', pine) +
+            grass(0, 135, (x) => 502 - x * x * .001, pine) +
+            grass(213, 360, (x) => 463 + Math.abs(x - 246) ** 1.4 * .047 + Math.sin(x / 6), pine) +
+            p(track(0, 1), 'url(#track)') +
+            p(track(.38, .62), 'url(#median)') +
+            p(track(.16, .19) + track(.78, .81), '726776', 'none', 0, .32) +
+            repeat(48, () => dot(143 + random() * 41, 502 + random() * 10, random() * .74, '514555', 'none', 0, .5)) +
+            p('M0 515Q85 508 111 494L147 515ZM178 497C249 459 276 489 360 508V515H216Z', ink) +
+            grass(6, 112, (x) => 516 - x * x * .0016, ink) +
+            grass(246, 360, (x) => 480 + (x - 246) ** 1.4 * .04, ink) +
+            repeat(32, (i) => {
+                const x = i < 10 ? 18 + random() * 86 : 210 + random() * 140;
+                const y = x < 110 ? 513 - x * .09 : 482 + (x - 235) * .19;
+                const base = y + random() * 15;
+                return grass(x, x + 3 + Math.floor(random() * 10), (u) => base + (u - x) * .3, wash, .1);
+            }),
+    ];
+}
+
+// All four ranks use the same dry brush silhouette. Only the paper dye changes.
+function inkTitle(t) {
+    const random = rng(2192);
+    const paper = ['e4d6ef', 'faf7ef', 'abe6df', 'ffd88c'][t];
+    return at(
         -5,
         269,
         repeat(155, () => {
-            const y = 57 * (random() - 0.5),
+            const y = 55 * (random() - 0.5),
                 start = random() * 62,
                 end = 370 - random() * 54;
             return p(
@@ -143,48 +229,19 @@ function Ink(t) {
         }),
         -3.3,
     );
-    const rocks = (x, y, q, c) =>
-        at(
-            x,
-            y,
-            repeat(3, (k) => {
-                let d = 'M0 0';
-                for (let j = 0; j <= 286; j += 2)
-                    d +=
-                        'L' +
-                        pt(
-                            j,
-                            k * 21 + j * 0.28 + Math.sin(j * 0.054 + k) * 13 + Math.sin(j * 0.14) * 5 + random() * 8,
-                        );
-                return p(d + 'V155H0Z', c, 'none', 0, [0.15, 0.32, 0.78][k]);
-            }),
-            0,
-            q,
-        );
-    const birds = repeat(3 + t, (i) =>
-        at(
-            244 + i * 14,
-            447 - i * 5 + random() * 7,
-            p('M-8 -5Q-3 -5 0 0Q4 -5 9 -4Q4 -4 0 3Q-4 -3 -8 -5Z', white),
-            -13,
-            1 - i * 0.07,
-        ),
-    );
+}
+
+function Ink(t) {
+    const [light] = palette[t];
+    const [defs, road] = postRoad();
     return [
-        grad('ink', ['20152d', '251933', '3b2656']),
+        grad('ink', ['20152d', '251933', '3b2656']) + defs,
         box(0, 254, 360, 260, 'url(#ink)') +
-            swipe +
-            dot(251, 470, 23, t === 3 ? 'ffa455' : 'e76c65') +
-            rocks(-3, 432, 0.8, 'af9dc8') +
-            group('translate(360 0) scale(-1 1)', rocks(-5, 433, 1, light)) +
-            birds +
-            marks(t, 172, 452, 17, 6) +
-            box(0, 0, 360, 512, 'none', 13, light, 3, 0.65) +
-            dot(40, 266, 22, 'ac283f', paper, 1) +
+            inkTitle(t) +
+            road +
+            box(0, 0, 360, 512, 'none', 13, light, 4, .78) +
             box(290, 230, 39, 44, 'ac283f', 3) +
-            box(292, 232, 35, 40, 'none', 2, paper, 0.8) +
-            (t >= 2 ? ring(251, 470, 26, light, 1.2, 0.85) : '') +
-            (t === 3 ? ring(251, 470, 30, light, 0.8, 0.64) : ''),
+            box(292, 232, 35, 40, 'none', 2, 'f7efdf', 0.8),
         13,
     ];
 }

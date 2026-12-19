@@ -340,21 +340,36 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             var energy = node.GetNode<TextureRect>("%EnergyIcon");
             var title = node.GetNode<Label>("%TitleLabel");
             var originalFont = title.GetThemeFont("font");
+            var originalRotation = title.Rotation;
+            var originalPivot = title.PivotOffset;
             var rules = node.GetNode<RichTextLabel>("%DescriptionLabel");
             var originalText = rules.Text;
             var faces = new HashSet<Texture2D>();
             var positions = new HashSet<Vector2>();
+            var foil = new NCardFoil();
+            node.AddChild(foil);
+            var material = (ShaderMaterial)foil.Material;
             foreach (var style in new[] { CardFrameStyle.Refraction, CardFrameStyle.Ink, CardFrameStyle.Astrolabe })
             {
                 binding.Write(style);
                 Assert.Equal(style, binding.Read());
                 Assert.Equal(originalText, rules.Text);
                 Assert.True(positions.Add(energy.Position));
-                Assert.Equal(0f, energy.SelfModulate.A);
+                Assert.Equal(style == CardFrameStyle.Ink ? controls[energy].SelfModulate.A : 0f, energy.SelfModulate.A);
                 Assert.True(node.GetNode<Control>("%EnergyLabel").IsVisibleInTree());
-                foreach (var item in sample.Take(4))
+                for (int i = 0; i < 4; ++i)
                 {
+                    var item = sample[i];
                     Display(item);
+                    foil.Bind(item, PileType.Hand, CardMotif.For(item), default);
+                    Assert.Equal(style == CardFrameStyle.Ink ? i + 1f : 0f, material.GetShaderParameter("ink_rank").AsSingle());
+                    if (style == CardFrameStyle.Ink)
+                    {
+                        Assert.Same(item.EnergyIcon, energy.Texture);
+                        Assert.Equal(-3.3f, title.RotationDegrees, 3);
+                        Assert.Equal(title.Size * .5f, title.PivotOffset);
+                    }
+                    else Assert.Equal(originalRotation, title.Rotation);
                     Assert.True(faces.Add(shadow.Texture));
                     Assert.NotNull(node.GetNode<Control>("%Portrait").Material);
                 }
@@ -364,6 +379,8 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                 Display(Combat.CreateCard<LinkToHeaven>(Player));
                 Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree());
                 Assert.Same(originalFont, title.GetThemeFont("font"));
+                Assert.Equal(originalRotation, title.Rotation);
+                Assert.Equal(originalPivot, title.PivotOffset);
                 Display(sample[1]);
                 Display(Combat.CreateCard<SunqianScriptRecord>(Player));
                 Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, shadow.Texture.ResourcePath);
@@ -420,6 +437,24 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             for (int i = 0; i < 4; ++i)
                 await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Assert.Equal(Error.Ok, NGame.Instance.GetViewport().GetTexture().GetImage().SavePng(path));
+            if (NCardInlay.Style == CardFrameStyle.Ink && System.Environment.GetEnvironmentVariable("SUNQIAN_INK_CLIP") == "1")
+            {
+                // The runner normally suppresses animations. Use the same material as the game.
+                foreach (var card in layer.GetChildren().OfType<NCard>().Take(4))
+                {
+                    var foil = new NCardFoil();
+                    NCardInlay.Find(card)!.AddChild(foil);
+                    foil.Bind(card.Model!, PileType.None, CardMotif.For(card.Model!), default);
+                    foil.Show();
+                }
+                for (int i = 0; i < 144; i++)
+                {
+                    await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var frame = NGame.Instance.GetViewport().GetTexture().GetImage();
+                    using var strip = frame.GetRegion(new Rect2I(0, 26, 1920, 680));
+                    Assert.Equal(Error.Ok, strip.SaveJpg(System.IO.Path.ChangeExtension(path, $"{i:D4}.jpg"), .97f));
+                }
+            }
         }
         finally { layer.QueueFree(); }
     }

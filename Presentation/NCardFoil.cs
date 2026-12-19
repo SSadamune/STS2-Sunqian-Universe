@@ -22,6 +22,7 @@ internal partial class NCardFoil : Node2D
 		uniform vec4 ink : source_color;
 		uniform bool forged;
 		uniform float paper_radius;
+		uniform float ink_rank = 0.0;
 		uniform float motif;
 		uniform float seed;
 		uniform float power;
@@ -37,16 +38,42 @@ internal partial class NCardFoil : Node2D
 			return 1.0 - smoothstep(0.0, width, abs(d));
 		}
 
+		// Reflect mostly on the illustration and the rim, leaving the text and landscape quiet.
+		vec4 ink_foil(vec2 p, float t, float bevel, float path, float star) {
+			float rim = streak(bevel - .9, 2.1) + .28 * streak(bevel, 8.0);
+			float shine = rim * (.055 + .035 * sin(t * 1.8 - path * 5.0));
+			vec3 tint = vec3(.82, .70, 1.0);
+			if (ink_rank >= 2.0) {
+				tint = vec3(.89, .94, 1.0);
+				float paper = 1.0 - smoothstep(.40, .48, p.y);
+				float d = p.x + .54 * p.y - mix(-.36, 2.02, fract(t / 5.0));
+				float band = .16 * streak(d, .22);
+				if (ink_rank >= 3.0) {
+					tint = vec3(.44, 1.0, .91);
+					band += .14 * streak(d - .14, .024);
+					shine += rim * .42 * streak(path - mix(-.2, 1.2, fract(t / 3.8)), .20);
+				}
+				if (ink_rank >= 4.0) {
+					tint = vec3(1.0, .76, .35);
+					band += .14 * streak(d + .30, .12) + .09 * streak(d + .39, .016);
+					shine += .40 * star * paper * streak(d + .24, .52);
+					tint = mix(tint, vec3(1.0, .96, .76), .64 * streak(d - .14, .04));
+				}
+				shine += band * (.05 + .95 * paper + rim);
+			}
+			return vec4(tint, shine * (.68 + .64 * power));
+		}
+
 		""" + NArmourFrame.Stock + """
 		void fragment() {
 			// Distance inside the rounded card stock.
 			float x = abs(pos.x);
-			vec2 extent = vec2(147.0, 209.0);
+			vec2 extent = ink_rank > 0.0 ? vec2(150.0, 211.0) : vec2(147.0, 209.0);
 			float radius = paper_radius > 0.0 ? paper_radius : 20.0;
 			vec2 q = abs(pos) - extent + radius;
 			float bevel = radius - length(max(q, vec2(0.0))) - min(max(q.x, q.y), 0.0);
 			if (forged) bevel = stock(pos);
-			float mask = smoothstep(.0, 2.0, bevel);
+			float mask = smoothstep(.0, ink_rank > 0.0 ? .9 : 2.0, bevel);
 
 			// All reflections use one continuous coordinate field on the card face.
 			float metal = 1.0 - smoothstep(7.0, 26.0, bevel);
@@ -86,7 +113,8 @@ internal partial class NCardFoil : Node2D
 			float star = streak(length(dist * vec2(1.0, 1.32)), .125);
 			star += streak(dist.x, .026) * streak(dist.y, .28);
 			star += streak(dist.y, .018) * streak(dist.x, .32);
-			light += .52 * star * smoothstep(.45, .9, k) * (.55 + .45 * sin(4.0 * t + k * 120.0));
+			star *= smoothstep(.45, .9, k) * (.55 + .45 * sin(4.0 * t + k * 120.0));
+			light += .52 * star;
 
 			if (motif == 1.0) {
 				// Wavering fire along the lower rim.
@@ -115,7 +143,15 @@ internal partial class NCardFoil : Node2D
 			}
 			vec3 shine = mix(color, vec3(1.0, .97, .84), min(.92, light * .64));
 			if (paper_radius > 0.0) light *= .26 + .36 * metal + .38 * max(ready, warning);
-			COLOR = vec4(shine, clamp(light * energy * mask, 0.0, .67) * COLOR.a);
+			float reflection = light * energy;
+			if (ink_rank > 0.0) {
+				// Preserve charge, warning and play feedback over the idle foil.
+				vec4 coat = ink_foil(p, t, bevel, path, star);
+				float feedback = max(max(ready, warning), max(charge, pulse));
+				shine = mix(coat.rgb, shine, feedback);
+				reflection = coat.a + reflection * feedback;
+			}
+			COLOR = vec4(shine, clamp(reflection * mask, 0.0, .67) * COLOR.a);
 		}
 		""";
 
@@ -125,6 +161,7 @@ internal partial class NCardFoil : Node2D
 	private PileType _pile;
 	private bool _focused, _special, _unplayable, _forged;
 	private float _paperRadius;
+	private int _inkRank;
 	private HandLight _light;
 	private float _sweep = 1;
 	private float _intensity;
@@ -142,9 +179,23 @@ internal partial class NCardFoil : Node2D
 		// A frame toggle can change the edge mask without changing the card.
 		var style = NCardInlay.Style;
 		bool forged = style == CardFrameStyle.Amethyst && card.Rarity != CardRarity.Ancient;
-		float radius = style is CardFrameStyle.Refraction or CardFrameStyle.Ink or CardFrameStyle.Astrolabe
-			&& NArmourFrame.FrameRarity(card) is not (null or CardRarity.Ancient)
-			? CardFaceLayout.Radius(style) : 0f;
+		var rarity = style is CardFrameStyle.Refraction or CardFrameStyle.Ink or CardFrameStyle.Astrolabe
+			? NArmourFrame.FrameRarity(card) : null;
+		float radius = rarity is not (null or CardRarity.Ancient) ? CardFaceLayout.Radius(style) : 0f;
+		int rank = style == CardFrameStyle.Ink ? rarity switch
+		{
+			CardRarity.Basic => 1,
+			CardRarity.Common => 2,
+			CardRarity.Uncommon => 3,
+			CardRarity.Rare => 4,
+			_ => 0,
+		} : 0;
+		if (_inkRank != rank)
+		{
+			if (_inkRank == 0 || rank == 0) QueueRedraw();
+			_inkRank = rank;
+			_material.SetShaderParameter("ink_rank", (float)rank);
+		}
 		if (_paperRadius != radius)
 		{
 			_paperRadius = radius;
@@ -244,7 +295,8 @@ internal partial class NCardFoil : Node2D
 		if (_sweep >= 1) SetProcess(false);
 	}
 
-	public override void _Draw() => DrawRect(new(-148, -210, 296, 420), Colors.White);
+	public override void _Draw() => DrawRect(_inkRank > 0
+		? new Rect2(-150, -211, 300, 422) : new Rect2(-148, -210, 296, 420), Colors.White);
 }
 
 [HarmonyPatch(typeof(NCardHolder), "RefreshFocusState")]
