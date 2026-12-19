@@ -97,7 +97,6 @@ internal readonly struct SoldierPose
 		// The blade turns away from the camera before the hand passes
 		// the far hip. Let the butt clear the ribs before opening the arm.
 		float trail = SmoothStep(.32f, 1, _through);
-		yawPole -= 3.18f * SmoothStep(.055f, .88f, _through);
 		pitch -= .072f * trail;
 		Axis = new(Cos(pitch) * Cos(yawPole), Sin(pitch), Cos(pitch) * Sin(yawPole));
 		float held = p.RightGrip;

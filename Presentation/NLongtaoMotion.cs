@@ -246,7 +246,13 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		if (_move == Gesture.Dash && _elapsed < SpearPose.Duration)
 			DrawWake();
-		if (_move is Gesture.Thrust or Gesture.Dash or Gesture.Slam or Gesture.DiagonalCut && _elapsed is > .17f and < .35f)
+		if (_move == Gesture.DiagonalCut)
+		{
+			DrawFootfall();
+			DrawDiagonalCut();
+			return;
+		}
+		if (_move is Gesture.Thrust or Gesture.Dash or Gesture.Slam && _elapsed is > .17f and < .35f)
 			DrawFootfall();
 		if (_move == Gesture.Volley)
 		{
@@ -259,7 +265,7 @@ internal partial class NLongtaoMotion : Node2D
 			alpha *= .24f + .76f * Mathf.SmoothStep(SpearPose.WindUp, .157f, _elapsed);
 		Vector2 tip = _pose.Tip;
 		if (_move is Gesture.Invoke or Gesture.Brace or Gesture.Sweep) return;
-		if (_move is Gesture.Thrust or Gesture.RisingCut or Gesture.DiagonalCut && _elapsed < SpearPose.WindUp) return;
+		if (_move is Gesture.Thrust or Gesture.RisingCut && _elapsed < SpearPose.WindUp) return;
 		if (_move == Gesture.Thrust && _elapsed is > .13f and < .255f)
 		{
 			var tail = _pose.Shaft(85);
@@ -267,7 +273,7 @@ internal partial class NLongtaoMotion : Node2D
 			_ink.Taper(tail, tip, 21 * speed, new(_light, speed * .86f), .68f);
 			_ink.Taper(tail + new Vector2(-65, 21), tip, 6 * speed, new(Colors.White, speed * .7f));
 		}
-		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Dash or Gesture.RisingCut or Gesture.DiagonalCut)
+		if (_move is Gesture.Thrust or Gesture.Slam or Gesture.Dash or Gesture.RisingCut)
 		{
 			// Draw behind the weapon. Sample the same curved tip path as the blade.
 			Vector2 prev = tip;
@@ -277,7 +283,7 @@ internal partial class NLongtaoMotion : Node2D
 			for (int i = 1; i <= 24; i++)
 			{
 				float sampleTime = Mathf.Max(0, _elapsed - i * .004f);
-				if (sampleTime < SpearPose.WindUp && (_move is Gesture.Thrust or Gesture.RisingCut or Gesture.DiagonalCut ||
+				if (sampleTime < SpearPose.WindUp && (_move is Gesture.Thrust or Gesture.RisingCut ||
 					_move == Gesture.Slam && _elapsed >= SpearPose.WindUp)) break;
 				var p = Sample(sampleTime);
 				var body = new SoldierPose(p);
@@ -300,6 +306,48 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		_ink.Spark(tip, 87 * alpha, new(_light, alpha), _elapsed * 4);
 		_ink.Spark(tip, 55 * alpha, new(Colors.White, alpha), _elapsed * 4 + .8f);
+	}
+
+	private void DrawDiagonalCut()
+	{
+		// Follow the projected tip. A normal to the path stays well defined
+		// even when the spear is foreshortened down to a few pixels.
+		const float start = SpearPose.CutPlant + .013f, lifetime = .089f;
+		float end = Mathf.Min(_elapsed, SpearPose.Follow);
+		float begin = Mathf.Max(start, _elapsed - lifetime);
+		if (begin >= end) return;
+		float fade = 1 - Mathf.SmoothStep(SpearPose.Follow - .03f, SpearPose.Follow + .055f, _elapsed);
+		if (fade <= 0) return;
+
+		Vector2 Point(float time)
+		{
+			var p = Sample(time);
+			return p.Tip + p.Travel - _pose.Travel;
+		}
+
+		float power = fade * Mathf.SmoothStep(0, .035f, end - begin);
+		const int steps = 30;
+		var a = Point(begin);
+		var b = Point(Mathf.Lerp(begin, end, 1f / steps));
+		Vector2 previous = a;
+		Vector2 edge = Vector2.Zero;
+		for (int i = 1; i <= steps; i++)
+		{
+			float u = i / (float)steps;
+			var next = i == steps ? b : Point(Mathf.Lerp(begin, end, (i + 1f) / steps));
+			var normal = (next - previous).Normalized().Orthogonal();
+			float strength = Mathf.Sin(Mathf.Pi * u) * power;
+			var width = normal * (79 * strength);
+			_ink.Ribbon(a, b, edge, width, new(_light, .6f * strength));
+			_ink.Ribbon(a, b, edge * .15f, width * .15f, new(Colors.FloralWhite, .98f * strength));
+			_ink.Ribbon(a - edge * .57f, b - width * .57f, edge * .045f, width * .045f, new(_light, .82f * strength));
+			previous = a;
+			a = b;
+			b = next;
+			edge = width;
+		}
+		float glint = Mathf.SmoothStep(start, SpearPose.Contact, end) * (1 - Mathf.SmoothStep(SpearPose.Contact, .22f, _elapsed));
+		if (glint > 0) _ink.Spark(a, 68 * glint, new(Colors.FloralWhite, glint), .25f);
 	}
 
 	private void DrawOrder()
@@ -441,7 +489,13 @@ internal partial class NLongtaoMotion : Node2D
 
 	private void DrawFootfall()
 	{
-		float age = (_elapsed - (_move is Gesture.Thrust or Gesture.DiagonalCut ? .176f : SpearPose.Contact)) / .15f;
+		float landing = _move switch
+		{
+			Gesture.DiagonalCut => SpearPose.CutPlant,
+			Gesture.Thrust => .176f,
+			_ => SpearPose.Contact
+		};
+		float age = (_elapsed - landing) / .15f;
 		if (age <= 0 || age >= 1) return;
 		float radius = Mathf.Sqrt(age);
 		for (int i = 0; i < 8; i++)

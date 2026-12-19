@@ -125,10 +125,62 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	private static readonly SpearPose Land = new(new(113, 143), 1.114f, new(218, Ground - 638 - KnuckleHeight),
 		Level + Mathf.Asin(KnuckleHeight / Blade), 216, Hold: 1, RearStep: -87, Crouch: 1);
 
+	internal const float CutPlant = .149f;
+
+	private static SpearPose Diagonal(float seconds, SpearPose start, SpearPose idle)
+	{
+		float carry = start.Travel.X * .76f;
+		var wind = new SpearPose(new(-53, 30), -.085f, new(-180, -106), -.88f, 0,
+			new(carry, start.Travel.Y * .3f), Yaw: -.41f, Cut: 1);
+		if (seconds < WindUp)
+		{
+			// Draw the passing foot back under the hips after a right-hand thrust.
+			float t = seconds / WindUp;
+			var back = Mix(start, wind, Ease(t));
+			return back with { RearLift = back.RearLift + 73 * start.Pass * Mathf.Sin(t * Mathf.Pi) };
+		}
+
+		var finish = new SpearPose(new(141, 91), .305f, new(264, 144), Level + .43f, 250,
+			new(Mathf.Max(0, carry), 0), Yaw: -3.18f, Cut: 1, FollowThrough: 1);
+		if (seconds < Follow)
+		{
+			// Contact is an event inside one continuous stroke. The lead foot
+			// plants as the hand crests. The hips keep sinking after the step,
+			// while the blade turns into depth and clears the far hip.
+			float t = (seconds - WindUp) / (Follow - WindUp);
+			float step = Ease((seconds - WindUp) / (CutPlant - WindUp));
+			float lift = Mathf.Sin(Mathf.Pi * Mathf.Min(1, t / .62f));
+			float edge = .62f * Ease(t / .6f) + .38f * Ease((t - .15f) / .85f);
+			float turn = Ease((t - .36f) / .64f);
+			var cut = Blend(wind, finish, Ease(t / .41f));
+			return cut with
+			{
+				Hip = new(cut.Hip.X, Mathf.Lerp(wind.Hip.Y, finish.Hip.Y, Ease(t / .56f))),
+				Step = finish.Step * step, Lift = 82 * Mathf.Sin(Mathf.Pi * step),
+				Reach = new(Mathf.Lerp(wind.Reach.X, finish.Reach.X, Ease(t / .47f)),
+					Mathf.Lerp(wind.Reach.Y, finish.Reach.Y, Ease(t)) - 106 * lift * lift
+						+ 55 * Mathf.Sin(Mathf.Pi * turn)),
+				Spear = Mathf.Lerp(wind.Spear, finish.Spear, edge),
+				Yaw = Mathf.Lerp(wind.Yaw, finish.Yaw, .04f * Ease(t / .48f) + .96f * turn),
+				FollowThrough = turn
+			};
+		}
+		float u = (seconds - Follow) / (Duration - Follow);
+		float rise = Ease((u - .09f) / .91f);
+		float foot = Ease((u - .17f) / .83f);
+		var rest = Blend(finish, idle, rise);
+		return rest with
+		{
+			Step = finish.Step * (1 - foot), Lift = 52 * Mathf.Sin(Mathf.Pi * foot),
+			Reach = rest.Reach + new Vector2(-70, -83) * Mathf.Sin(Mathf.Pi * rise)
+		};
+	}
+
 	internal static SpearPose Sample(Gesture move, float seconds, SpearPose start, SpearPose idle, float advance = 1)
 	{
 		if (seconds <= 0) return start;
 		if (seconds >= Duration) return idle;
+		if (move == Gesture.DiagonalCut) return Diagonal(seconds, start, idle);
 		(SpearPose wind, SpearPose hit, SpearPose follow) = move switch
 		{
 			// The right hand takes the load while both hands still share the shaft.
@@ -137,11 +189,6 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 					Turn: 1, Pass: 1, RearStep: 406),
 				new SpearPose(new(148, 61), .282f, new(326, -27), 1.447f, 0, Hold: 1,
 					Turn: .985f, Pass: 1, RearStep: 406)),
-			// Load the rear foot, then open the left shoulder over the lead knee.
-			Gesture.DiagonalCut => (new SpearPose(new(-53, 30), -.085f, new(-180, -106), -.88f, 0,
-					Yaw: -.41f, Cut: 1),
-				new SpearPose(new(119, 80), .272f, new(262, 79), Level + .14f, 250, Yaw: .05f, Cut: 1),
-				new SpearPose(new(141, 91), .305f, new(264, 144), Level + .30f, 250, Cut: 1, FollowThrough: 1)),
 			// The attacking arc is entirely horizontal in world space.
 			Gesture.Sweep => (new SpearPose(new(-24, 39), -.076f, new(-104, -30), Level, 89,
 					Hold: 1, Yaw: -1.40f, Turn: .34f, Sweep: 1),
@@ -194,14 +241,6 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		{
 			float t = seconds / WindUp;
 			var anticipation = Mix(start, wind, Ease(t));
-			if (move == Gesture.DiagonalCut)
-			{
-				// Draw the passing foot back under the hips after a right-hand thrust.
-				return anticipation with
-				{
-					RearLift = anticipation.RearLift + 73 * start.Pass * Mathf.Sin(t * Mathf.Pi)
-				};
-			}
 			// Start the pivot on the passing step. Both parts share the same
 			// angular velocity at the catch instead of stopping at the key.
 			if (move == Gesture.Thrust)
@@ -244,19 +283,6 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			{
 				float fall = Mathf.Max(0, (t - .22f) / .78f);
 				return Blend(wind, hit, fall * fall);
-			}
-			if (move == Gesture.DiagonalCut)
-			{
-				// The hips lead, the boot plants, and only then does the edge bite.
-				float step = Ease(t / .82f);
-				float blade = t * t * (2.28f - 1.28f * t);
-				var cut = Blend(wind, hit, Ease(t));
-				return cut with
-				{
-					Step = hit.Step * step, Lift = 82 * Mathf.Sin(Mathf.Pi * step),
-					Reach = wind.Reach.Lerp(hit.Reach, Ease(t * 1.04f)) + Vector2.Up * (144 * Mathf.Sin(Mathf.Pi * t)),
-					Spear = Mathf.Lerp(wind.Spear, hit.Spear, blade)
-				};
 			}
 			if (move == Gesture.Slam)
 			{
@@ -319,7 +345,6 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			float progress = move switch
 			{
 				Gesture.Volley => t * (2 - t),
-				Gesture.DiagonalCut => Ease(t),
 				Gesture.Slam => 1 - (1 - t) * (1 - t) * (1 - t),
 				Gesture.Sweep => t * (.96f + t * (1.08f - 1.04f * t)),
 				Gesture.RisingCut => t * (1.06f + t * (.88f - .94f * t)),
@@ -334,17 +359,6 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 			float release = Ease((u - .30f) / .70f);
 			var rest = Blend(follow, idle, release);
 			return rest with { Reach = rest.Reach + Vector2.Up * (14 * Mathf.Sin(Mathf.Pi * release)) };
-		}
-		if (move == Gesture.DiagonalCut)
-		{
-			float rise = Ease((u - .09f) / .91f);
-			float foot = Ease((u - .17f) / .83f);
-			var back = Blend(follow, idle, rise);
-			return back with
-			{
-				Step = follow.Step * (1 - foot), Lift = 52 * Mathf.Sin(Mathf.Pi * foot),
-				Reach = back.Reach + new Vector2(-70, -83) * Mathf.Sin(Mathf.Pi * rise)
-			};
 		}
 		if (move == Gesture.Volley)
 		{
