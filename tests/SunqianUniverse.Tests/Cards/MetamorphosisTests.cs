@@ -174,6 +174,23 @@ public sealed class FoolMetamorphosisTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public async Task Consecutive_offers_recheck_energy_and_hand_state()
+    {
+        await RecordAllOtherCharactersExceptFool();
+        var source = await AddToHand<Squ.Cards.Metamorphosis>();
+        var provider = Squ.Cards.Metamorphosis.CandidateProvider;
+        await PlayerCmd.SetEnergy(3, Player);
+        Assert.IsType<WahSweep>(Assert.Single(provider.BuildChoices(source, 1)).Card);
+
+        await AddToHand<DefendLongtao>();
+        await PlayerCmd.SetEnergy(0, Player);
+        Assert.IsType<WahCho>(Assert.Single(provider.BuildChoices(source, 1)).Card);
+
+        await PlayerCmd.SetEnergy(3, Player);
+        Assert.IsType<WahSweep>(Assert.Single(provider.BuildChoices(source, 1)).Card);
+    }
+
+    [Fact]
     public async Task Choosing_fool_unlocks_colorless_and_refunds_only_the_first_fool_card_each_turn()
     {
         var power = await RecordAllOtherCharactersExceptFool();

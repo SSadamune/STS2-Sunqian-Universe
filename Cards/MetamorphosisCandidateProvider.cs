@@ -107,6 +107,31 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 {
 	private sealed record CanonicalChoice(CardModel Card, CardPoolModel? CharacterPool);
 
+	// One synchronous offer can visit each candidate in several priority steps.
+	// Keep hook results local to that offer, never across a selection or a play.
+	private sealed class OfferContext(Metamorphosis source)
+	{
+		private readonly Dictionary<Creature, int> _damage = new();
+		private readonly Dictionary<CardModel, bool> _playable = new();
+		private int? _total;
+		private bool? _dangerous;
+		private bool? _stranded;
+		public Player Player => source.Owner;
+		public ICombatState Combat => source.CombatState!;
+		public IReadOnlyList<CardModel> Hand { get; } = PileType.Hand.GetPile(source.Owner).Cards;
+		public int Energy { get; } = source.Owner.PlayerCombatState?.Energy ?? 0;
+		public int TotalDamage => _total ??= Combat.HittableEnemies.Sum(Damage);
+		public bool Dangerous => _dangerous ??= Combat.HittableEnemies.Any(enemy => Damage(enemy) > 30);
+		public bool Stranded => _stranded ??= Energy == 0 && Hand.Any(candidate =>
+			!candidate.EnergyCost.CostsX && candidate.EnergyCost.GetResolved() > 0);
+
+		public int Damage(Creature enemy) => _damage.TryGetValue(enemy, out int damage)
+			? damage : _damage[enemy] = GetIntentDamage(Combat, enemy);
+
+		public bool Playable(CardModel card) => _playable.TryGetValue(card, out bool playable)
+			? playable : _playable[card] = MatchesPlayableCondition(card, Energy);
+	}
+
 	private enum SelectionStep
 	{
 		UrgentResponse = 1,
@@ -167,6 +192,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		int remainingCharacterCount,
 		Rng rng)
 	{
+		var offer = new OfferContext(source);
 		List<CanonicalChoice> picked = [];
 		int firstStepToCheck = 1;
 
@@ -180,7 +206,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 					.Where(choice => !picked.Any(existing =>
 						existing.Card.Id == choice.Card.Id))
 					.Where(choice => MatchesStep(
-						source,
+						offer,
 						choice,
 						picked,
 						remainingCharacterCount,
@@ -227,17 +253,17 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 	/// 29 = Conqueror Sovereign Blade; 30 = Stretch with a block card in hand.
 	/// </summary>
 	private static bool MatchesStep(
-		Metamorphosis source,
+		OfferContext offer,
 		CanonicalChoice choice,
 		IReadOnlyList<CanonicalChoice> picked,
 		int remainingCharacterCount,
 		int stepNumber)
 	{
-		Player player = source.Owner;
-		ICombatState combatState = source.CombatState!;
-		IReadOnlyList<CardModel> hand = PileType.Hand.GetPile(player).Cards;
+		Player player = offer.Player;
+		ICombatState combatState = offer.Combat;
+		IReadOnlyList<CardModel> hand = offer.Hand;
 		CardModel card = choice.Card;
-		int remainingEnergy = player.PlayerCombatState?.Energy ?? 0;
+		int remainingEnergy = offer.Energy;
 		bool matchesRoleCondition = MatchesRoleDeduplicationCondition(
 			choice,
 			picked,
@@ -246,14 +272,14 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		return (SelectionStep)stepNumber switch
 		{
 			SelectionStep.UrgentResponse => matchesRoleCondition
-				&& MatchesPlayableCondition(card, remainingEnergy)
+				&& offer.Playable(card)
 				&& (MatchesStatusCleanupCondition(hand, card)
 					|| MatchesMultipleEnemiesCondition(combatState, card)
-					|| MatchesDangerousEnemyCondition(combatState, card)
+					|| MatchesDangerousEnemyCondition(offer, card)
 					|| MatchesVitalSparkCounterCondition(combatState, card)),
 			SelectionStep.ResourceResponse => matchesRoleCondition
-				&& MatchesPlayableCondition(card, remainingEnergy)
-				&& (MatchesStrandedCardCondition(hand, card, remainingEnergy)
+				&& offer.Playable(card)
+				&& (MatchesStrandedCardCondition(offer, card)
 					|| MatchesExcessEnergyCondition(
 						player,
 						combatState,
@@ -262,34 +288,34 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 						remainingEnergy)
 					|| MatchesHighOffensiveResourcesCondition(player, card)
 					|| MatchesHighDexterityCondition(player, card)
-					|| MatchesDefensePressureCondition(player, combatState, card)),
+					|| MatchesDefensePressureCondition(player, offer, card)),
 			SelectionStep.SpecialConditionCards => matchesRoleCondition
-				&& MatchesPlayableCondition(card, remainingEnergy)
-				&& (MatchesExcessBlockCondition(player, combatState, card)
+				&& offer.Playable(card)
+				&& (MatchesExcessBlockCondition(player, offer, card)
 					|| MatchesStretchCondition(hand, card)
 					|| MatchesAllForOneDensityCondition(player, card)
 					|| MatchesIterationStatusDensityCondition(player, card)
 					|| MatchesSleightOfFleshDebuffDensityCondition(player, card)
 					|| MatchesAshenStrikeExhaustDensityCondition(player, card)
 					|| MatchesSupermassiveGeneratedDensityCondition(card)
-					|| MatchesColossusVulnerableIntentCondition(combatState, card)
+					|| MatchesColossusVulnerableIntentCondition(offer, card)
 					|| MatchesNoEscapeDoomCondition(combatState, card)
 					|| MatchesCompactHandStatusCondition(hand, card)
 					|| MatchesFlakCannonStatusDensityCondition(player, card)
 					|| MatchesSummonForthSovereignBladeCondition(player, card)
 					|| MatchesConquerorSovereignBladeCondition(hand, card)),
 			SelectionStep.SunqianCaoWeiResponse => matchesRoleCondition
-				&& MatchesPlayableCondition(card, remainingEnergy)
+				&& offer.Playable(card)
 				&& MatchesSunqianCaoWeiCondition(player, choice.CharacterPool)
 				&& (MatchesStatusCleanupCondition(hand, card)
 					|| MatchesMultipleEnemiesCondition(combatState, card)
-					|| MatchesDangerousEnemyCondition(combatState, card)
-					|| MatchesEarlySafePowerCondition(player, combatState, card)
+					|| MatchesDangerousEnemyCondition(offer, card)
+					|| MatchesEarlySafePowerCondition(player, offer, card)
 					|| MatchesPlatingEternalArmorCondition(player, card)
 					|| MatchesVitalSparkCounterCondition(combatState, card)),
 			SelectionStep.DefensiveResponse => matchesRoleCondition
-				&& MatchesPlayableCondition(card, remainingEnergy)
-				&& (MatchesEarlySafePowerCondition(player, combatState, card)
+				&& offer.Playable(card)
+				&& (MatchesEarlySafePowerCondition(player, offer, card)
 					|| MatchesPlatingEternalArmorCondition(player, card)),
 			SelectionStep.HandBalance => matchesRoleCondition
 				&& MatchesHandBalanceCondition(hand, card),
@@ -350,10 +376,9 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 				NewsanguoMetamorphosisInterop.MaClanQuadBlastEntry));
 
 	private static bool MatchesDangerousEnemyCondition(
-		ICombatState combatState,
+		OfferContext offer,
 		CardModel card) =>
-		combatState.HittableEnemies.Any(enemy =>
-			GetIntentDamage(combatState, enemy) > 30)
+		offer.Dangerous
 		&& (card is Defy
 			|| NewsanguoMetamorphosisInterop.IsCard(
 				card,
@@ -366,12 +391,9 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 				NewsanguoMetamorphosisInterop.CricketFormEntry));
 
 	private static bool MatchesStrandedCardCondition(
-		IReadOnlyList<CardModel> hand,
-		CardModel card,
-		int remainingEnergy) =>
-		remainingEnergy == 0
-			&& hand.Any(candidate => !candidate.EnergyCost.CostsX
-				&& candidate.EnergyCost.GetResolved() > 0)
+		OfferContext offer,
+		CardModel card) =>
+		offer.Stranded
 			&& (card is Wine or Production or ForgottenRitual or Turbo or WahCho
 				|| NewsanguoMetamorphosisInterop.IsCard(
 					card,
@@ -410,10 +432,10 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 
 	private static bool MatchesExcessBlockCondition(
 		Player player,
-		ICombatState combatState,
+		OfferContext offer,
 		CardModel card)
 	{
-		int totalIntentDamage = GetTotalIntentDamage(combatState);
+		int totalIntentDamage = offer.TotalDamage;
 		return player.Creature.Block > totalIntentDamage + 10
 			&& card is Afterimage;
 	}
@@ -441,10 +463,10 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 
 	private static bool MatchesEarlySafePowerCondition(
 		Player player,
-		ICombatState combatState,
+		OfferContext offer,
 		CardModel card) =>
 		player.PlayerCombatState?.TurnNumber <= 3
-		&& player.Creature.Block - GetTotalIntentDamage(combatState) >= -20
+		&& player.Creature.Block - offer.TotalDamage >= -20
 		&& card.Type == CardType.Power
 		&& !IsExplicitlyNamedByAnotherCondition(card);
 
@@ -506,9 +528,9 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 
 	private static bool MatchesDefensePressureCondition(
 		Player player,
-		ICombatState combatState,
+		OfferContext offer,
 		CardModel card) =>
-		GetTotalIntentDamage(combatState) - player.Creature.Block >= 20
+		offer.TotalDamage - player.Creature.Block >= 20
 		&& card is Bulwark
 			or ChoBarbs
 			or WahChoKi
@@ -540,12 +562,12 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		&& CombatManager.Instance.History.Entries.OfType<CardGeneratedEntry>().Skip(11).Any();
 
 	private static bool MatchesColossusVulnerableIntentCondition(
-		ICombatState combatState,
+		OfferContext offer,
 		CardModel card) =>
 		card is Colossus
-		&& combatState.Enemies
+		&& offer.Combat.Enemies
 			.Where(enemy => enemy.IsAlive && enemy.HasPower<VulnerablePower>())
-			.Sum(enemy => GetIntentDamage(combatState, enemy)) >= 30;
+			.Sum(offer.Damage) >= 30;
 
 	private static bool MatchesNoEscapeDoomCondition(
 		ICombatState combatState,
@@ -769,9 +791,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		IEnumerable<Creature> targets = combatState.GetOpponentsOf(enemy);
 		return intents.OfType<AttackIntent>().Sum(intent => intent.GetTotalDamage(targets, enemy));
 	}
-
-	private static int GetTotalIntentDamage(ICombatState combatState) =>
-		combatState.HittableEnemies.Sum(enemy => GetIntentDamage(combatState, enemy));
 
 	private static List<CanonicalChoice> BuildCharacterChoices(
 		Player player,
