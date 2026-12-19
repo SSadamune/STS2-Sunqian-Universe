@@ -2,6 +2,7 @@
 using Godot;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using static Godot.Mathf;
 
@@ -38,12 +39,31 @@ internal sealed class SoldierStage
 		internal static Texture2D Limbs => Get(3);
 		internal static Texture2D Grasp => Get(4);
 
-		internal static async Task Prepare(int i, SceneTree tree)
+		internal static void Release()
 		{
-			if (Textures[i] != null) return;
-			var decode = Pending[i] ??= Task.Run(() => Decode(Names[i]));
+			for (int i = 0; i < Textures.Length; i++)
+			{
+				Textures[i]?.Dispose();
+				Textures[i] = null;
+			}
+		}
+
+		internal static async Task Prepare(int i, SceneTree tree, CancellationToken token)
+		{
+			// A previous run can still be finishing a decode when the next one starts.
+			while (Pending[i] != null && !token.IsCancellationRequested)
+				await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			if (token.IsCancellationRequested || Textures[i] != null) return;
+			var decode = Pending[i] = Task.Run(() => Decode(Names[i]));
 			while (!decode.IsCompleted)
 				await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			if (Pending[i] != decode) return; // Already consumed by a foreground draw.
+			if (token.IsCancellationRequested)
+			{
+				Pending[i] = null;
+				using var unused = await decode;
+				return;
+			}
 			Get(i);
 		}
 
@@ -76,11 +96,13 @@ internal sealed class SoldierStage
 		}
 	}
 
-	internal static async Task PrepareArt(SceneTree tree)
+	internal static void ReleaseArt() => Art.Release();
+
+	internal static async Task PrepareArt(SceneTree tree, CancellationToken token)
 	{
-		for (int i = 0; i < Art.Names.Length; i++)
+		for (int i = 0; i < Art.Names.Length && !token.IsCancellationRequested; i++)
 		{
-			await Art.Prepare(i, tree);
+			await Art.Prepare(i, tree, token);
 			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 		}
 	}

@@ -1,5 +1,6 @@
 #nullable enable
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Runs;
 using HarmonyLib;
@@ -25,38 +26,48 @@ using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Squ.Presentation;
 
-// Start only for a selected hero or a party that actually includes him. No combat
-// command waits on this task. A direct load can always use the normal getters.
+// Only an active run owns the warmup. Browsing the character list never starts it.
 internal static class StageWarmup
 {
-	private static Task? _preparation;
+	private static CancellationTokenSource? _run;
 
-	internal static void Request(RunState? run = null)
+	internal static void Request(RunState run)
 	{
-		if (_preparation != null || (run != null && !run.Players.Any(p => p.Character is SunqianCharacter))
+		if (_run != null || !run.Players.Any(p => p.Character is SunqianCharacter)
 			|| !StagePlayback.Enabled || NGame.Instance?.IsInsideTree() != true) return;
-		_preparation = Prepare(NGame.Instance.GetTree(), StagePlayback.Effects);
-		TaskHelper.RunSafely(_preparation);
+		_run = new CancellationTokenSource();
+		TaskHelper.RunSafely(Prepare(NGame.Instance.GetTree(), StagePlayback.Effects, _run.Token));
 	}
 
-	internal static async Task Prepare(SceneTree tree, bool effects)
+	internal static void Release()
+	{
+		_run?.Cancel();
+		_run?.Dispose();
+		_run = null;
+		// Also release anything loaded on demand before the warmup could run.
+		SoldierStage.ReleaseArt();
+		ModSceneCache.Release();
+	}
+
+	private static async Task Prepare(SceneTree tree, bool effects, CancellationToken token)
 	{
 		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-		var art = SoldierStage.PrepareArt(tree);
+		if (token.IsCancellationRequested) return;
+		var art = SoldierStage.PrepareArt(tree, token);
 		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-		var scenes = PrepareScenes(tree);
+		var scenes = PrepareScenes(tree, token);
 		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-		if (effects) await PrepareMaterials(tree);
+		if (effects && !token.IsCancellationRequested) await PrepareMaterials(tree, token);
 		await Task.WhenAll(new[] { art, scenes });
 	}
 
-	private static async Task PrepareScenes(SceneTree tree)
+	private static async Task PrepareScenes(SceneTree tree, CancellationToken token)
 	{
-		await ModSceneCache.Prepare(NPartTimeGeneralFinaleVfx.SceneName, tree);
-		await ModSceneCache.Prepare(SquHitVfx.FinaleAnticipationScenePath, tree);
+		await ModSceneCache.Prepare(NPartTimeGeneralFinaleVfx.SceneName, tree, token);
+		await ModSceneCache.Prepare(SquHitVfx.FinaleAnticipationScenePath, tree, token);
 	}
 
-	private static async Task PrepareMaterials(SceneTree tree)
+	private static async Task PrepareMaterials(SceneTree tree, CancellationToken token)
 	{
 		// Submit the actual shaders once off screen, without touching the player's hand.
 		var viewport = new SubViewport
@@ -71,10 +82,12 @@ internal static class StageWarmup
 			scroll.Emit(Effect.Scroll, Motif.Scroll, Vector2.Zero, Vector2.Zero, 1);
 			scroll.SetProcess(false);
 			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			if (token.IsCancellationRequested) return;
 			scroll.Visible = false;
 			viewport.AddChild(new NCardFoil());
 			viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
 			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			if (token.IsCancellationRequested) return;
 			viewport.AddChild(new ColorRect { Size = new(16, 16), Material = Patches.ScriptRecordCardInk.Foil(true) });
 			viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
 			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);

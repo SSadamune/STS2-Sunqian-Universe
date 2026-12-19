@@ -116,6 +116,7 @@ public static class SquMod
 		RitsuLibFramework.SubscribeLifecycle<CombatEndedEvent>(_ => WarFeedsWarResolutionTracker.ClearCombat());
 		RitsuLibFramework.SubscribeLifecycle<RunStartedEvent>(evt => StageWarmup.Request(evt.RunState));
 		RitsuLibFramework.SubscribeLifecycle<RunLoadedEvent>(evt => StageWarmup.Request(evt.RunState));
+		RitsuLibFramework.SubscribeLifecycle<MainMenuReadyEvent>(_ => StageWarmup.Release());
 
 		var harmony = new Harmony($"{ModId}.patches");
 		PatchAllResilient(harmony, assembly);
