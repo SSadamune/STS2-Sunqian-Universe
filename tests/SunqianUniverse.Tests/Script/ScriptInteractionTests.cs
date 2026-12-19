@@ -185,11 +185,11 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.False(overlay.IsVisibleInTree());
             Assert.NotEqual(ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Assert.Equal(originalPlaqueScale, plaque.Scale);
-            Assert.Equal(originalPlaqueColor, plaque.SelfModulate);
+            Assert.Equal(0f, plaque.SelfModulate.A);
             Assert.Equal(originalHighlight, node.CardHighlight.Visible);
             Assert.Same(originalMaterial, title.Material);
             Assert.Equal(originalTitle, new Rect2(title.Position, title.Size));
-            var metalPortrait = new Rect2(portrait.Position, portrait.Size);
+            var sourcePortrait = new Rect2(portrait.Position, portrait.Size);
             Assert.Equal(0f, frame.SelfModulate.A);
             Assert.True(node.GetNode<TextureRect>("%TitleBanner").Visible);
             Assert.True(node.GetNode<TextureRect>("%PortraitBorder").Visible);
@@ -209,11 +209,12 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
 
             node.Model = Combat.CreateCard<GruntScript>(Player);
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
-            Assert.Equal(metalPortrait, new Rect2(portrait.Position, portrait.Size));
+            Assert.Equal(sourcePortrait, new Rect2(portrait.Position, portrait.Size));
 
             node.Model = Combat.CreateCard<StrikeIronclad>(Player);
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             Assert.Equal(originalPortrait, new Rect2(portrait.Position, portrait.Size));
+            Assert.Equal(originalPlaqueColor, plaque.SelfModulate);
             Assert.Equal(1f, frame.SelfModulate.A);
             Assert.Equal(1f, node.GetNode<Control>("%TitleBanner").SelfModulate.A);
             Assert.Equal(1f, node.GetNode<Control>("%PortraitBorder").SelfModulate.A);

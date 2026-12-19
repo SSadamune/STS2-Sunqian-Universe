@@ -80,7 +80,7 @@ internal static class ScriptRecordCardFrame
         }
         if (!layout.Applied)
         {
-            // A reused holder must shed the metal frame's portrait offset first.
+            // Restore the portrait's scale and position before saving the paper layout.
             NCardInlay.Find(card)?.Clear();
             layout.DescriptionRect = new Rect2(description.Position, description.Size);
             layout.ShadowTexture = shadow.Texture;

@@ -59,7 +59,7 @@ public static class SquCardHoverTipFactory
 		}
 	}
 
-	private static CardModel CreatePreview(
+	internal static CardModel CreatePreview(
 		CardModel source,
 		CardModel target,
 		bool targetUpgraded)

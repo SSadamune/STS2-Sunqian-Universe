@@ -113,8 +113,8 @@ internal partial class NCardInlay : Node2D
 			return;
 		}
 		layer._scriptFoil?.Hide();
-		if (NArmourFrame.AppliesTo(model))
-			(layer._frame ??= new NArmourFrame()).Bind(card, model);
+		if (NArmourFrame.FrameRarity(model) is { } rarity)
+			(layer._frame ??= new NArmourFrame()).Bind(card, model.Type, rarity);
 		else
 			layer._frame?.Clear();
 		layer.Show();
@@ -198,18 +198,10 @@ internal static class ArmourTitlePatch
 	{
 		if (__instance.Visibility != ModelVisibility.Visible ||
 			__instance.Model is not { CurrentUpgradeLevel: 0 } model ||
-			!CardMotif.Owns(model) || !NArmourFrame.AppliesTo(model)) return;
+			!CardMotif.Owns(model) || NArmourFrame.FrameRarity(model) == null) return;
 		var title = __instance.GetNode<Control>("%TitleLabel");
-		if (!NArmourFrame.IsScript(model))
-		{
-			title.AddThemeColorOverride("font_color", new Color("faf6ff"));
-			title.AddThemeColorOverride("font_outline_color", new Color("180d2b"));
-			return;
-		}
-		if (model.Rarity == CardRarity.Uncommon)
-			title.AddThemeColorOverride("font_color", new Color("e9d6ff"));
-		title.AddThemeColorOverride("font_outline_color",
-			new Color(model.Rarity == CardRarity.Rare ? "542613" : "241228"));
+		title.AddThemeColorOverride("font_color", new Color("faf6ff"));
+		title.AddThemeColorOverride("font_outline_color", new Color("180d2b"));
 	}
 }
 

@@ -17,6 +17,7 @@ using STS2RitsuLib.Keywords;
 using STS2RitsuLib.Models.Capabilities;
 using STS2RitsuLib.Networking.ManagedActions;
 using Squ.Audio;
+using Squ.Presentation;
 
 #nullable enable
 
@@ -126,7 +127,10 @@ public static class SlightRevisionSystem
 		{
 			target = ModelDb.Card<Squ.Cards.MilkDragonBowangScriptPreview>();
 		}
-		return SquCardHoverTipFactory.FromCardWithCardHoverTips(source, target, targetUpgraded);
+		var preview = SquCardHoverTipFactory.CreatePreview(source, target, targetUpgraded);
+		NArmourFrame.InheritRevisionFrame(source, preview);
+		yield return new CardHoverTip(preview);
+		foreach (var tip in preview.HoverTips) yield return tip;
 	}
 
 	public static async Task TransformAsync(CardModel original, CardModel target, bool targetUpgraded)
@@ -134,6 +138,7 @@ public static class SlightRevisionSystem
 		if (original.CardScope is not { } scope) return;
 		SquSfx.Play(SquSfx.SlightRevisionEvent);
 		CardModel replacement = scope.CreateCard(target, original.Owner);
+		NArmourFrame.InheritRevisionFrame(original, replacement);
 		if (targetUpgraded)
 		{
 			replacement.UpgradeInternal();

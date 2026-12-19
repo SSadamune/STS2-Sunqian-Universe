@@ -1,6 +1,7 @@
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using StrikeIronclad = MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad;
 using MegaCrit.Sts2.Core.Models.Characters;
@@ -8,6 +9,7 @@ using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
+using Squ.Combat;
 using Squ.Presentation;
 using TestTheSpire;
 using Xunit;
@@ -20,13 +22,21 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("card-frames");
 
     [Fact]
-    public async Task Four_rarities_switch_on_the_same_card_and_restore_the_original_layout()
+    public async Task Rarity_frames_switch_on_the_same_card_and_restore_the_original_layout()
     {
         var scene = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn");
         var node = scene.Instantiate<NCard>();
         NGame.Instance!.AddChild(node);
         CardModel[] models = [Combat.CreateCard<StrikeLongtao>(Player), Combat.CreateCard<StarryNightStrike>(Player),
             Combat.CreateCard<Phasing>(Player), Combat.CreateCard<Metamorphosis>(Player)];
+        CardModel[] sources = [Combat.CreateCard<SunqianScript>(Player), Combat.CreateCard<ChickenFootCheeseScript>(Player),
+            Combat.CreateCard<OneManOneCity>(Player), Combat.CreateCard<BombardChibiScript>(Player)];
+        CardModel[] tokens = [Combat.CreateCard<SalvoStrike>(Player), Combat.CreateCard<ThrowHimOut>(Player),
+            Combat.CreateCard<ExactlyWhatToEat>(Player), Combat.CreateCard<ShangfangguSigh>(Player),
+            Combat.CreateCard<MilkDragonAdvance>(Player), Combat.CreateCard<MilkDragonArson>(Player)];
+        CardModel[] revisions = [Combat.CreateCard<FireMeteorShower>(Player), Combat.CreateCard<BowangParadoxScript>(Player),
+            Combat.CreateCard<FarmingGeneral>(Player), Combat.CreateCard<BurnCity>(Player),
+            Combat.CreateCard<LensPreShoot>(Player), Combat.CreateCard<SaidNotAfraidOfAcid>(Player)];
         try
         {
             var frame = node.GetNode<TextureRect>("%Frame");
@@ -37,7 +47,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             var scale = portrait.Scale;
             var origin = portrait.Position;
             var original = shadow.Texture;
-            var textures = new HashSet<Texture2D>();
+            var textures = new Dictionary<CardRarity, Texture2D>();
             void Display(CardModel model)
             {
                 node.Model = model;
@@ -47,12 +57,13 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             foreach (var model in models)
             {
                 Display(model);
-                Assert.True(textures.Add(shadow.Texture));
+                textures.Add(model.Rarity, shadow.Texture);
                 Assert.Equal(0, frame.SelfModulate.A);
                 Assert.Equal(0, plaque.SelfModulate.A);
                 Assert.Equal(scale * 1.08f, portrait.Scale);
                 Assert.NotSame(model.EnergyIcon, icon.Texture);
             }
+            Assert.Equal(4, textures.Values.Distinct().Count());
             var overlay = Assert.Single(frame.GetChildren().OfType<NArmourFrame>());
             var shield = Assert.IsType<ImageTexture>(overlay.TypeIcon);
             var gold = overlay.TypeIconColor;
@@ -83,19 +94,43 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Display(models[1]);
             Assert.Equal(origin + new Vector2(0, 13), portrait.Position);
-            Display(Combat.CreateCard<GruntScript>(Player));
-            Assert.Null(overlay.TypeIcon);
-            Assert.Same(node.Model!.EnergyIcon, icon.Texture);
-            Assert.Equal(scale, portrait.Scale);
-            Assert.Equal(0, frame.SelfModulate.A);
-            Assert.Equal(1, plaque.SelfModulate.A);
-            Assert.Same(original, shadow.Texture);
-            foreach (var model in new CardModel[] { Combat.CreateCard<SalvoStrike>(Player),
-                         Combat.CreateCard<NormalThinking>(Player), Combat.CreateCard<StrikeIronclad>(Player),
-                         Combat.CreateCard<LinkToHeaven>(Player) })
+            var cup = icon.Texture;
+            foreach (var source in sources.Append(Combat.CreateCard<ExecutionCommanderScript>(Player))
+                         .Append(Combat.CreateCard<GruntScript>(Player)))
             {
-                Display(models[0]);
-                Assert.Contains(shadow.Texture, textures);
+                Display(source);
+                Assert.Same(textures[source.Rarity], shadow.Texture);
+                Assert.Same(source.Type switch { CardType.Attack => sword, CardType.Power => arrow, _ => shield },
+                    overlay.TypeIcon);
+                Assert.Same(cup, icon.Texture);
+                Assert.Equal(scale * 1.08f, portrait.Scale);
+                Assert.Equal(0, frame.SelfModulate.A);
+                Assert.Equal(0, plaque.SelfModulate.A);
+            }
+            void CheckToken(CardModel token, CardRarity expected, Color color)
+            {
+                Display(token);
+                Assert.Equal(CardRarity.Token, token.Rarity);
+                Assert.Same(textures[expected], shadow.Texture);
+                Assert.Equal(color, overlay.TypeIconColor);
+                Assert.Same(token.Type switch { CardType.Attack => sword, CardType.Power => arrow, _ => shield },
+                    overlay.TypeIcon);
+                Assert.Same(cup, icon.Texture);
+            }
+            foreach (var token in tokens) CheckToken(token, CardRarity.Basic, purple);
+            CheckToken(revisions[0], CardRarity.Common, silver);
+            CheckToken(revisions[2], CardRarity.Rare, gold);
+            foreach (var index in new[] { 1, 3, 4, 5 }) CheckToken(revisions[index], CardRarity.Uncommon, blue);
+            var milk = Combat.CreateCard<MilkDragonEmerges>(Player);
+            CheckToken(Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card, CardRarity.Uncommon, blue);
+            foreach (var model in new CardModel[] { Combat.CreateCard<CutePet>(Player),
+                         Combat.CreateCard<NormalThinking>(Player), Combat.CreateCard<StrikeIronclad>(Player),
+                         Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Wound>(Player),
+                         Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Shiv>(Player), Combat.CreateCard<LinkToHeaven>(Player),
+                         Combat.CreateCard<SunqianUniverse>(Player) })
+            {
+                Display(sources[0]);
+                Assert.Same(textures[CardRarity.Basic], shadow.Texture);
                 Display(model);
                 Assert.Null(overlay.TypeIcon);
                 Assert.Equal(1, frame.SelfModulate.A);
@@ -109,14 +144,40 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         finally { node.QueueFree(); }
         string? path = System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW");
         if (string.IsNullOrEmpty(path) || DisplayServer.GetName() == "headless") return;
+        CardModel[] sample = [..models, Combat.CreateCard<WrapUp>(Player), Combat.CreateCard<WorryWithoutWorry>(Player),
+            Combat.CreateCard<DigRaid>(Player), Combat.CreateCard<Blitzkrieg>(Player)];
+        sample[5].UpgradeInternal();
+        await Capture(sample, path);
+        await Capture([..sources, Combat.CreateCard<ExecutionCommanderScript>(Player),
+            Combat.CreateCard<SunqianScriptRecord>(Player), Combat.CreateCard<SunqianUniverse>(Player),
+            Combat.CreateCard<LinkToHeaven>(Player)], System.IO.Path.ChangeExtension(path, "scripts.png"));
+        await Capture([tokens[0], revisions[0], revisions[1], revisions[2], tokens[3], ..revisions.Skip(3)],
+            System.IO.Path.ChangeExtension(path, "tokens.png"));
+    }
+
+    [Fact]
+    public async Task Granted_revision_uses_the_actual_source_only_for_its_preview_and_result()
+    {
+        var source = await AddToHand<Blitzkrieg>();
+        var target = ModelDb.Card<FireMeteorShower>();
+        SlightRevisionSystem.Set(source, target, targetUpgraded: true);
+        var preview = source.HoverTips.OfType<CardHoverTip>().Single(tip => tip.Card is FireMeteorShower).Card;
+        Assert.Equal(CardRarity.Rare, NArmourFrame.FrameRarity(preview));
+        await SlightRevisionSystem.TransformAsync(source, target, targetUpgraded: true);
+        var result = Assert.Single(Player.PlayerCombatState!.Hand.Cards.OfType<FireMeteorShower>());
+        Assert.Equal(CardRarity.Token, result.Rarity);
+        Assert.Equal(CardRarity.Rare, NArmourFrame.FrameRarity(result));
+        Assert.Equal(CardRarity.Common, NArmourFrame.FrameRarity(target));
+    }
+
+    private static async Task Capture(CardModel[] sample, string path)
+    {
+        var scene = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn");
         var layer = new CanvasLayer { Layer = 100 };
-        NGame.Instance.AddChild(layer);
+        NGame.Instance!.AddChild(layer);
         try
         {
             layer.AddChild(new ColorRect { Color = new Color("1a1927"), Size = new Vector2(1920, 1080) });
-            CardModel[] sample = [..models, Combat.CreateCard<WrapUp>(Player), Combat.CreateCard<WorryWithoutWorry>(Player),
-                Combat.CreateCard<DigRaid>(Player), Combat.CreateCard<Blitzkrieg>(Player)];
-            sample[5].UpgradeInternal();
             for (int i = 0; i < sample.Length; ++i)
             {
                 var card = scene.Instantiate<NCard>();
