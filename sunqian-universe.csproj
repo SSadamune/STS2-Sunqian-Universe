@@ -9,6 +9,8 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);.godot/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Presentation/Illustrations/*.png" LogicalName="Longtao.%(Filename).png" />
+    <EmbeddedResource Include="Presentation/CardFrames/*.png" LogicalName="CardFrames.%(Filename).png" />
     <Reference Include="sts2">
       <HintPath>lib\sts2.dll</HintPath>
       <Private>false</Private>

@@ -122,9 +122,10 @@ public static class SquKeywords
 
 	public static readonly CardKeyword SupremeGeneral = SupremeGeneralId.GetModCardKeyword();
 
-	public static IHoverTip CreateMaterialReuseHoverTip(string sourceCardTitle)
+	public static IHoverTip CreateMaterialReuseHoverTip(string scriptName, string sourceCardTitle)
 	{
 		LocString description = new("card_keywords", "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.cardHover");
+		description.Add("ScriptName", scriptName);
 		description.Add("SourceCardName", sourceCardTitle);
 		return new HoverTip(ModKeywordRegistry.GetTitle(MaterialReuseId), description, icon: null);
 	}

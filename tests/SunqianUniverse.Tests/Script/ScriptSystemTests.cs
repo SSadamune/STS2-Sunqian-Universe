@@ -18,6 +18,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.TestSupport;
 using STS2RitsuLib.Keywords;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
@@ -36,6 +37,22 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("script-system-rework");
+
+    // NCard.Create and NGridCardHolder.Create return null in TestMode. Only the
+    // synchronous screen mount needs real factories. Restore before any frame/await.
+    private static T OpenScriptGrid<T>(Func<T> mount) where T : Control
+    {
+        bool wasTesting = TestMode.IsOn;
+        try
+        {
+            TestMode.IsOn = false;
+            return mount();
+        }
+        finally
+        {
+            TestMode.IsOn = wasTesting;
+        }
+    }
 
     [Fact]
     public void Box_lunch_relics_reference_the_script_collection_keyword()
@@ -129,10 +146,12 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             Assert.False(relic.CanReselectFromScriptCollection());
         }
 
-        NCardPileScreen screen = NCardPileScreen.ShowScreen(
-            ScriptSystem.ScriptCollectionPile.GetPile(Player), []);
+        NCardPileScreen screen = OpenScriptGrid(() => NCardPileScreen.ShowScreen(
+            ScriptSystem.ScriptCollectionPile.GetPile(Player), []));
         try
         {
+            Assert.IsType<ExecutionCommanderScriptRecord>(
+                Assert.Single(screen.GetNode<NCardGrid>("CardGrid").CurrentlyDisplayedCards));
             var label = screen.GetNode<MegaRichTextLabel>("%BottomLabel");
             Assert.True(label.Visible);
             Assert.Contains(label.Text, new[]
@@ -407,8 +426,7 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
         Assert.Equal(before, synchronizer.ChoiceIds.ToArray());
     }
 
-    [Fact]
-    public async Task Cancelable_script_selection_adds_the_native_back_button_and_returns_an_empty_choice()
+    private async Task<(NCombatPileCardSelectScreen Screen, CardSelectorPrefs Prefs)> OpenReselectionAsync()
     {
         await PlayScript<SunqianScript>();
         await PlayScript<ExecutionCommanderScript>();
@@ -420,26 +438,47 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             RequireManualConfirmation = true,
             PretendCardsCanBePlayed = true,
         };
-        NCombatPileCardSelectScreen screen = NCombatPileCardSelectScreen.Create(
-            ScriptSystem.ScriptCollectionPile.GetPile(Player),
-            prefs,
-            card => card is ScriptRecordCardTemplate);
-        NOverlayStack.Instance!.Push(screen);
+        var screen = OpenScriptGrid(() =>
+        {
+            var selection = NCombatPileCardSelectScreen.Create(
+                ScriptSystem.ScriptCollectionPile.GetPile(Player),
+                prefs,
+                card => card is ScriptRecordCardTemplate);
+            NOverlayStack.Instance!.Push(selection);
+            return selection;
+        });
         await Engine.GetMainLoop().ToSignal(
             Engine.GetMainLoop(),
             SceneTree.SignalName.ProcessFrame);
+        return (screen, prefs);
+    }
 
+    [Fact]
+    public async Task Cancelable_script_selection_adds_the_native_back_button_and_returns_an_empty_choice()
+    {
+        var (screen, prefs) = await OpenReselectionAsync();
         NBackButton backButton = screen.GetNode<NBackButton>("ScriptSelectionBackButton");
-        Assert.True(CardGridSelectionRotation.UsesRotation(prefs));
-        Assert.Equal(prefs.Prompt.GetFormattedText(),
-            screen.GetNode<Control>("%BottomText").GetNode<MegaRichTextLabel>("%BottomLabel").Text);
-        Assert.Contains(prefs.Prompt.GetFormattedText(), new[]
-        {
-            "你可以重新选择要激活的剧本。",
-            "You may reselect Scripts to activate.",
-        });
         Task<IEnumerable<CardModel>> selectedTask = screen.CardsSelected();
-        backButton.EmitSignal(NClickableControl.SignalName.Released, backButton);
+        try
+        {
+            var grid = screen.GetNode<NCardGrid>("%CardGrid");
+            Assert.Equal(2, grid.CurrentlyDisplayedCards.Count());
+            foreach (var record in ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards)
+                Assert.Same(record, grid.GetCardNode(record)?.Model);
+
+            Assert.True(CardGridSelectionRotation.UsesRotation(prefs));
+            Assert.Equal(prefs.Prompt.GetFormattedText(),
+                screen.GetNode<Control>("%BottomText").GetNode<MegaRichTextLabel>("%BottomLabel").Text);
+            Assert.Contains(prefs.Prompt.GetFormattedText(), new[]
+            {
+                "你可以重新选择要激活的剧本。",
+                "You may reselect Scripts to activate.",
+            });
+        }
+        finally
+        {
+            backButton.EmitSignal(NClickableControl.SignalName.Released, backButton);
+        }
 
         Assert.Empty(await selectedTask);
     }
@@ -610,20 +649,69 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public void Selected_script_highlight_blue_takes_priority_over_active_white()
+    public async Task Script_grid_moves_the_glow_between_selections_and_keeps_activation_foil()
     {
-        Assert.Equal(
-            ScriptRecordCardHighlight.ActiveColor,
-            ScriptRecordCardHighlight.ResolveColor(isActive: true, isSelected: false));
-        Assert.Equal(
-            NCardHighlight.playableColor,
-            ScriptRecordCardHighlight.ResolveColor(isActive: true, isSelected: true));
-        Assert.Equal(1f, ScriptRecordCardHighlight.ActiveColor.R);
-        Assert.Equal(1f, ScriptRecordCardHighlight.ActiveColor.G);
-        Assert.Equal(1f, ScriptRecordCardHighlight.ActiveColor.B);
-        Assert.True(ScriptRecordCardHighlight.KeepVisibleOnHide(isActive: true, isSelected: false));
-        Assert.False(ScriptRecordCardHighlight.KeepVisibleOnHide(isActive: true, isSelected: true));
-        Assert.False(ScriptRecordCardHighlight.KeepVisibleOnHide(isActive: false, isSelected: false));
+        var (screen, _) = await OpenReselectionAsync();
+        var pile = ScriptSystem.ScriptCollectionPile.GetPile(Player);
+        var selectionTask = screen.CardsSelected();
+        try
+        {
+            var active = Assert.Single(pile.Cards, card => card.ShouldGlowGold);
+            var idle = Assert.Single(pile.Cards, card => !card.ShouldGlowGold);
+            var grid = screen.GetNode<NCardGrid>("%CardGrid");
+            void Click(CardModel card) => grid.EmitSignal(NCardGrid.SignalName.HolderPressed, grid.GetCardHolder(card)!);
+            var activeNode = grid.GetCardNode(active)!;
+            var idleNode = grid.GetCardNode(idle)!;
+            var coated = activeNode.GetNode<TextureRect>("%Frame");
+            var plain = idleNode.GetNode<TextureRect>("%Frame");
+            var overlay = activeNode.Body.GetNode<TextureRect>("SquInlay/ScriptFoil");
+            Assert.Same(ScriptRecordCardInk.SilverPaper, coated.Material);
+            Assert.True(overlay.IsVisibleInTree());
+            Assert.Equal(coated.GetGlobalRect(), overlay.GetGlobalRect());
+            Assert.Same(coated.Texture, overlay.Texture);
+            Assert.Equal(Control.MouseFilterEnum.Ignore, overlay.MouseFilter);
+            Assert.False(idleNode.Body.GetNodeOrNull<TextureRect>("SquInlay/ScriptFoil")?.Visible == true);
+            var foil = Assert.IsType<ShaderMaterial>(overlay.Material);
+            Assert.Same(ScriptRecordCardInk.Foil(false), foil);
+            Assert.False(foil.GetShaderParameter("moving").AsBool());
+            Assert.True(ScriptRecordCardInk.Foil(true).GetShaderParameter("moving").AsBool());
+            Assert.Null(plain.Material);
+            Assert.False(Glowing(coated));
+            Assert.False(Glowing(plain));
+
+            Click(idle);
+            Assert.True(Glowing(plain));
+            var selectionGlow = plain.GetNode<ColorRect>(ScriptRecordCardHighlight.GlowName);
+            Assert.True(selectionGlow.ShowBehindParent);
+            Assert.Equal(Control.MouseFilterEnum.Ignore, selectionGlow.MouseFilter);
+            var still = Assert.IsType<ShaderMaterial>(selectionGlow.Material);
+            Assert.False(still.GetShaderParameter("moving").AsBool());
+            Assert.False(Glowing(coated));
+            Assert.Null(plain.Material);
+
+            Click(active);
+            Assert.False(Glowing(plain));
+            Assert.True(Glowing(coated));
+            Assert.Same(still, coated.GetNode<ColorRect>(ScriptRecordCardHighlight.GlowName).Material);
+            grid.GetCardNode(active)!.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.True(Glowing(coated));
+            Assert.Same(foil, overlay.Material);
+            Assert.True(overlay.IsVisibleInTree());
+
+            Click(active);
+            Assert.False(Glowing(coated));
+            Assert.Same(foil, overlay.Material);
+            Assert.True(overlay.IsVisibleInTree());
+        }
+        finally
+        {
+            var back = screen.GetNode<NBackButton>("ScriptSelectionBackButton");
+            back.EmitSignal(NClickableControl.SignalName.Released, back);
+            await selectionTask;
+        }
+
+        static bool Glowing(TextureRect frame) =>
+            frame.GetNodeOrNull<ColorRect>(ScriptRecordCardHighlight.GlowName)?.IsVisibleInTree() == true;
     }
 
     [Fact]

@@ -111,7 +111,7 @@ public sealed class KillingIntentPerception : ModCardTemplate
 			{
 				if (!target.IsAlive) break;
 				if (attack.Pile?.Type != PileType.Hand) continue;
-				using (SquRandomEnemyTargeting.RequireTarget(attack, target))
+				using (SquRandomEnemyTargeting.RequireTarget(attack, target, Owner.Creature))
 					await CardCmd.AutoPlay(allyChoiceContext, attack, target);
 			}
 		}

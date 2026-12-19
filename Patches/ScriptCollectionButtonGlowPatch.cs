@@ -1,6 +1,7 @@
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
+using Squ.Presentation;
 using Squ.Relics;
 using Squ.Script;
 using STS2RitsuLib.CardPiles.Nodes;
@@ -14,7 +15,10 @@ namespace Squ.Patches;
 internal static class ScriptCollectionButtonGlowPatch
 {
 	internal const string GlowNodeName = "ScriptCollectionReactivationGlow";
-	private static Shader? _shader;
+	private const float Padding = .24f;
+	private static readonly ScriptEdgeLight Lights = new(GlowShader);
+
+	internal static ShaderMaterial Light(bool moving) => Lights.Material(moving);
 
 	[HarmonyPostfix]
 	private static void Postfix(NModCardPileButton __instance, Player? ____player, Control ____icon)
@@ -25,7 +29,6 @@ internal static class ScriptCollectionButtonGlowPatch
 		var glow = icon.GetNodeOrNull<TextureRect>(GlowNodeName);
 		if (glow is null)
 		{
-			_shader ??= new Shader { Code = GlowShader };
 			glow = new TextureRect
 			{
 				Name = GlowNodeName,
@@ -33,47 +36,52 @@ internal static class ScriptCollectionButtonGlowPatch
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = icon.StretchMode,
 				MouseFilter = Control.MouseFilterEnum.Ignore,
-				ShowBehindParent = true,
-				Material = new ShaderMaterial { Shader = _shader },
+				AnchorLeft = -Padding,
+				AnchorTop = -Padding,
+				AnchorRight = 1f + Padding,
+				AnchorBottom = 1f + Padding,
 			};
 			icon.AddChild(glow);
-			glow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-			// Layout changes are infrequent; do not send an identical uniform every frame.
-			var material = (ShaderMaterial)glow.Material;
-			material.SetShaderParameter("icon_size", icon.Size.Max(Vector2.One));
-			glow.Resized += () => material.SetShaderParameter("icon_size", glow.Size.Max(Vector2.One));
 		}
 
 		glow.Visible = ____player?.GetRelic<BoxLunchRelic>()?.CanReselectFromScriptCollection() == true;
+		if (!glow.Visible) return;
+		var material = Light(StagePlayback.Effects);
+		if (glow.Material != material) glow.Material = material;
 	}
 
-	// Expand the draw geometry so the halo extends beyond the icon's rectangle.
-	// Sample its silhouette and suppress the original fill; the normal icon draws above it.
-	private const string GlowShader = """
+	// Two counterbalanced comet heads trace the pile. Only the glint crosses
+	// the original icon, so the scroll and the card count stay easy to read.
+	private static string GlowShader => System.FormattableString.Invariant($$"""
 		shader_type canvas_item;
 		render_mode unshaded;
-		uniform vec2 icon_size = vec2(80.0);
-		const float margin = 12.0;
-		float alpha_at(sampler2D tex, vec2 uv) {
-			if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
-			return texture(tex, uv).a;
-		}
-		void vertex() {
-			VERTEX += (UV * 2.0 - 1.0) * margin;
-		}
+		const float extent = {{1f + 2f * Padding}};
+		varying vec4 tint;
+		void vertex() { tint = COLOR; }
+		{{ScriptEdgeLight.Functions}}
 		void fragment() {
-			vec2 uv = (UV - 0.5) * (icon_size + 2.0 * margin) / icon_size + 0.5;
-			float halo = 0.0;
-			for (int ring = 1; ring <= 8; ring++) {
-				float radius = float(ring) * 1.4;
-				float strength = exp(-float(ring * ring) * 0.06);
-				for (int i = 0; i < 16; i++) {
-					float angle = float(i) * 6.2831853 / 16.0;
-					vec2 offset = vec2(cos(angle), sin(angle)) * radius / icon_size;
-					halo = max(halo, alpha_at(TEXTURE, uv + offset) * strength);
-				}
+			vec2 p = (UV - .5) * extent;
+			vec2 uv = p + .5;
+			float t = moving ? TIME : 0.;
+			float r = length(p);
+			float angle = atan(p.y, p.x + .00001);
+			float phase = light_phase(t);
+			vec2 axis = vec2(cos(phase), sin(phase));
+			float radius = .548 + .014 * light_pulse(t);
+			float gap = r - radius;
+			vec2 delta = p - sign(dot(p, axis)) * axis * radius;
+
+			// A narrow contour anchors the moving arcs to the actual fan of cards.
+			float fill = texture(TEXTURE, clamp(uv, vec2(0.), vec2(1.))).a;
+			float rim = 0.;
+			for (int i = 0; i < 12; i++) {
+				float a = float(i) * TAU / 12.;
+				vec2 tap = uv + .034 * vec2(cos(a), sin(a));
+				rim = max(rim, texture(TEXTURE, clamp(tap, vec2(0.), vec2(1.))).a);
 			}
-			COLOR = vec4(0.68, 0.25, 1.0, halo * (1.0 - alpha_at(TEXTURE, uv)) * 0.95);
+
+			float sweep = moving ? band(p.x + .52 * p.y + .95 - fract(t * .46) * 3., .125) : 0.;
+			COLOR = edge_light(t, angle, gap, delta, rim, fill, sweep) * tint;
 		}
-		""";
+		""");
 }

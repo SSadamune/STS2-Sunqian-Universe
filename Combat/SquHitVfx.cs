@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
@@ -14,6 +17,8 @@ using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.TestSupport;
 using Squ.Character;
+using Squ.Presentation;
+using STS2RitsuLib.Combat.CardTargeting;
 
 #nullable enable
 
@@ -303,7 +308,7 @@ internal static class SquHitVfx
 		Vector2 sourcePosition =
 			source.Player?.Character is SunqianCharacter
 			&& sourceNode.Body is Sprite2D sprite
-				? sprite.ToGlobal(new Vector2(84f, -116f))
+				? Squ.Presentation.StagePlayback.Motion(sourceNode)?.FacePosition ?? sprite.ToGlobal(new Vector2(84f, -116f))
 				: sourceNode.GetTopOfHitbox().Lerp(sourceNode.GetBottomOfHitbox(), 0.18f);
 		float arcOffset = highArc
 			? NChickenFootCheeseProjectileVfx.HighArcOffset
@@ -442,7 +447,7 @@ internal sealed class BloodArcSequence
 
 	private static float FollowUpAnimationSeconds(Creature source)
 	{
-		float delay = source.Player?.Character.AttackAnimDelay ?? 0f;
+		float delay = source.Player is { } player ? StagePlayback.HeavyDelay(player.Character) : 0f;
 		return IsFastMode() ? Mathf.Min(delay * 0.5f, 0.25f) : delay;
 	}
 
@@ -465,7 +470,7 @@ internal sealed class BloodArcSequence
 		}
 
 		// 0.114 的 CreatureCmd.Damage 在扣血后固定 CustomScaledWait(0.1f, 0.2f)。
-		// 追加 AttackCommand 在 beforeDamage 前还要等攻击者动画：正常 AttackAnimDelay，快速 min(delay*0.5,0.25)。
+		// 高弧到达时间包含追击的攻击动画等待，快速模式按原版规则缩短。
 		float minFollowUpArrival =
 			NChickenFootCheeseProjectileVfx.TravelSeconds
 			+ DamageTailSeconds()
@@ -490,11 +495,25 @@ internal sealed class BloodArcSequence
 		await Cmd.Wait(NChickenFootCheeseProjectileVfx.TravelSeconds);
 	}
 
+	// The script and redirected basic strikes share the exact same second attack.
+	internal async Task ExecuteFollowUp(CardPlay play, PlayerChoiceContext context,
+		IReadOnlyCollection<Creature> targets, decimal damage)
+	{
+		if (play.Card.CombatState is not { } combat || targets.Count == 0) return;
+		var attack = DamageCmd.Attack(damage)
+			.FromCard(play.Card, play)
+			.TargetingAllOpponents(combat)
+			.TargetingFiltered(targets)
+			.WithFollowUpMotion(play, Gesture.Slam)
+			.BeforeDamage(() => BeforeFollowUp(targets.Where(target => target.IsAlive)));
+		await attack.Execute(context);
+	}
+
 	/// <summary>
 	/// 追加段 beforeDamage：若首段已预约高弧，只等它命中的剩余时间；
 	/// 若没有可视首段，则从这里单独发射高弧并等待整段飞行。
 	/// </summary>
-	public async Task BeforeFollowUp(IEnumerable<Creature> targets)
+	private async Task BeforeFollowUp(IEnumerable<Creature> targets)
 	{
 		if (_followUpStarted)
 		{

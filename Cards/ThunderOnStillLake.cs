@@ -14,6 +14,7 @@ using Squ;
 using Squ.Audio;
 using Squ.Character;
 using Squ.Interop;
+using Squ.Presentation;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -91,6 +92,7 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 		PlayOnPlaySfx();
 		await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
 			.FromCard(this, cardPlay)
+			.WithAttackerAnim("Attack", StagePlayback.HeavyDelay(Owner.Character))
 			.TargetingAllOpponents(CombatState)
 			.WithHitCount(DynamicVars.Repeat.IntValue)
 			.WithHitFx("vfx/vfx_attack_lightning")

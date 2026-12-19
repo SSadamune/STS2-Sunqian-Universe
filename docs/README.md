@@ -1,6 +1,7 @@
 # 项目文档
 
 - [机制实现约定](MECHANICS.md)：当前机制、结算顺序与待确认的规则。
+- [卡牌与战斗演出](PRESENTATION.md)说明画面设置、卡面状态、角色动作和验证步骤。
 - [模组联动 API](MOD_INTEGRATION.md)：公共接口及调用方式。
 - [手动测试用例](testing/MANUAL_TEST_CASES.md)：剧本集与相关交互的手动验证步骤。
 - [机制与基础设施审查（2026-10-31）](reviews/2026-10-31-refactor.md)：阶段性审查和改动记录。

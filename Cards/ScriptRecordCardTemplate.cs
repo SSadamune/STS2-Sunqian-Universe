@@ -34,12 +34,14 @@ public abstract class ScriptRecordCardTemplate : ModCardTemplate
 
 	/// <summary>Material reuse permits repeated level upgrades when the source is played again.</summary>
 	public virtual bool UsesMaterialReuse => false;
+	internal string? MaterialReusePreviewNames { get; set; }
 	protected virtual IEnumerable<IHoverTip> DirectOnlyHoverTips => [];
 	internal IEnumerable<IHoverTip> NestedHoverTips => HoverTips.ExceptBy(
 		DirectOnlyHoverTips.Select(tip => tip.Id), tip => tip.Id);
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips => UsesMaterialReuse
-		? [..DirectOnlyHoverTips, SquKeywords.CreateMaterialReuseHoverTip(SourceCardTitle),
-			HoverTipFactory.FromKeyword(SquKeywords.ScriptCollection)] : DirectOnlyHoverTips;
+		? [..DirectOnlyHoverTips, SquKeywords.CreateMaterialReuseHoverTip(
+			MaterialReusePreviewNames ?? TitleLocString.GetFormattedText(), SourceCardTitle)]
+		: DirectOnlyHoverTips;
 	public override int MaxUpgradeLevel => CanUpgradeScript ? (UsesMaterialReuse ? int.MaxValue : 1) : 0;
 
 	public virtual bool CountsTowardActivationLimit => true;

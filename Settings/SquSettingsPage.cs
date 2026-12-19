@@ -2,6 +2,7 @@
 using System;
 using System.Linq;
 using Godot;
+using Squ.Presentation;
 using Squ.RunData;
 using STS2RitsuLib;
 using STS2RitsuLib.Data;
@@ -16,6 +17,30 @@ namespace Squ.Settings;
 /// </summary>
 public static class SquSettingsPage
 {
+	private static readonly IModSettingsValueBinding<StageDetail> PresentationBinding =
+		new DefaultModSettingsValueBinding<StageDetail>(
+			new ModSettingsValueBinding<SquSettings, StageDetail>(
+				SquMod.ModId, SquSettings.DataKey, SaveScope.Global,
+				static s => s.Presentation,
+				static (s, v) =>
+				{
+					s.Presentation = v;
+					StagePlayback.SetDetail(v);
+				}),
+			static () => StageDetail.Full);
+
+	internal static readonly IModSettingsValueBinding<bool> SimpleCardFramesBinding =
+		new DefaultModSettingsValueBinding<bool>(
+			new ModSettingsValueBinding<SquSettings, bool>(
+				SquMod.ModId, SquSettings.DataKey, SaveScope.Global,
+				static s => s.SimpleCardFrames,
+				static (s, v) =>
+				{
+					s.SimpleCardFrames = v;
+					NCardInlay.SetSimpleCardFrames(v);
+				}),
+			static () => SquSettings.DefaultSimpleCardFrames);
+
 	private static readonly IModSettingsValueBinding<int> SfxVolumePercentBinding =
 		new DefaultModSettingsValueBinding<int>(
 			new ModSettingsValueBinding<SquSettings, int>(
@@ -102,7 +127,7 @@ public static class SquSettingsPage
 				.WithTitle(Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.pageTitle", "模组设置"))
 				.WithDescription(Loc(
 					"SUNQIAN_UNIVERSE_COMMON.SETTINGS.pageDescription",
-					"调整孙乾宇宙的音效和游戏内容覆写。"))
+					"调整孙乾宇宙的音效、动态演出和游戏内容覆写。"))
 				.WithVisibleOnHostSurfaces(
 					ModSettingsHostSurface.MainMenu
 					| ModSettingsHostSurface.RunPause
@@ -122,6 +147,29 @@ public static class SquSettingsPage
 							"sfx_preview_clip",
 							Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.previewSfxLabel", "试听音效"),
 							CreatePreviewSfxRow);
+				})
+				.AddSection("presentation", section =>
+				{
+					section.WithTitle(Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.sectionPresentationTitle", "画面"))
+						.AddChoice(
+							id: "stage_detail",
+							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailLabel", "动态演出"),
+							binding: PresentationBinding,
+							options:
+							[
+								new(StageDetail.Full, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.full", "完整")),
+								new(StageDetail.MotionOnly, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.motion", "仅角色动作")),
+								new(StageDetail.Static, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static", "静态")),
+							],
+							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription",
+								"完整演出包含卡面流光、角色动作和战斗光效。"),
+							presentation: ModSettingsChoicePresentation.Dropdown)
+						.AddToggle(
+							id: "simple_card_frames",
+							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesLabel", "启用简洁卡面模板"),
+							binding: SimpleCardFramesBinding,
+							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesDescription",
+								"使用原版画风的简洁卡牌边框。"));
 				})
 				.AddSection("gameplay", section =>
 				{
