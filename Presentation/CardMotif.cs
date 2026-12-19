@@ -107,12 +107,12 @@ internal static class CardMotif
 					new(8, 3), new(3, 9), new(4, 4), new(0, -1), new(-3, 6), new(-2, 9));
 				break;
 			case Motif.Scroll:
-				Line(new(-9, -8), new(9, -8));
-				Line(new(-9, 8), new(9, 8));
-				Line(new(-6, -8), new(-6, 8));
-				Line(new(6, -8), new(6, 8));
-				Line(new(-3, -3), new(3, -3));
-				Line(new(-3, 1), new(1, 1));
+				node.DrawLine(new(-9, -8), new(9, -8), ink, 2.1f, true);
+				node.DrawLine(new(-9, 8), new(9, 8), ink, 2.1f, true);
+				node.DrawLine(new(-6, -8), new(-6, 8), ink, 2.1f, true);
+				node.DrawLine(new(6, -8), new(6, 8), ink, 2.1f, true);
+				node.DrawLine(new(-3, -3), new(3, -3), ink, 2.1f, true);
+				node.DrawLine(new(-3, 1), new(1, 1), ink, 2.1f, true);
 				break;
 			case Motif.Bolt:
 				Fill(new(0, -10), new(7, -10), new(1, -2), new(8, -2), new(-5, 11), new(-1, 2), new(-8, 2));
