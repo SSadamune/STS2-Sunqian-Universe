@@ -1,98 +1,51 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
-using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Nodes.Combat;
-
-#nullable enable
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 
 namespace Squ.Patches;
 
 /// <summary>
-/// In multiplayer, a card node can temporarily lose its parent while its action is paused
-/// for an in-hand card choice. The vanilla resume path always calls Node.Reparent, which
-/// rejects orphaned nodes and then leaves the play queue in an invalid visual state.
-/// Keep the vanilla behavior for parented nodes and attach orphaned nodes directly.
-/// This patch changes presentation nodes only; combat models and synchronized actions are
-/// untouched.
+/// The power fly animation returns its NCard to the pool even while a remote
+/// choice is waiting to resume. Let vanilla show its separate intent preview
+/// instead of retaining a node that can already represent another card.
 /// </summary>
-[HarmonyPatch]
+[HarmonyPatch(typeof(NMultiplayerPlayerIntentHandler), "BeforeActionPausedForPlayerChoice")]
 internal static class MultiplayerCardChoiceVisualPatch
 {
-	private static readonly MethodInfo ReparentMethod = AccessTools.Method(
-		typeof(Node),
-		nameof(Node.Reparent),
-		[typeof(Node), typeof(bool)])
-		?? throw new MissingMethodException(typeof(Node).FullName, nameof(Node.Reparent));
+	internal static bool CanBorrowCard(CardModel card) =>
+		card.Type != CardType.Power && card.Pile?.Type == PileType.Play;
 
-	private static readonly MethodInfo ReparentOrAttachMethod = AccessTools.Method(
-		typeof(MultiplayerCardChoiceVisualPatch),
-		nameof(ReparentOrAttach))
-		?? throw new MissingMethodException(
-			typeof(MultiplayerCardChoiceVisualPatch).FullName,
-			nameof(ReparentOrAttach));
+	private static NCard? FindChoiceCard(CardModel card, PileType? overridePile) =>
+		CanBorrowCard(card) ? NCard.FindOnTable(card, overridePile) : null;
 
-	private static IEnumerable<MethodBase> TargetMethods()
+	private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 	{
-		yield return AccessTools.DeclaredMethod(
-			typeof(NCardPlayQueue),
-			nameof(NCardPlayQueue.ReAddCardAfterPlayerChoice))
-			?? throw new MissingMethodException(
-				typeof(NCardPlayQueue).FullName,
-				nameof(NCardPlayQueue.ReAddCardAfterPlayerChoice));
-
-		yield return AccessTools.DeclaredMethod(
-			typeof(NCardPlayQueue),
-			"BeforeRemoteCardPlayResumedAfterPlayerChoice")
-			?? throw new MissingMethodException(
-				typeof(NCardPlayQueue).FullName,
-				"BeforeRemoteCardPlayResumedAfterPlayerChoice");
-	}
-
-	private static IEnumerable<CodeInstruction> Transpiler(
-		IEnumerable<CodeInstruction> instructions)
-	{
-		int replacementCount = 0;
-		foreach (CodeInstruction instruction in instructions)
+		MethodInfo find = AccessTools.Method(typeof(NCard), nameof(NCard.FindOnTable),
+			[typeof(CardModel), typeof(PileType?)]);
+		MethodInfo replacement = AccessTools.Method(typeof(MultiplayerCardChoiceVisualPatch), nameof(FindChoiceCard));
+		bool replaced = false;
+		foreach (var instruction in instructions)
 		{
-			if (instruction.Calls(ReparentMethod))
+			if (instruction.Calls(find))
 			{
-				replacementCount++;
-				yield return new CodeInstruction(OpCodes.Call, ReparentOrAttachMethod)
+				replaced = true;
+				yield return new CodeInstruction(OpCodes.Call, replacement)
 					.MoveLabelsFrom(instruction)
 					.MoveBlocksFrom(instruction);
-				continue;
 			}
-
-			yield return instruction;
+			else
+			{
+				yield return instruction;
+			}
 		}
-
-		if (replacementCount == 0)
-		{
-			throw new InvalidOperationException(
-				"Could not find NCardPlayQueue's Node.Reparent call.");
-		}
-	}
-
-	private static void ReparentOrAttach(
-		Node node,
-		Node newParent,
-		bool keepGlobalTransform)
-	{
-		if (!GodotObject.IsInstanceValid(node)
-			|| !GodotObject.IsInstanceValid(newParent))
-		{
-			return;
-		}
-
-		if (node.GetParent() is null)
-		{
-			newParent.AddChild(node);
-			return;
-		}
-
-		node.Reparent(newParent, keepGlobalTransform);
+		if (!replaced)
+			throw new InvalidOperationException("Remote choice handler no longer calls NCard.FindOnTable.");
 	}
 }
