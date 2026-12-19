@@ -52,14 +52,12 @@ public sealed class SquSettings
 
 	public StageDetail Presentation { get; set; } = StageDetail.Full;
 
-	// A missing toggle is a fresh default. Preserve both values from pre-dropdown saves.
-	public bool? SimpleCardFrames { get; set; }
-	public CardFrameStyle? CardFrame { get; set; }
+	// A new key resets only this preference. Ignore the old CardFrame and SimpleCardFrames keys.
+	public CardFrameStyle CardTemplate { get; set; } = DefaultCardFrame;
 
-	internal CardFrameStyle SelectedFrame() => CardFrame switch
+	internal CardFrameStyle SelectedFrame() => CardTemplate switch
 	{
-		null when SimpleCardFrames is bool simple => simple ? CardFrameStyle.Default : CardFrameStyle.Amethyst,
-		{ } style when Enum.IsDefined(style) => style,
+		CardFrameStyle.Default or CardFrameStyle.Refraction or CardFrameStyle.Ink => CardTemplate,
 		_ => DefaultCardFrame,
 	};
 

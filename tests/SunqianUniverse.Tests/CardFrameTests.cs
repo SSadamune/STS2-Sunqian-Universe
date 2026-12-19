@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -25,16 +26,36 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("card-frames");
 
     [Fact]
+    public void Frame_dropdown_only_offers_three_styles_and_remembers_new_choices()
+    {
+        var options = SquSettingsPage.CardFrameOptions().Select(option => option.Value).ToArray();
+        Assert.Equal(new[] { CardFrameStyle.Default, CardFrameStyle.Refraction, CardFrameStyle.Ink }, options);
+        foreach (var style in options)
+        {
+            var saved = JsonSerializer.Serialize(new SquSettings { CardTemplate = style });
+            Assert.Equal(style, JsonSerializer.Deserialize<SquSettings>(saved)!.SelectedFrame());
+        }
+        foreach (var hidden in new[] { CardFrameStyle.Amethyst, CardFrameStyle.Astrolabe, (CardFrameStyle)999 })
+            Assert.Equal(CardFrameStyle.Refraction, new SquSettings { CardTemplate = hidden }.SelectedFrame());
+        Assert.Equal(CardFrameStyle.Refraction, new SquSettings().SelectedFrame());
+    }
+
+    [Fact]
+    public void Upgrade_resets_only_the_old_frame_choice()
+    {
+        foreach (var old in new[] { "null", "0", "1", "2", "3", "4" })
+        {
+            var saved = $$"""{"CardFrame":{{old}},"SimpleCardFrames":true,"SfxVolumePercent":27,"Presentation":2}""";
+            var settings = JsonSerializer.Deserialize<SquSettings>(saved)!;
+            Assert.Equal(CardFrameStyle.Refraction, settings.SelectedFrame());
+            Assert.Equal(27, settings.SfxVolumePercent);
+            Assert.Equal(StageDetail.Static, settings.Presentation);
+        }
+    }
+
+    [Fact]
     public void Frame_dropdown_restores_native_visuals_on_new_and_displayed_cards()
     {
-        Assert.Equal(CardFrameStyle.Refraction, new SquSettings().SelectedFrame());
-        Assert.Equal(CardFrameStyle.Default, new SquSettings { SimpleCardFrames = true }.SelectedFrame());
-        Assert.Equal(CardFrameStyle.Amethyst, new SquSettings { SimpleCardFrames = false }.SelectedFrame());
-        Assert.Equal(CardFrameStyle.Refraction, new SquSettings { CardFrame = (CardFrameStyle)999 }.SelectedFrame());
-        Assert.Equal(CardFrameStyle.Default, new SquSettings
-        {
-            CardFrame = CardFrameStyle.Default, SimpleCardFrames = false
-        }.SelectedFrame());
         var binding = SquSettingsPage.CardFrameBinding;
         var defaults = Assert.IsAssignableFrom<IDefaultModSettingsValueBinding<CardFrameStyle>>(binding);
         var previous = binding.Read();
@@ -77,8 +98,8 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Display(strike);
             CheckNativeStrike();
             Assert.Empty(frame.GetParent().GetChildren().OfType<NArmourFrame>());
-            binding.Write(CardFrameStyle.Amethyst);
-            Assert.Equal(CardFrameStyle.Amethyst, binding.Read());
+            binding.Write(CardFrameStyle.Refraction);
+            Assert.Equal(CardFrameStyle.Refraction, binding.Read());
             var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
             Assert.True(overlay.Visible);
             Assert.Equal(new Color("faf6ff"), title.GetThemeColor("font_color"));
@@ -91,14 +112,14 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Display(Combat.CreateCard<SunqianUniverse>(Player));
             var banner = node.GetNode<Control>("%AncientBanner");
             Assert.Equal(1, banner.SelfModulate.A);
-            binding.Write(CardFrameStyle.Amethyst);
+            binding.Write(CardFrameStyle.Refraction);
             Assert.Equal(0, banner.SelfModulate.A);
             binding.Write(CardFrameStyle.Default);
             Assert.Equal(1, banner.SelfModulate.A);
             Display(Combat.CreateCard<SunqianScriptRecord>(Player));
             Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Display(Combat.CreateCard<StrikeIronclad>(Player));
-            binding.Write(CardFrameStyle.Amethyst);
+            binding.Write(CardFrameStyle.Ink);
             Assert.False(overlay.Visible);
             Display(strike);
             binding.Write(defaults.CreateDefaultValue());
@@ -116,14 +137,13 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
     [Fact]
     public async Task Rarity_frames_switch_on_the_same_card_and_restore_the_original_layout()
     {
-        var binding = SquSettingsPage.CardFrameBinding;
-        var previous = binding.Read();
+        var previous = NCardInlay.Style;
         try
         {
-            binding.Write(CardFrameStyle.Amethyst);
+            NCardInlay.SetStyle(CardFrameStyle.Amethyst);
             await CheckRarityFrames();
         }
-        finally { binding.Write(previous); }
+        finally { NCardInlay.SetStyle(previous); }
     }
 
     private async Task CheckRarityFrames()
@@ -351,8 +371,10 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             var material = (ShaderMaterial)foil.Material;
             foreach (var style in new[] { CardFrameStyle.Refraction, CardFrameStyle.Ink, CardFrameStyle.Astrolabe })
             {
-                binding.Write(style);
-                Assert.Equal(style, binding.Read());
+                // Exercise the hidden layout without exposing it in settings.
+                if (style == CardFrameStyle.Astrolabe) NCardInlay.SetStyle(style);
+                else binding.Write(style);
+                Assert.Equal(style, NCardInlay.Style);
                 Assert.Equal(originalText, rules.Text);
                 Assert.True(positions.Add(energy.Position));
                 Assert.Equal(style == CardFrameStyle.Ink ? controls[energy].SelfModulate.A : 0f, energy.SelfModulate.A);

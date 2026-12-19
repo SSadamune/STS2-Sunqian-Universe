@@ -36,8 +36,7 @@ public static class SquSettingsPage
 				static s => s.SelectedFrame(),
 				static (s, v) =>
 				{
-					s.CardFrame = v;
-					s.SimpleCardFrames = v == CardFrameStyle.Default;
+					s.CardTemplate = v;
 					NCardInlay.SetStyle(s.SelectedFrame());
 				}),
 			static () => SquSettings.DefaultCardFrame);
@@ -169,14 +168,7 @@ public static class SquSettingsPage
 							id: "card_frame",
 							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameLabel", "卡面模板"),
 							binding: CardFrameBinding,
-							options:
-							[
-								new(CardFrameStyle.Default, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default", "原版")),
-								new(CardFrameStyle.Amethyst, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.amethyst", "紫水晶")),
-								new(CardFrameStyle.Refraction, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction", "折光")),
-								new(CardFrameStyle.Ink, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink", "新三国国道")),
-								new(CardFrameStyle.Astrolabe, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.astrolabe", "月相天仪")),
-							],
+							options: CardFrameOptions(),
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameDescription", "选择孙乾卡牌的外观。剧本记录保留纸页样式。"),
 							presentation: ModSettingsChoicePresentation.Dropdown);
 				})
@@ -270,6 +262,13 @@ public static class SquSettingsPage
 		row.AddChild(dropdown);
 		return row;
 	}
+
+	internal static ModSettingsChoiceOption<CardFrameStyle>[] CardFrameOptions() =>
+	[
+		new(CardFrameStyle.Default, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default", "原版")),
+		new(CardFrameStyle.Refraction, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction", "折光")),
+		new(CardFrameStyle.Ink, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink", "新三国国道")),
+	];
 
 	private static ModSettingsChoiceOption<string>[] PreviewOptions() =>
 	[
