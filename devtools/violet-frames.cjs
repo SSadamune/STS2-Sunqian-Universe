@@ -88,7 +88,7 @@ function marks(t, x, y, step, r, color = palette[t][0]) {
     return repeat(t + 1, (i) => star(x + (i - t / 2) * step, y, r, color));
 }
 // Echo the inline EnergyIcon's two finials, swept spout and three feet.
-function glassCup(light, white, ancient = false) {
+function glassCup(light, white) {
     const bowl =
         'M-32 438Q-29 428 -17 432C-4 437 4 445 29 426' +
         'C27 437 17 444 16 454L15 463Q14 471 0 471Q-14 471 -15 463L-16 454Q-18 440 -32 438Z';
@@ -100,7 +100,7 @@ function glassCup(light, white, ancient = false) {
             p(bowl, 'url(#cupGlass)', 'url(#cupEdge)', 1.9) +
             l('M-31 437C-15 429 -5 455 27 430', white, 1.1, 0.66) +
             l('M-15 462L-10 464M10 464L15 462', light, 1.35, 0.85);
-    return ancient ? at(41, 36, at(0, -454, vessel), 0, .92) : at(297, 464, at(0, -454, vessel), 0, .94);
+    return at(41, 36, at(0, -454, vessel), 0, .92);
 }
 function Refraction(t) {
     // Silver has neutral shadows. Blue glass gets its depth from the bevel, not a bright halo.
@@ -148,25 +148,20 @@ function Refraction(t) {
         box(0, 273, 360, 246, 'url(#violet)') +
         glow(0, 518, 203, 198, blueGlass ? .19 : .29) +
         glow(360, 238, 123, 212, 0.14);
-    // The swept bottom-left corner follows the glass edge past the type label.
+    // Extend the rounded inner page and its corner rules around the taller description.
     const panel =
-        p(
-            'M17 228A25 25 0 0 1 42 203H318A25 25 0 0 1 343 228V468A25 25 0 0 1 318 493H103C44 493 17 470 17 410Z',
-            'url(#panel)',
-            'url(#hairline)',
-            1.35,
-        ) +
-        l('M17 306V228A25 25 0 0 1 42 203H142', glint, 1.25) +
-        l('M219 493H318A25 25 0 0 0 343 468V412', glint, 1.25);
+        box(20, 203, 320, 290, 'url(#panel)', 26) +
+        box(21, 204, 318, 288, 'none', 25, edge, 1.35, .86) +
+        star(22, 240, 10, 'fff') +
+        star(264, 492, 9, 'fff');
     const label =
-        '<text x="182" y="265" font-size="8.5" text-anchor="middle" font-family="Consolas" letter-spacing="5" fill="#' +
+        '<text x="180" y="265" font-size="9" text-anchor="middle" font-family="Consolas" letter-spacing="5" fill="#' +
         light +
         '">SUNQIAN</text>' +
-        mirror(p('M70 262L132 261.4V262.6Z', light, 'none', 0, 0.49) + star(134, 262, 2.25, light)) +
-        p('M34 444Q120 443 253 443.5V444.5Q120 445 34 444', 'url(#line)') +
-        star(254, 444, 3.8, light) +
-        marks(t, 180, 467, 18, 6.5, light) +
-        glassCup(light, white);
+        l('M45 445H315', light, 1, .8) +
+        marks(t, 180, 464, 19, 7, light) +
+        (t >= 2 ? mirror(l('M30 294V455Q30 482 57 482H108', light, 1.3, .8)) : '') +
+        (t === 3 ? mirror(star(107, 482, 5, white) + star(30, 293, 4, light)) : '');
     const border =
         box(1.5, 1.5, 357, 509, 'none', 32.5, edge, 3) +
         box(3.75, 3.75, 352.5, 504.5, 'none', 30.25, '211332', 1.5, 0.61) +
@@ -185,7 +180,7 @@ function Refraction(t) {
         l('M294 2Q307 14 336 20Q354 52 358 111', white, 1.12, 0.89) +
         glow(336, 20, 42, 36, 0.51) +
         flare(336, 20, 8);
-    // A wider, softer reflection sweeps along the bottom past the type label.
+    // A wider, softer reflection sweeps along the bottom.
     const lower =
         p('M2 421C13 475 83 501 180 510H33Q2 510 2 479Z', edge, 'none', 0, 0.51) +
         p('M2 441Q34 489 155 510H92Q19 490 2 441Z', 'url(#chroma)', 'none', 0, 0.77) +
@@ -212,10 +207,15 @@ function Refraction(t) {
             l('M5 147L13 252L5 323', edge, .85) + flare(13, 252, 5));
         return [defs + veil, box(0, 0, 360, 512, 'url(#veil)') +
             glow(0, 518, 207, 116, .22) + glow(360, 8, 157, 88, .18) +
-            upper + lower + head + rays + jewel + glassCup(light, white, true) + bevel + border, 34];
+            upper + lower + head + rays + jewel + glassCup(light, white) + bevel + border, 34];
     }
     const accent = (t >= 2 ? star(315, 12, 3.3, white) : '') + (t === 3 ? star(64, 502, 3.8, white) : '');
-    return [defs, base + upper + lower + accent + panel + label + bevel + border + flare(17, 232, 7), 34];
+    // Ordinary portraits have no header veil to separate the glass from bright artwork.
+    const shade = '<radialGradient id="cupShade"><stop stop-color="#150e28" stop-opacity=".88"/>' +
+        '<stop offset=".5" stop-color="#150e28" stop-opacity=".62"/>' +
+        '<stop offset="1" stop-color="#150e28" stop-opacity="0"/></radialGradient>';
+    const cost = dot(41, 36, 54, 'url(#cupShade)') + glassCup(light, white);
+    return [defs + shade, base + upper + lower + accent + panel + label + cost + bevel + border, 34];
 }
 
 function roadsidePines(random, ink) {

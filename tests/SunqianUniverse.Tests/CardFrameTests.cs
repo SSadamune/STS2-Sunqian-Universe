@@ -402,6 +402,11 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                 {
                     var item = sample[i];
                     Display(item);
+                    if (style == CardFrameStyle.Refraction)
+                    {
+                        var center = energy.Position + energy.Size * .5f;
+                        Assert.True(center.IsEqualApprox(new Vector2(-139 * (300f / 360), -220 * (422f / 512))));
+                    }
                     foil.Bind(item, PileType.Hand, CardMotif.For(item), default);
                     Assert.Equal(style == CardFrameStyle.Ink ? i + 1f : 0f, material.GetShaderParameter("ink_rank").AsSingle());
                     if (style == CardFrameStyle.Ink)

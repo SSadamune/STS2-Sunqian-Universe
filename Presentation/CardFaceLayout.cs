@@ -107,9 +107,9 @@ internal sealed class CardFaceLayout
 		switch (style)
 		{
 			case CardFrameStyle.Refraction:
-				// Move cost and type above the illustration to free the lower row of faces.
+				// Both frames share the top-left cup. Full art keeps the type above the illustration.
 				if (ancient) Place(34, 174, 327, 491, 266, .94f, 41, 36, .73f);
-				else Place(235, 235, 272, 444, 252, .96f, 297, 464, .74f);
+				else Place(235, 235, 272, 444, 252, .96f, 41, 36, .73f);
 				break;
 			case CardFrameStyle.Ink:
 				// The last lines may extend over the shaded hills.
@@ -203,7 +203,7 @@ internal sealed class CardFaceLayout
 			else Draw(_caption, x, y, 12, 30, Colors.White);
 		}
 		else if (_ancient) Draw(_caption, 311, 35, 15, 54, tint);
-		else if (_style == CardFrameStyle.Refraction) Draw(_caption, 74, 467, 15, 74, Colors.White);
+		else if (_style == CardFrameStyle.Refraction) Draw(_caption, 286, 464, 15, 74, Colors.White);
 		else Draw(_caption, 180, 473, 14, 71, tint);
 	}
 }
