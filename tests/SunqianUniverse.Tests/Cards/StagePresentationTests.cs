@@ -522,7 +522,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         {
             var body = At(i);
             Assert.True(body.LeftHand.DistanceTo(body.Shaft(station)) < .001f, $"Grip slipped at {i} ms");
-            if (i >= 159) Assert.True(body.CutBehindBody);
+            if (i >= 159) Assert.True(body.CutFarArm);
             if (i < 175 || i > 205) continue;
             var grip = SoldierStage.GripAt(body, false);
             Assert.True(body.CutAcross);
@@ -531,6 +531,22 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             if (i >= 195) Assert.Equal(SoldierStage.Grasp.ThumbWeb, grip.Cel);
             Assert.True(grip.Arm.Cross(grip.Axis) < -.3f, $"Haft aligned with bracer at {i} ms");
         }
+    }
+
+    [Fact]
+    public void Diagonal_cut_carries_the_haft_over_the_chest_only_after_the_blade_turns_back()
+    {
+        var idle = SpearPose.Idle(0);
+        bool turned = false;
+        for (int i = 0; i < 630; i++)
+        {
+            var body = new SoldierPose(SpearPose.Sample(Gesture.DiagonalCut, i * .001f, idle, idle));
+            if (i >= 195 && body.Axis.X < 0) turned = true;
+            Assert.Equal(turned, body.CutOverChest);
+            if (i == 215) Assert.False(turned);
+            if (i == 220) Assert.True(turned);
+        }
+        Assert.False(new SoldierPose(idle).CutOverChest);
     }
 
     [Fact]
@@ -543,11 +559,12 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             var shoulder = SoldierStage.Project(body.RightShoulder);
             var elbow = SoldierStage.Project(body.Elbow(true));
             var fist = SoldierStage.Project(body.RightHand);
-            Assert.True(fist.DistanceTo(elbow) > 105 && shoulder.DistanceTo(elbow) > 100);
+            Assert.True(shoulder.DistanceTo(elbow) > 100);
+            if (i <= 230) Assert.True(fist.DistanceTo(elbow) > 105);
             Assert.True(body.Elbow(true).Z > body.RightHand.Z + 25);
             Assert.True(body.RightElbowInFront);
             Assert.InRange(body.Elbow(true).DistanceTo(body.RightHand), 132.99f, 133.01f);
-            Assert.True(fist.Y > shoulder.Y + 45);
+            if (i <= 225) Assert.True(fist.Y > shoulder.Y + 45);
             // The hand trails the step and swings past the elbow below the belt.
             if (i is >= 155 and <= 165)
                 Assert.True(fist.X < elbow.X - 25 && elbow.X < shoulder.X - 65);
@@ -558,15 +575,45 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             }
             if (i < 285) continue;
 
-            // The elbow settles by the ribs, leaving the loose hand below chest height.
-            Assert.InRange(elbow.X - shoulder.X, 15f, 65f);
-            Assert.InRange(fist.Y, shoulder.Y + 40, elbow.Y - 30);
-            Assert.True(fist.X > elbow.X + 85);
+            // The upper arm approaches horizontal on screen, while the
+            // forearm lies across the torso and recedes from the viewer.
+            Assert.True(elbow.X > shoulder.X + 110);
+            Assert.InRange(elbow.Y - shoulder.Y, 0f, 35f);
+            var across = body.Torso.Transposed() * (body.RightHand - body.Elbow(true));
+            Assert.True(across.X > 110 && MathF.Abs(across.Y) < 45);
+            Assert.True(body.Elbow(true).Z > body.RightHand.Z + 110);
+            Assert.InRange(fist.DistanceTo(elbow), 45f, 85f);
+            Assert.True(fist.X < elbow.X && fist.Y < elbow.Y);
             var grip = SoldierStage.GripAt(body, false);
             Assert.Equal(SoldierStage.Grasp.RearBack, grip.Cel);
             Assert.False(grip.Mirror);
             Assert.True(grip.Axis.X < -.99f && MathF.Abs(grip.Axis.Y) < .08f);
             Assert.True(grip.Arm.X < 0 && grip.Arm.Y > .3f);
+        }
+    }
+
+    [Fact]
+    public void Diagonal_cut_recovers_with_the_left_elbow_trailing_and_the_right_wrist_opening()
+    {
+        var idle = SpearPose.Idle(0);
+        SoldierPose At(int ms) => new(SpearPose.Sample(Gesture.DiagonalCut, ms * .001f, idle, idle));
+        var previous = At(320);
+        for (int i = 321; i <= 630; i++)
+        {
+            var body = At(i);
+            var left = body.Elbow(false);
+            var right = body.Elbow(true);
+            Assert.True(left.DistanceTo(previous.Elbow(false)) < 6.5f, $"Left elbow jumped at {i} ms");
+            Assert.True(right.DistanceTo(previous.Elbow(true)) < 5, $"Right elbow jumped at {i} ms");
+            previous = body;
+            if (i < 400 || i > 420) continue;
+
+            // Keep the far bracer visible above the grip while the near wrist clears the elbow.
+            var sleeve = SoldierStage.Project(left);
+            var grip = SoldierStage.Project(body.LeftHand);
+            Assert.True(sleeve.X < SoldierStage.Project(body.LeftShoulder).X - 85);
+            Assert.True(sleeve.Y < grip.Y - 40 && sleeve.DistanceTo(grip) > 60);
+            Assert.True(SoldierStage.Project(body.RightHand).X > SoldierStage.Project(right).X + 90);
         }
     }
 
@@ -596,7 +643,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         var blade = finish.Shaft(SpearPose.Blade);
         Assert.True(blade.X < finish.Hip.X - 560 && blade.Z < -120);
         Assert.True(finish.RightHand.X > finish.Hip.X + 100);
-        Assert.InRange(finish.RightHand.Y, finish.Hip.Y + 55, finish.RightShoulder.Y - 35);
+        Assert.InRange(finish.RightHand.Y, finish.RightShoulder.Y, finish.Head.Y);
         Assert.True(finish.Socket(true).DistanceTo(finish.RightAnkle) > 240);
         Assert.True(finish.LeftShoulder.X > finish.Elbow(false).X && finish.Elbow(false).X > finish.LeftHand.X);
         Assert.True(finish.LeftAnkle.X > finish.Hip.X + 150 && finish.LeftAnkle.Y == 41);

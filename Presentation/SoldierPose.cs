@@ -23,7 +23,10 @@ internal readonly struct SoldierPose
 	internal bool ThrustGrip => _catchTurn > 0 && _overhead == 0;
 	internal bool CutAcross => _cut > .99f && _through < .32f && (Axis.X > .42f || _through >= .10f);
 	internal bool CutThumbFirst => CutAcross && _through >= .10f;
-	internal bool CutBehindBody => _cut > 0 && (LeftHand.Z < 0 || _cut > .99f && Axis.X >= 0);
+	// The wind-up points back too. Only the return through the far hip
+	// carries the shaft over the coat, including the blend back to idle.
+	internal bool CutOverChest => _through > 0 && (Axis.X < 0 || _cut < 1);
+	internal bool CutFarArm => _cut > 0 && (LeftHand.Z < 0 || _cut > .99f && Axis.X >= 0);
 	internal bool RightElbowInFront => _cut > 0 && RightHand.Z < Elbow(true).Z;
 
 	// The thumb runs towards the blade. With the forearm pointing right
@@ -159,10 +162,19 @@ internal readonly struct SoldierPose
 		if (_cut > 0)
 		{
 			float trailArm = Sin(Pi * drive);
-			float arm = -2.06f - .50f * trailArm + .38f * drive + .50f * _through;
-			float wrist = -1.25f - .78f * trailArm + .06f * drive + 1.56f * SmoothStep(.16f, 1, _through);
+			// As the spear clears the hip, swing the upper arm almost
+			// level. The wrist follows the elbow with a softer, later bend.
+			float lift = _through * Lerp(.52f, 1, _through);
+			float arm = -2.06f - .50f * trailArm + .38f * drive + 1.54f * lift;
+			float wrist = -1.25f - .78f * trailArm + .06f * drive + 1.78f * SmoothStep(.24f, 1, _through)
+				+ .82f * Sin(Pi * _rest) * SmoothStep(0, .48f, _through);
 			_cutElbow = new Vector3(Cos(arm), Sin(arm), .42f).Normalized() * _rightLink;
-			var forearm = new Vector3(Cos(wrist), Sin(wrist), -.28f).Normalized() * _rightLink;
+			// Bring the wrist across the chest in the soldier's frame. The
+			// arm turns away from the viewer without shortening either link.
+			var swing = new Vector3(Cos(wrist), Sin(wrist), -.28f);
+			var across = Torso.X + .22f * Torso.Y + .36f * Torso.Z;
+			float fold = SmoothStep(.54f, 1, _through) * SmoothStep(.74f, 1, _cut);
+			var forearm = swing.Lerp(across, fold).Normalized() * _rightLink;
 			freeRight = freeRight.Lerp(RightShoulder + _cutElbow + forearm, _cut);
 		}
 		freeRight += new Vector3(-20, 4, -10) * open;
@@ -172,6 +184,17 @@ internal readonly struct SoldierPose
 		float push = SmoothStep(.56f, 1, p.Palm);
 		Vector3 cast = RightShoulder + new Vector3(90 + 162 * push, -28 + 32 * push, 62 - 32 * push);
 		Vector3 freeLeft = LeftShoulder + new Vector3(1, -128, -93);
+		// Round the change from full extension to a bent elbow as the
+		// left hand returns. A hard reach limit snaps the elbow forward.
+		if (_through > 0 && _rest > 0)
+		{
+			var reach = fore - LeftShoulder;
+			float limit = 2 * _leftLink - 2;
+			const float easeRange = 40;
+			float length = reach.Length();
+			float margin = Max(0, easeRange - Abs(length - limit));
+			fore = LeftShoulder + reach.LimitLength(Min(length, limit) - margin * margin / (4 * easeRange));
+		}
 		for (int i = 0; i < 3; i++)
 		{
 			Vector3 reach = fore - LeftShoulder;
@@ -247,6 +270,14 @@ internal readonly struct SoldierPose
 			// Lift the elbow behind the grip while the palm rolls towards the viewer.
 			pole.Y += .92f * _cut * SmoothStep(.24f, .61f, Axis.X) * (1 - SmoothStep(.08f, .24f, _through));
 			pole = pole.Lerp(new Vector3(-.1f, -.55f, 1), SmoothStep(.03f, .33f, _through));
+			if (_through > 0 && _rest > 0)
+			{
+				// Lead the returning grip with the rear elbow, then drop it
+				// into the idle bend before the arm points along the shaft.
+				var tucked = new Vector3(-1, -.22f, -.18f).Lerp(new Vector3(0, -1, -.58f),
+					SmoothStep(.20f, .55f, _rest));
+				pole = pole.Lerp(tucked, SmoothStep(.04f, .2f, _rest));
+			}
 		}
 		// Flare the leading elbow out as the shoulder dips below the knee.
 		// A relaxed hanging elbow would pass through the floor here.

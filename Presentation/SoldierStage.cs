@@ -116,10 +116,9 @@ internal sealed class SoldierStage
 	{
 		float back = SmoothStep(1.62f, 2.23f, Yaw(_body.Torso)) * (1 - _pose.FollowThrough);
 		bool rightNear = _body.RightShoulder.Z >= _body.LeftShoulder.Z;
-		// During the cut paint the far arm, shaft, gripping fingers, leading
-		// leg and breastplate in that order, even when the butt points at us.
-		bool farPole = _body.CutBehindBody || _body.Grip.Z < -10 && _pose.Hold < .3f;
-		bool behindCape = farPole && _pose.Order > 0;
+		bool overChest = _body.CutOverChest;
+		bool farPole = overChest || _body.CutFarArm || _body.Grip.Z < -10 && _pose.Hold < .3f;
+		bool behindCape = farPole && !overChest && _pose.Order > 0;
 		bool hideButt = _pose.Pass > .54f;
 		if (behindCape) Pole();
 		if (back < 1) Cape(1 - back * back);
@@ -127,14 +126,17 @@ internal sealed class SoldierStage
 		// both fists clear the helmet.
 		if (_pose.Overhead > 0) Head(plumeOnly: true);
 		Arm(!rightNear, false);
-		if (farPole && !behindCape) Pole();
+		if (farPole && !behindCape && !overChest) Pole();
 		bool farHand = behindCape ? _body.LeftHand.Z < 0 : farPole || _pose.Pass > .15f && _body.LeftHand.Z < -45;
-		if (farHand) Hand(false);
+		if (farHand && !overChest) Hand(false);
 		Leg(false);
 		Leg(true);
 		Coat();
 		if (back > 0) Cape(back);
-		if (hideButt) Pole();
+		// After the blade turns back, keep the haft above the breastplate
+		// but below the near arm. The gripping fingers follow the haft.
+		if (hideButt || overChest) Pole();
+		if (overChest) Hand(false);
 		Arm(rightNear, false);
 		Head();
 		Arm(!rightNear, true);
@@ -370,14 +372,15 @@ internal sealed class SoldierStage
 	// Extend the painted sockets beyond the endpoints. A foreshortened
 	// forearm must still cover the full width of the elbow and the cuff.
 	private void Limb(Rect2 region, Vector3 a, Vector3 b, float width, float before, float after, float shade,
-		float cant = 0, Vector2 wristOffset = default)
+		float cant = 0, Vector2 wristOffset = default, float opacity = 1)
 	{
 		var start = Project(a);
 		var end = Project(b) + wristOffset;
 		var axis = end - start;
 		float length = Max(width * .17f, axis.Length());
-		Stamp(Art.Limbs, region, (start + end) * .5f, new(width, length + before + after),
-			axis.Angle() - Pi / 2 + cant, .5f, (before + length * .5f) / (length + before + after), shade);
+		float height = length + before + after;
+		Stamp(Art.Limbs, region, (start + end) * .5f, new(width, height),
+			axis.Angle() - Pi / 2 + cant, .5f, (before + length * .5f) / height, shade, opacity);
 	}
 
 	private void Leg(bool right)
@@ -449,23 +452,19 @@ internal sealed class SoldierStage
 		var shoulder = right ? _body.RightShoulder : _body.LeftShoulder;
 		var elbow = _body.Elbow(right);
 		float shade = shoulder.Z < 0 ? .86f : 1;
-		if (right && _body.RightElbowInFront)
-		{
-			// The elbow is nearest the viewer. Paint the returning forearm
-			// and fist first, so the upper sleeve covers the inside of the bend.
-			if (!front) return;
-			Limb(new(519, 12, 210, 403), elbow, hand, 96, 22, -6, shade);
-			Hand(true);
-			Limb(new(85, 15, 266, 396), shoulder, elbow, 126, 62, 44, shade);
-			return;
-		}
+		// The original portrait shows the far pauldron edge-on, tucked
+		// behind the chest strap. Keep the joint and spear grip in place.
+		float rest = right ? 0 : _pose.Rest * (1 - SmoothStep(0, .4f, Max(_pose.Order, _pose.Plant)));
+		var cap = shoulder + new Vector3(-26, -17, 0) * rest;
+		void Upper(float opacity = 1) =>
+			Limb(new(85, 15, 266, 396), cap, elbow, 142 - 48 * rest, 68 - 32 * rest, 47 - 20 * rest, shade,
+				(-.21f - .05f * rest) * (1 - _pose.Overhead), opacity: opacity);
+		bool inward = right && _body.RightElbowInFront;
+		float overlap = inward ? SmoothStep(60, 120, elbow.Z - hand.Z) : 0;
 		bool raised = right && _pose.Overhead > .29f;
-		if (front == raised)
-		{
-			Limb(new(85, 15, 266, 396), shoulder, elbow, 142, 68, 47, shade, -.21f * (1 - _pose.Overhead));
-		}
+		if (front == raised && overlap < 1) Upper();
 		bool nearForearm = hand.Z > 0 || elbow.Z > 0 || _pose.Sweep > .5f && hand.Z > -85;
-		if (front == (nearForearm && (right || !_body.CutBehindBody)))
+		if (front == (nearForearm && (right || !_body.CutFarArm)))
 		{
 			Vector2 offset = default;
 			if (Holding(right, hand))
@@ -473,7 +472,11 @@ internal sealed class SoldierStage
 				var grip = GripAt(_body, right);
 				offset = grip.CuffOffset(Scale(hand));
 			}
-			Limb(new(519, 12, 210, 403), elbow, hand, 99, 53, -6, Max(shade, .91f), wristOffset: offset);
+			Limb(new(519, 12, 210, 403), elbow, hand, 99, 53 - 29 * overlap, -6, Max(shade, .91f), wristOffset: offset);
+			if (inward) Hand(true);
+			// The same sleeve moves in front of both the bracer and fist
+			// as the forearm turns into depth. Only the overlap changes.
+			if (overlap > 0) Upper(overlap);
 		}
 	}
 

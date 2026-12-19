@@ -222,7 +222,8 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		return rest with
 		{
 			Step = finish.Step * (1 - foot), Lift = 52 * Mathf.Sin(Mathf.Pi * foot),
-			Reach = rest.Reach + new Vector2(-70, -83) * Mathf.Sin(Mathf.Pi * rise)
+			// Guide the grip round the belt before lifting it to the guard.
+			Reach = rest.Reach + new Vector2(-70, -8) * Mathf.Sin(Mathf.Pi * rise)
 		};
 	}
 
