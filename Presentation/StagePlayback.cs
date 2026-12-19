@@ -80,6 +80,7 @@ internal static class StageWarmup
 			viewport.AddChild(scroll);
 			tree.Root.AddChild(viewport);
 			scroll.Emit(Effect.Scroll, Motif.Scroll, Vector2.Zero, Vector2.Zero, 1);
+			_ = new ScriptHalo(scroll, new(HaloLine.Orbit, Colors.Aqua, Colors.White));
 			scroll.SetProcess(false);
 			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 			if (token.IsCancellationRequested) return;

@@ -19,6 +19,43 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         battle.Player<SunqianCharacter>().AddEnemy<BigDummy>().WithSeed("stage-presentation");
 
     [Fact]
+    public async Task Script_halos_follow_active_powers_and_clear_individually()
+    {
+        var hero = Player.Creature;
+        await ApplyPower<ScriptServantPower>(hero, 1);
+        await ApplyPower<ScriptGruntPower>(hero, 1);
+        var pair = StageAura.Read(hero.Powers).Scripts!;
+        Assert.Equal(2, pair.Count);
+        Assert.NotEqual(pair[0].Line, pair[1].Line);
+        Assert.NotEqual(pair[0].Ink, pair[1].Ink);
+
+        await PowerCmd.Remove(hero.GetPower<ScriptServantPower>()!);
+        var remaining = Assert.Single(StageAura.Read(hero.Powers).Scripts!);
+        Assert.Equal(StageAura.StyleFor(ModelDb.Power<ScriptGruntPower>()), remaining);
+        await PowerCmd.Remove(hero.GetPower<ScriptGruntPower>()!);
+        Assert.Null(StageAura.Read(hero.Powers).Scripts);
+    }
+
+    [Fact]
+    public void Script_halos_have_distinct_palettes_and_independent_motion()
+    {
+        var styles = ModelDb.AllPowers.OfType<ScriptPowerTemplate>().Select(StageAura.StyleFor).ToList();
+        Assert.NotEmpty(styles);
+        Assert.Equal(styles.Count, styles.Distinct().Count());
+        var low = ScriptHalo.Sample(0, 0);
+        var high = ScriptHalo.Sample(ScriptHalo.LiftPeriod / 2, 0);
+        var nextLow = ScriptHalo.Sample(ScriptHalo.LiftPeriod, 0);
+        Assert.Equal(0f, low.Lift, 5);
+        Assert.Equal(1f, high.Lift, 5);
+        Assert.Equal(low.Lift, nextLow.Lift, 5);
+        Assert.NotEqual(low.Scale, nextLow.Scale);
+        var rising = ScriptHalo.Sample(ScriptHalo.LiftPeriod / 4, 0);
+        var falling = ScriptHalo.Sample(ScriptHalo.LiftPeriod / 4, MathF.PI);
+        Assert.Equal(rising.Lift, falling.Lift, 5);
+        Assert.True(rising.Tilt * falling.Tilt < 0);
+    }
+
+    [Fact]
     public async Task Persistent_effects_follow_each_creature_and_clear_independently()
     {
         var hero = Player.Creature;
@@ -727,6 +764,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             for (int i = 0; i <= 80; i++)
             {
                 var body = At(SpearPose.WindUp + (SpearPose.Contact - SpearPose.WindUp) * i / 80);
+                Assert.True(NLongtaoMotion.HaloCollar(body).Y - SoldierStage.Project(body.Head).Y > 150);
                 Assert.True(body.LeftHand.IsEqualApprox(body.Grip));
                 Assert.True(body.RightHand.IsEqualApprox(body.Shaft(-202)));
                 Assert.True((body.Grip - body.Head).Slide(body.Axis).Length() > 175);

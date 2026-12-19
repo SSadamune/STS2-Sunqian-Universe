@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Models;
@@ -6,7 +7,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 
 namespace Squ.Presentation;
 
-/// <summary>Behind the creature, in the same transform as its sprite. Never touches the health bar.</summary>
+/// <summary>Share the creature's transform, with a foreground for chains and script arcs.</summary>
 internal partial class NStageAura : Node2D
 {
 	private const string LayerName = "SquAura";
@@ -18,6 +19,7 @@ internal partial class NStageAura : Node2D
 	private NCreature _actor = null!;
 	private StageInk _ink = null!;
 	private Node2D? _binding;
+	private readonly List<ScriptHalo> _halos = [];
 	private StageAura _state;
 	private float _time, _accumulated;
 
@@ -30,6 +32,7 @@ internal partial class NStageAura : Node2D
 		{
 			aura = new NStageAura { Name = LayerName, _actor = actor, ShowBehindParent = true };
 			root.AddChild(aura);
+			return; // _EnterTree already read the powers.
 		}
 		aura.ReadPowers();
 	}
@@ -67,6 +70,7 @@ internal partial class NStageAura : Node2D
 	private void ReadPowers()
 	{
 		_state = StageAura.Read(_actor.Entity.Powers);
+		if (_halos.Count > 0 || _state.Scripts != null && CanShow()) SyncHalos();
 		if (_state.Chained && _binding == null)
 		{
 			// Let the near side of the chain hang over the creature's feet. The far
@@ -80,7 +84,7 @@ internal partial class NStageAura : Node2D
 			_binding.Visible = _state.Chained;
 			_binding.QueueRedraw();
 		}
-		bool active = !_state.Equals(default(StageAura));
+		bool active = _state.HasBackdrop || _state.Scripts != null;
 		SetProcess(active);
 		Visible = active && CanShow();
 		QueueRedraw();
@@ -92,11 +96,18 @@ internal partial class NStageAura : Node2D
 	{
 		// Ambient motion deliberately keeps the same relaxed cadence on fast mode.
 		_accumulated += (float)delta;
+		if (_state.Scripts == null && _accumulated < 1f / 30) return;
+		Visible = CanShow();
+		// Sample the moving joints every frame, even on a fast dash.
+		if (Visible && _state.Scripts != null)
+		{
+			if (_halos.Count == 0) SyncHalos();
+			else UpdateHalos(_time + _accumulated, (float)delta);
+		}
 		if (_accumulated < 1f / 30) return;
 		_time += _accumulated;
 		_accumulated = 0;
-		Visible = CanShow();
-		if (Visible)
+		if (Visible && _state.HasBackdrop)
 		{
 			QueueRedraw();
 			if (_state.Chained) _binding?.QueueRedraw();
@@ -105,13 +116,13 @@ internal partial class NStageAura : Node2D
 
 	public override void _Draw()
 	{
+		if (!_state.HasBackdrop) return;
 		Vector2 foot = ToLocal(_actor.GetBottomOfHitbox()) + Vector2.Up * 12;
 		float width = Mathf.Clamp(_actor.Visuals.Bounds.Size.X * .55f, 46, 116);
 		Vector2 center = ToLocal(_actor.VfxSpawnPosition);
 		if (_state.Phasing) Echo(center);
 		if (_state.Universe) Stars(center + Vector2.Up * 65);
 		if (_state.General != GeneralForm.None) Standard(foot, _state.General == GeneralForm.Civil);
-		if (_state.Scripts > 0) ScriptSeal(foot);
 		if (_state.Burning > 0) Flames(foot, width);
 		if (_state.Chained) Chain(this, foot, width, false);
 		if (_state.Tinder)
@@ -123,26 +134,45 @@ internal partial class NStageAura : Node2D
 		}
 	}
 
-	private void ScriptSeal(Vector2 foot)
+	private void SyncHalos()
 	{
-		Color ink = _state.General == GeneralForm.Martial ? Red : Jade;
-		DrawSetTransform(foot, 0, new(1, .17f));
-		DrawCircle(Vector2.Zero, 96, new(ink, .085f));
-		DrawArc(Vector2.Zero, 91, 0, Mathf.Tau, 72, new(ink, .67f), 3, true);
-		DrawArc(Vector2.Zero, 102, 0, Mathf.Tau, 72, new(Gold, .52f), 2, true);
-		for (int i = 0; i < 12; i++)
+		int keep = 0;
+		if (_state.Scripts is { } scripts)
 		{
-			float a = _time * .25f + i * Mathf.Tau / 12;
-			DrawArc(Vector2.Zero, 81, a, a + .35f, 7, new(ink, .55f), 6, true);
+			foreach (var style in scripts)
+			{
+				int match = keep;
+				while (match < _halos.Count && _halos[match].Style != style) match++;
+				if (match == _halos.Count) _halos.Insert(keep, new ScriptHalo(this, style));
+				else if (match != keep) (_halos[keep], _halos[match]) = (_halos[match], _halos[keep]);
+				keep++;
+			}
 		}
-		DrawSetTransform(Vector2.Zero);
-		int lights = Mathf.Min(_state.Scripts, 8);
-		for (int i = 0; i < lights; i++)
+		for (int i = keep; i < _halos.Count; i++) _halos[i].Remove();
+		_halos.RemoveRange(keep, _halos.Count - keep);
+		if (keep > 0) UpdateHalos(_time + _accumulated, 0);
+	}
+
+	private void UpdateHalos(float time, float delta)
+	{
+		Vector2 knees, neck;
+		float radius;
+		if (StagePlayback.Motion(_actor)?.HaloAnchors is { } joints)
 		{
-			float a = _time + i * Mathf.Tau / lights;
-			Vector2 point = foot + new Vector2(104 * Mathf.Cos(a), 12 * Mathf.Sin(a) - 5);
-			_ink.Spark(point, 14, Gold, a);
+			knees = ToLocal(joints.Knees);
+			neck = ToLocal(joints.Neck);
+			radius = 88;
 		}
+		else
+		{
+			Vector2 foot = ToLocal(_actor.GetBottomOfHitbox());
+			Vector2 size = _actor.Visuals.Bounds.Size;
+			knees = foot + Vector2.Up * (.23f * size.Y);
+			neck = foot + Vector2.Up * (.76f * size.Y);
+			radius = Mathf.Clamp(size.X * .62f, 46, 116);
+		}
+		for (int i = 0; i < _halos.Count; i++)
+			_halos[i].Update(knees, neck, radius, time, i, _halos.Count, delta);
 	}
 
 	private void Standard(Vector2 foot, bool civil)

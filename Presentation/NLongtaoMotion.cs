@@ -32,7 +32,13 @@ internal partial class NLongtaoMotion : Node2D
 	internal Vector2? TipPosition => _showing ? ToGlobal(_pose.Tip) : null;
 
 	internal Vector2? FacePosition => _showing ? ToGlobal(_face) : null;
-	private Vector2 _face;
+	internal (Vector2 Knees, Vector2 Neck)? HaloAnchors =>
+		_showing ? (ToGlobal(_knees), ToGlobal(_neck)) : null;
+	// The helmet tucks between the shoulders on an overhead swing. The neck
+	// joint stays high, so keep the upper orbit below the visible chin.
+	internal static Vector2 HaloCollar(in SoldierPose body) =>
+		SoldierStage.Project(body.Neck with { Y = Mathf.Min(body.Neck.Y, body.Head.Y - 156) });
+	private Vector2 _face, _knees, _neck;
 	internal Sprite2D? Figure => _showing ? _stage?.Illustration : null;
 	internal static NLongtaoMotion Attach(Sprite2D sprite)
 	{
@@ -257,6 +263,8 @@ internal partial class NLongtaoMotion : Node2D
 		bool rightFoot = _move == Gesture.Thrust || _move == Gesture.DashFlurry && _beat.Final;
 		_foot = SoldierStage.Project((rightFoot ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
 		_face = SoldierStage.Project(body.Head + body.Skull * new Vector3(0, -85, 141));
+		_neck = HaloCollar(body);
+		_knees = SoldierStage.Project((body.Knee(true) + body.Knee(false)) * .5f);
 		_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
 			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Volley or Gesture.Brace or Gesture.Recoil or Gesture.Flourish);
 		if (_frontLight.Visible) _frontLight.QueueRedraw();
