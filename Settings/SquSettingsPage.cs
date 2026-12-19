@@ -162,14 +162,14 @@ public static class SquSettingsPage
 								new(StageDetail.Static, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static", "静态")),
 							],
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription",
-								"完整演出包含卡面流光、角色动作和战斗光效。切换演出档位不改变卡面模板。"),
+								"完整演出包含卡面流光、角色动作和战斗光效。"),
 							presentation: ModSettingsChoicePresentation.Dropdown)
 						.AddToggle(
 							id: "simple_card_frames",
 							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesLabel", "启用简洁卡面模板"),
 							binding: SimpleCardFramesBinding,
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesDescription",
-								"将紫水晶牌框换回原版淡紫色牌框。先古牌恢复原版样式，剧本记录保留牛皮纸样式。"));
+								"使用原版画风的简洁卡牌边框。"));
 				})
 				.AddSection("gameplay", section =>
 				{
