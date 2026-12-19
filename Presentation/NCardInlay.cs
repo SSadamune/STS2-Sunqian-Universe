@@ -3,10 +3,13 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.UI;
+using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using Squ.Cards;
 using Squ.Patches;
+using Squ.Settings;
+using STS2RitsuLib.Data;
 
 namespace Squ.Presentation;
 
@@ -15,6 +18,10 @@ internal partial class NCardInlay : Node2D
 {
 	private const string LayerName = "SquInlay";
 	private const string Group = "SquCardInlays";
+	private static bool? _simpleCardFrames;
+	internal static bool SimpleCardFrames => _simpleCardFrames ??=
+		ModDataStore.For(SquMod.ModId).Get<SquSettings>(SquSettings.DataKey).SimpleCardFrames;
+
 	private bool _highlighted;
 	private Color? _originalHighlight;
 	private NArmourFrame? _frame;
@@ -22,10 +29,24 @@ internal partial class NCardInlay : Node2D
 	private TextureRect? _scriptFoil;
 	private NCard _owner = null!;
 
+	internal static void SetSimpleCardFrames(bool value)
+	{
+		_simpleCardFrames = value;
+		if (NGame.Instance?.IsInsideTree() == true)
+			RefreshFoils(NGame.Instance.GetTree());
+	}
+
 	internal static void RefreshFoils(SceneTree tree)
 	{
 		foreach (var node in tree.GetNodesInGroup(Group))
-			if (node is NCardInlay { Visible: true } layer) Refresh(layer._owner);
+		{
+			if (node is not NCardInlay { Visible: true } layer) continue;
+			bool hadFrame = layer._frame?.Visible == true;
+			Refresh(layer._owner);
+			// Reapply native title colors without rebuilding the card's current preview.
+			if (layer._owner.Model != null && hadFrame != (layer._frame?.Visible == true))
+				layer._owner.Call(NCard.MethodName.UpdateTitleLabel);
+		}
 	}
 
 	internal static NCardFoil? Foil(NCard? card) =>
@@ -113,7 +134,7 @@ internal partial class NCardInlay : Node2D
 			return;
 		}
 		layer._scriptFoil?.Hide();
-		if (NArmourFrame.FrameRarity(model) is { } rarity)
+		if (!SimpleCardFrames && NArmourFrame.FrameRarity(model) is { } rarity)
 			(layer._frame ??= new NArmourFrame()).Bind(card, model.Type, rarity);
 		else
 			layer._frame?.Clear();
@@ -123,7 +144,7 @@ internal partial class NCardInlay : Node2D
 			layer._foil = new NCardFoil();
 			layer.AddChild(layer._foil);
 		}
-		layer.SetHandGlow(card.DisplayingPile == PileType.Hand);
+		layer.SetHandGlow(!SimpleCardFrames && card.DisplayingPile == PileType.Hand);
 		if (card.DisplayingPile != PileType.Hand) layer._highlighted = false;
 		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), layer.Light());
 	}
@@ -198,7 +219,7 @@ internal static class ArmourTitlePatch
 	{
 		if (__instance.Visibility != ModelVisibility.Visible ||
 			__instance.Model is not { CurrentUpgradeLevel: 0 } model ||
-			!CardMotif.Owns(model) || NArmourFrame.FrameRarity(model) == null) return;
+			!CardMotif.Owns(model) || NCardInlay.SimpleCardFrames || NArmourFrame.FrameRarity(model) == null) return;
 		var title = __instance.GetNode<Control>("%TitleLabel");
 		title.AddThemeColorOverride("font_color", new Color("faf6ff"));
 		title.AddThemeColorOverride("font_outline_color", new Color("180d2b"));

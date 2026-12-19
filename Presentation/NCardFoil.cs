@@ -120,7 +120,7 @@ internal partial class NCardFoil : Node2D
 	private readonly ShaderMaterial _material;
 	private CardModel? _model;
 	private PileType _pile;
-	private bool _focused, _special, _unplayable;
+	private bool _focused, _special, _unplayable, _forged;
 	private HandLight _light;
 	private float _sweep = 1;
 	private float _intensity;
@@ -135,11 +135,17 @@ internal partial class NCardFoil : Node2D
 
 	internal void Bind(CardModel card, PileType pile, Motif mark, HandLight light)
 	{
+		// A frame toggle can change the edge mask without changing the card.
+		bool forged = !NCardInlay.SimpleCardFrames && card.Rarity != CardRarity.Ancient;
+		if (_forged != forged)
+		{
+			_forged = forged;
+			_material.SetShaderParameter("forged", forged);
+		}
 		if (_model != card)
 		{
 			Reset();
 			_model = card;
-			_material.SetShaderParameter("forged", card.Rarity != CardRarity.Ancient);
 			float motif = mark switch
 			{
 				Motif.Fire => 1,

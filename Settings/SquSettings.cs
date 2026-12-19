@@ -49,6 +49,8 @@ public sealed class SquSettings
 
 	public StageDetail Presentation { get; set; } = StageDetail.Full;
 
+	public bool SimpleCardFrames { get; set; }
+
 	public string PreviewSfxId { get; set; } = SquSfxPreview.DefaultId;
 
 	public NeutralContentPermissionMode NeutralPotionModification { get; set; } =

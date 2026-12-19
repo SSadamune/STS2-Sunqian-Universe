@@ -29,6 +29,18 @@ public static class SquSettingsPage
 				}),
 			static () => StageDetail.Full);
 
+	internal static readonly IModSettingsValueBinding<bool> SimpleCardFramesBinding =
+		new DefaultModSettingsValueBinding<bool>(
+			new ModSettingsValueBinding<SquSettings, bool>(
+				SquMod.ModId, SquSettings.DataKey, SaveScope.Global,
+				static s => s.SimpleCardFrames,
+				static (s, v) =>
+				{
+					s.SimpleCardFrames = v;
+					NCardInlay.SetSimpleCardFrames(v);
+				}),
+			static () => false);
+
 	private static readonly IModSettingsValueBinding<int> SfxVolumePercentBinding =
 		new DefaultModSettingsValueBinding<int>(
 			new ModSettingsValueBinding<SquSettings, int>(
@@ -150,8 +162,14 @@ public static class SquSettingsPage
 								new(StageDetail.Static, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static", "静态")),
 							],
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription",
-								"完整演出包含卡面流光、角色动作和战斗光效。各档均保留装饰边纹和原有特效。"),
-							presentation: ModSettingsChoicePresentation.Dropdown);
+								"完整演出包含卡面流光、角色动作和战斗光效。切换演出档位不改变卡面模板。"),
+							presentation: ModSettingsChoicePresentation.Dropdown)
+						.AddToggle(
+							id: "simple_card_frames",
+							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesLabel", "启用简洁卡面模板"),
+							binding: SimpleCardFramesBinding,
+							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesDescription",
+								"将紫水晶牌框换回原版淡紫色牌框。先古牌恢复原版样式，剧本记录保留牛皮纸样式。"));
 				})
 				.AddSection("gameplay", section =>
 				{

@@ -1,6 +1,7 @@
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using StrikeIronclad = MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad;
@@ -11,6 +12,7 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
 using Squ.Combat;
 using Squ.Presentation;
+using Squ.Settings;
 using TestTheSpire;
 using Xunit;
 
@@ -20,6 +22,81 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("card-frames");
+
+    [Fact]
+    public void Simple_frames_toggle_restores_native_visuals_on_new_and_displayed_cards()
+    {
+        Assert.False(new SquSettings().SimpleCardFrames);
+        var binding = SquSettingsPage.SimpleCardFramesBinding;
+        bool previous = binding.Read();
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            var frame = node.GetNode<TextureRect>("%Frame");
+            var title = node.GetNode<Control>("%TitleLabel");
+            var portrait = node.GetNode<Control>("%Portrait");
+            var icon = node.GetNode<TextureRect>("%EnergyIcon");
+            var plaque = node.GetNode<Control>("%TypePlaque");
+            var shadow = node.GetNode<TextureRect>("CardContainer/Shadow");
+            var originalShadow = shadow.Texture;
+            var originalGlow = node.CardHighlight.SelfModulate;
+            var origin = portrait.Position;
+            var scale = portrait.Scale;
+            var strike = Combat.CreateCard<StrikeLongtao>(Player);
+            void Display(CardModel model)
+            {
+                node.Model = model;
+                node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            }
+            void CheckNativeStrike()
+            {
+                Assert.Same(strike.Frame, frame.Texture);
+                Assert.Same(strike.FrameMaterial, frame.Material);
+                Assert.Equal(1, frame.SelfModulate.A);
+                Assert.Equal(1, plaque.SelfModulate.A);
+                Assert.Equal(origin, portrait.Position);
+                Assert.Equal(scale, portrait.Scale);
+                Assert.Same(originalShadow, shadow.Texture);
+                Assert.Same(strike.EnergyIcon, icon.Texture);
+                Assert.Equal(originalGlow, node.CardHighlight.SelfModulate);
+                Assert.Equal(StsColors.cream, title.GetThemeColor("font_color"));
+            }
+
+            binding.Write(true);
+            Assert.True(binding.Read());
+            Display(strike);
+            CheckNativeStrike();
+            Assert.Empty(frame.GetParent().GetChildren().OfType<NArmourFrame>());
+            binding.Write(false);
+            var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
+            Assert.True(overlay.Visible);
+            Assert.Equal(new Color("faf6ff"), title.GetThemeColor("font_color"));
+            binding.Write(true);
+            Assert.False(overlay.Visible);
+            CheckNativeStrike();
+
+            Display(Combat.CreateCard<FireMeteorShower>(Player));
+            Assert.False(overlay.Visible);
+            Display(Combat.CreateCard<SunqianUniverse>(Player));
+            var banner = node.GetNode<Control>("%AncientBanner");
+            Assert.Equal(1, banner.SelfModulate.A);
+            binding.Write(false);
+            Assert.Equal(0, banner.SelfModulate.A);
+            binding.Write(true);
+            Assert.Equal(1, banner.SelfModulate.A);
+            Display(Combat.CreateCard<SunqianScriptRecord>(Player));
+            Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
+            Display(Combat.CreateCard<StrikeIronclad>(Player));
+            binding.Write(false);
+            Assert.False(overlay.Visible);
+        }
+        finally
+        {
+            binding.Write(previous);
+            node.QueueFree();
+        }
+    }
 
     [Fact]
     public async Task Rarity_frames_switch_on_the_same_card_and_restore_the_original_layout()
