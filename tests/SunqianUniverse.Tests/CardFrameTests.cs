@@ -402,10 +402,11 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                 {
                     var item = sample[i];
                     Display(item);
-                    if (style == CardFrameStyle.Refraction)
+                    if (style is CardFrameStyle.Refraction or CardFrameStyle.Ink)
                     {
                         var center = energy.Position + energy.Size * .5f;
-                        Assert.True(center.IsEqualApprox(new Vector2(-139 * (300f / 360), -220 * (422f / 512))));
+                        var cupY = style == CardFrameStyle.Ink ? 38 : 36;
+                        Assert.True(center.IsEqualApprox(new Vector2(-139 * (300f / 360), (cupY - 256) * (422f / 512))));
                     }
                     foil.Bind(item, PileType.Hand, CardMotif.For(item), default);
                     Assert.Equal(style == CardFrameStyle.Ink ? i + 1f : 0f, material.GetShaderParameter("ink_rank").AsSingle());
@@ -468,6 +469,103 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         finally
         {
             binding.Write(previous);
+            node.QueueFree();
+        }
+    }
+
+    private static CardRarity? ExpectedFrame(CardModel card) => card switch
+    {
+        ScriptRecordCardTemplate => null,
+        { Type: CardType.Quest or CardType.Status or CardType.Curse } => null,
+        ChickenFootCheeseScriptStrikePreview => ModelDb.Card<StrikeLongtao>().Rarity,
+        NightRaidWuchaoScriptStarryNightStrikePreview => ModelDb.Card<StarryNightStrike>().Rarity,
+        FireMeteorShower => ModelDb.Card<FireNova>().Rarity,
+        BowangParadoxScript or MilkDragonBowangScriptPreview => ModelDb.Card<MilkDragonEmerges>().Rarity,
+        FarmingGeneral => ModelDb.Card<IronChainBoats>().Rarity,
+        BurnCity => ModelDb.Card<RelocateCapital>().Rarity,
+        LensPreShoot => ModelDb.Card<LensReshoot>().Rarity,
+        SaidNotAfraidOfAcid => ModelDb.Card<NotAfraidOfAcid>().Rarity,
+        SalvoStrike or ThrowHimOut or ExactlyWhatToEat or ShangfangguSigh or MilkDragonOption => CardRarity.Basic,
+        { Rarity: CardRarity.Token } => throw new InvalidOperationException($"Check new token {card.Id}"),
+        _ => card.Rarity,
+    };
+
+    [Fact]
+    public void All_registered_cards_use_the_expected_frame_in_every_selectable_style()
+    {
+        var registered = ModelDb.AllCards.Where(CardMotif.Owns).OrderBy(card => card.Id.Entry).ToArray();
+        var types = typeof(StrikeLongtao).Assembly.GetTypes()
+            .Where(type => type.IsDefined(typeof(STS2RitsuLib.Interop.AutoRegistration.RegisterCardAttribute), false));
+        Assert.Equal(types.OrderBy(type => type.FullName), registered.Select(card => card.GetType()).OrderBy(type => type.FullName));
+        var cards = registered.Select(card => Combat.CreateCard(card, Player)).ToList();
+        // Also exercise native status cards when the character has none of its own.
+        cards.AddRange(ModelDb.AllCards.Where(c => !CardMotif.Owns(c) && c.Type == CardType.Status)
+            .Select(card => Combat.CreateCard(card, Player)));
+        var previous = NCardInlay.Style;
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            var frame = node.GetNode<TextureRect>("%Frame");
+            var plaque = node.GetNode<Control>("%TypePlaque");
+            var shadow = node.GetNode<TextureRect>("CardContainer/Shadow");
+            var energy = node.GetNode<TextureRect>("%EnergyIcon");
+            var rules = node.GetNode<Control>("%DescriptionLabel");
+            var native = (shadow.Texture, frame.SelfModulate, plaque.SelfModulate, energy.Position, rules.Scale);
+            void Display(CardModel model)
+            {
+                node.Model = model;
+                node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            }
+
+            var faces = new HashSet<Texture2D>();
+            var nativeFrames = new Dictionary<ModelId, Texture2D>();
+            CardModel[] anchors = [Combat.CreateCard<StrikeLongtao>(Player), Combat.CreateCard<StarryNightStrike>(Player),
+                Combat.CreateCard<Phasing>(Player), Combat.CreateCard<Metamorphosis>(Player)];
+            foreach (var style in new[] { CardFrameStyle.Default, CardFrameStyle.Refraction, CardFrameStyle.Ink })
+            {
+                NCardInlay.SetStyle(style);
+                var reference = new Dictionary<CardRarity, Texture2D>();
+                foreach (var anchor in anchors)
+                {
+                    Display(anchor);
+                    if (style == CardFrameStyle.Default) continue;
+                    Assert.True(faces.Add(shadow.Texture), $"Duplicate reference frame for {style} {anchor.Id}");
+                    reference.Add(anchor.Rarity, shadow.Texture);
+                }
+                foreach (var card in cards)
+                {
+                    var rarity = ExpectedFrame(card);
+                    Assert.True(rarity == NArmourFrame.FrameRarity(card), $"{card.Id} expected {rarity}");
+                    // Force a transition from a custom frame before checking each native exception.
+                    if (rarity == null) Display(anchors[0]);
+                    Display(card);
+                    var overlay = frame.GetParent().GetChildren().OfType<NArmourFrame>().SingleOrDefault();
+                    var custom = style != CardFrameStyle.Default && rarity.HasValue;
+                    Assert.True(custom == (overlay?.IsVisibleInTree() == true), $"{style} {card.Id}");
+                    if (card is ScriptRecordCardTemplate)
+                        Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
+                    else if (!custom)
+                    {
+                        Assert.Equal(native, (shadow.Texture, frame.SelfModulate, plaque.SelfModulate, energy.Position, rules.Scale));
+                        Assert.Same(card.EnergyIcon, energy.Texture);
+                        if (style == CardFrameStyle.Default) nativeFrames.Add(card.Id, frame.Texture);
+                        else Assert.Same(nativeFrames[card.Id], frame.Texture);
+                    }
+                    else if (rarity == CardRarity.Ancient)
+                        Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree(), $"{style} {card.Id} full art");
+                    else
+                        Assert.Same(reference[rarity!.Value], shadow.Texture);
+                }
+            }
+            if (System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW") != null)
+                foreach (var card in cards)
+                    GD.Print($"FrameAudit {card.GetType().Name} {card.Type} {card.Rarity} " +
+                        $"{ExpectedFrame(card)?.ToString() ?? (card is ScriptRecordCardTemplate ? "Record" : "Native")} {card.Id.Entry}");
+        }
+        finally
+        {
+            NCardInlay.SetStyle(previous);
             node.QueueFree();
         }
     }
