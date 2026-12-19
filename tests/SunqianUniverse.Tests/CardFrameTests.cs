@@ -64,7 +64,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                 Assert.NotSame(model.EnergyIcon, icon.Texture);
             }
             Assert.Equal(4, textures.Values.Distinct().Count());
-            var overlay = Assert.Single(frame.GetChildren().OfType<NArmourFrame>());
+            var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
             var shield = Assert.IsType<ImageTexture>(overlay.TypeIcon);
             var gold = overlay.TypeIconColor;
             var rareFrame = shadow.Texture;
@@ -123,11 +123,61 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             foreach (var index in new[] { 1, 3, 4, 5 }) CheckToken(revisions[index], CardRarity.Uncommon, blue);
             var milk = Combat.CreateCard<MilkDragonEmerges>(Player);
             CheckToken(Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card, CardRarity.Uncommon, blue);
+            var trim = new[] { "%AncientBorder", "%AncientBanner", "%AncientBorderGlassOverlay", "%AncientTextBg" }
+                .Select(name => node.GetNodeOrNull<Control>(name)).OfType<Control>()
+                .ToDictionary(part => part, part => part.SelfModulate);
+            Assert.Contains(node.GetNode<Control>("%AncientBanner"), trim.Keys);
+            var description = node.GetNode<Control>("%DescriptionLabel");
+            var rulesBounds = description.GetRect();
+            var rulesScale = description.Scale;
+            var plaqueY = plaque.Position.Y;
+            var caption = node.GetNode<Control>("%TypeLabel");
+            var originalCaption = caption.SelfModulate;
+            var fullArt = node.GetNode<TextureRect>("%AncientPortrait");
+            var artBounds = fullArt.GetRect();
+            foreach (var ancient in new CardModel[] { Combat.CreateCard<LinkToHeaven>(Player),
+                         Combat.CreateCard<SunqianUniverse>(Player) })
+            {
+                Display(ancient);
+                Display(ancient);
+                Assert.True(overlay.IsVisibleInTree());
+                Assert.True(fullArt.IsVisibleInTree());
+                Assert.Equal(0, plaque.SelfModulate.A);
+                Assert.Equal(0, caption.SelfModulate.A);
+                Assert.Equal(artBounds, fullArt.GetRect());
+                Assert.NotNull(fullArt.Texture);
+                Assert.Same(cup, icon.Texture);
+                Assert.Same(arrow, overlay.TypeIcon);
+                Assert.DoesNotContain(overlay.TypeIconColor, new[] { purple, silver, blue, gold });
+                Assert.All(trim.Keys, part => Assert.Equal(0, part.SelfModulate.A));
+                Assert.True(node.GetNode<AnimatedSprite2D>("%AncientBanner/Fire").IsVisibleInTree());
+                Display(models[0]);
+                Assert.All(trim, entry => Assert.Equal(entry.Value, entry.Key.SelfModulate));
+                Assert.Equal(rulesBounds, description.GetRect());
+                Assert.Equal(rulesScale, description.Scale);
+                Assert.Equal(plaqueY, plaque.Position.Y);
+                Assert.Equal(originalCaption, caption.SelfModulate);
+                Assert.Same(textures[CardRarity.Basic], shadow.Texture);
+                Assert.Same(sword, overlay.TypeIcon);
+            }
+            Display(Combat.CreateCard<SunqianUniverse>(Player));
+            Display(Combat.CreateCard<SunqianScriptRecord>(Player));
+            Assert.False(overlay.Visible);
+            Assert.Equal(originalCaption, caption.SelfModulate);
+            Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
+            Display(Combat.CreateCard<LinkToHeaven>(Player));
+            Assert.True(overlay.IsVisibleInTree());
+            Assert.Equal(0, caption.SelfModulate.A);
+            Display(Combat.CreateCard<StrikeIronclad>(Player));
+            Assert.Equal(originalCaption, caption.SelfModulate);
+            Assert.All(trim, entry => Assert.Equal(entry.Value, entry.Key.SelfModulate));
+            Assert.Equal(rulesBounds, description.GetRect());
+            Assert.Equal(rulesScale, description.Scale);
+            Assert.Equal(plaqueY, plaque.Position.Y);
             foreach (var model in new CardModel[] { Combat.CreateCard<CutePet>(Player),
                          Combat.CreateCard<NormalThinking>(Player), Combat.CreateCard<StrikeIronclad>(Player),
                          Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Wound>(Player),
-                         Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Shiv>(Player), Combat.CreateCard<LinkToHeaven>(Player),
-                         Combat.CreateCard<SunqianUniverse>(Player) })
+                         Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Shiv>(Player) })
             {
                 Display(sources[0]);
                 Assert.Same(textures[CardRarity.Basic], shadow.Texture);
@@ -153,6 +203,9 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Combat.CreateCard<LinkToHeaven>(Player)], System.IO.Path.ChangeExtension(path, "scripts.png"));
         await Capture([tokens[0], revisions[0], revisions[1], revisions[2], tokens[3], ..revisions.Skip(3)],
             System.IO.Path.ChangeExtension(path, "tokens.png"));
+        CardModel[] ancients = [Combat.CreateCard<SunqianUniverse>(Player), Combat.CreateCard<LinkToHeaven>(Player),
+            Upgrade(Combat.CreateCard<SunqianUniverse>(Player)), Upgrade(Combat.CreateCard<LinkToHeaven>(Player))];
+        await Capture([..ancients, ..ancients], System.IO.Path.ChangeExtension(path, "ancient.png"));
     }
 
     [Fact]

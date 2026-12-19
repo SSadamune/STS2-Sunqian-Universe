@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -39,6 +40,7 @@ internal partial class NArmourFrame : Node2D
 		if (model is ScriptRecordCardTemplate || model.Type is CardType.Quest or CardType.Curse or CardType.Status)
 			return null;
 		var rarity = model.Rarity;
+		if (rarity == CardRarity.Ancient) return rarity;
 		if (rarity == CardRarity.Token)
 		{
 			rarity = Revisions.TryGetValue(model, out var revision)
@@ -122,6 +124,11 @@ internal partial class NArmourFrame : Node2D
 	private Color _plaqueColor;
 	private NinePatchRect _plaque = null!;
 	private Color _frameColor, _bannerColor, _borderColor;
+	private (Control Node, Color Tint)[]? _ancientTrim;
+	private bool _ancient;
+	private Control _description = null!;
+	private Rect2 _descriptionBounds;
+	private Vector2 _descriptionScale;
 
 	internal void Bind(NCard card, CardType type, CardRarity frameRarity)
 	{
@@ -134,15 +141,18 @@ internal partial class NArmourFrame : Node2D
 			_shadow = card.GetNode<TextureRect>("CardContainer/Shadow");
 			_energy = card.GetNode<TextureRect>("%EnergyIcon");
 			_plaque = card.GetNode<NinePatchRect>("%TypePlaque");
-			Position = -_frame.Position;
+			// Native Ancient cards hide %Frame. Both layouts share the layer just beneath the text.
 			Hide();
-			_frame.AddChild(this);
+			var container = _frame.GetParent();
+			container.AddChild(this);
+			container.MoveChild(this, _frame.GetIndex() + 1);
 		}
 		var face = Face(frameRarity);
 		if (_face != face)
 		{
 			Clear();
 			_face = face;
+			_ancient = frameRarity == CardRarity.Ancient;
 			// Tint the shared white glyph with a bright midtone from the frame.
 			TypeIconColor = frameRarity switch
 			{
@@ -150,6 +160,7 @@ internal partial class NArmourFrame : Node2D
 				CardRarity.Common => new Color("c2d1e5"),
 				CardRarity.Uncommon => new Color("57deff"),
 				CardRarity.Rare => new Color("ffcb52"),
+				CardRarity.Ancient => new Color("fff2cf"),
 				_ => Colors.White,
 			};
 			QueueRedraw();
@@ -170,10 +181,32 @@ internal partial class NArmourFrame : Node2D
 			_portraitOrigin = _portrait.Position;
 			_portraitScale = _portrait.Scale;
 			_frame.SelfModulate = _banner.SelfModulate = _border.SelfModulate = Colors.Transparent;
-			// The portrait pivots at its centre. Bleed past the 264-unit aperture.
-			_portrait.Scale *= 1.08f;
-			_portrait.Position += new Vector2(0, 13);
-			_shadow.Texture = face;
+			if (_ancient)
+			{
+				// Keep the native full-bleed portrait, shadow, and the banner's animated flame.
+				_ancientTrim ??= new[] { "%AncientBorderGlassOverlay", "%AncientBorder",
+					"%AncientTextBg", "%AncientBanner", "%TypeLabel" }.Select(name => card.GetNodeOrNull<Control>(name))
+					.OfType<Control>().Select(node => (node, Colors.White)).ToArray();
+				foreach (ref var part in _ancientTrim.AsSpan())
+				{
+					part.Tint = part.Node.SelfModulate;
+					part.Node.SelfModulate = Colors.Transparent;
+				}
+				_description = card.GetNode<Control>("%DescriptionLabel");
+				_descriptionBounds = _description.GetRect();
+				_descriptionScale = _description.Scale;
+				// Fit a complete script-expiry sentence on one line within the 252-unit safe area.
+				_description.Size = new Vector2(268, 128);
+				_description.Scale = Vector2.One * .94f;
+				_description.Position = new Vector2(-126, 49);
+			}
+			else
+			{
+				// The portrait pivots at its centre. Bleed past the 264-unit aperture.
+				_portrait.Scale *= 1.08f;
+				_portrait.Position += new Vector2(0, 13);
+				_shadow.Texture = face;
+			}
 			_plaque.SelfModulate = Colors.Transparent;
 			TextureFilter = TextureFilterEnum.LinearWithMipmaps;
 			Show();
@@ -190,6 +223,13 @@ internal partial class NArmourFrame : Node2D
 	{
 		if (!Visible) return;
 		TypeIcon = null;
+		if (_ancient && _ancientTrim != null)
+		{
+			foreach (var part in _ancientTrim) part.Node.SelfModulate = part.Tint;
+			_description.Position = _descriptionBounds.Position;
+			_description.Size = _descriptionBounds.Size;
+			_description.Scale = _descriptionScale;
+		}
 		_frame.SelfModulate = _frameColor;
 		_banner.SelfModulate = _bannerColor;
 		_border.SelfModulate = _borderColor;
