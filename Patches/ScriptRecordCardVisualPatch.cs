@@ -17,7 +17,7 @@ namespace Squ.Patches;
 internal static class ScriptRecordCardHighlight
 {
 	internal const string GlowName = "ScriptSelectionGlow";
-	private static ShaderMaterial? _glow;
+	private static readonly ScriptEdgeLight Selection = new(GlowShader);
 	private static readonly FieldInfo? HighlightedCardsField =
 		AccessTools.Field(typeof(NCardGrid), "_highlightedCards");
 
@@ -69,31 +69,55 @@ internal static class ScriptRecordCardHighlight
 				Name = GlowName,
 				MouseFilter = Control.MouseFilterEnum.Ignore,
 				ShowBehindParent = true,
-				Material = _glow ??= new ShaderMaterial { Shader = new Shader { Code = GlowShader } },
 			};
 			frame.AddChild(glow);
 			glow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		}
-		if (glow != null) glow.Visible = selected;
+		if (glow == null) return;
+		if (selected) glow.Material = Selection.Material(StagePlayback.Effects);
+		glow.Visible = selected;
 	}
 
-	// Expand outside the 300 x 422 sheet. Fade inward under the opaque paper
-	// before reaching the transparent portrait window.
+	// Follow the 300 x 422 sheet at constant speed, including the four turns.
+	// The glow sits behind the paper and fades before the translucent art.
 	private const string GlowShader = """
 		shader_type canvas_item;
 		render_mode unshaded;
 		const float spread = 32.0;
+		const vec2 corner = vec2(130., 191.);
+		const float unit = 172.;
+		""" + ScriptEdgeLight.Functions + """
 		void vertex() {
 			VERTEX += (UV * 2.0 - 1.0) * spread;
 		}
 		void fragment() {
-			vec2 p = abs(UV - 0.5) * (vec2(300.0, 422.0) + 2.0 * spread);
-			vec2 q = p - vec2(130.0, 188.0);
-			float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - 13.0;
-			float haze = exp(-max(d, 0.0) * 0.083);
-			vec3 tint = mix(vec3(0.025, 0.32, 0.48), vec3(0.36, 0.86, 0.85), haze);
-			float falloff = smoothstep(-9.0, -3.0, d) * (1.0 - smoothstep(24.0, 36.0, d));
-			COLOR = vec4(tint, COLOR.a * haze * falloff);
+			vec2 p = (UV - .5) * (vec2(300., 422.) + 2. * spread);
+			vec2 q = abs(p) - corner;
+			float t = moving ? TIME : 0.;
+			float radius = 18. + 2. * light_pulse(t);
+			float gap = length(max(q, vec2(0.))) + min(max(q.x, q.y), 0.) - radius;
+
+			// Measure clockwise from the right midpoint, then mirror the quadrant.
+			float turn = .5 * PI * radius;
+			float quarter = corner.y + turn + corner.x;
+			float distance_on_edge = min(abs(p.y), corner.y)
+				+ radius * atan(max(q.y, 0.), max(q.x, 0.) + .0001) + max(-q.x, 0.);
+			float angle = distance_on_edge * (.5 * PI / quarter);
+			if (p.x < 0.) angle = PI - angle;
+			if (p.y < 0.) angle = -angle;
+
+			// Invert the same path for the star centres so the flares stay upright.
+			float along = mod(light_phase(t), PI) * (2. * quarter / PI);
+			float s = min(along, 2. * quarter - along);
+			float theta = clamp((s - corner.y) / radius, 0., .5 * PI);
+			vec2 head = vec2(corner.x - max(s - corner.y - turn, 0.), min(s, corner.y))
+				+ radius * vec2(cos(theta), sin(theta));
+			if (along > quarter) head.x = -head.x;
+			vec2 delta = p - (dot(p, head) > 0. ? head : -head);
+			float rim = band(gap + 6., 6.);
+			vec4 glow = edge_light(t, angle, gap / unit, delta / unit, rim, 0., 0.);
+			glow.a *= smoothstep(-17., -9., gap);
+			COLOR = glow * COLOR;
 		}
 		""";
 }

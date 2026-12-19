@@ -681,12 +681,18 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
 
             Click(idle);
             Assert.True(Glowing(plain));
+            var selectionGlow = plain.GetNode<ColorRect>(ScriptRecordCardHighlight.GlowName);
+            Assert.True(selectionGlow.ShowBehindParent);
+            Assert.Equal(Control.MouseFilterEnum.Ignore, selectionGlow.MouseFilter);
+            var still = Assert.IsType<ShaderMaterial>(selectionGlow.Material);
+            Assert.False(still.GetShaderParameter("moving").AsBool());
             Assert.False(Glowing(coated));
             Assert.Null(plain.Material);
 
             Click(active);
             Assert.False(Glowing(plain));
             Assert.True(Glowing(coated));
+            Assert.Same(still, coated.GetNode<ColorRect>(ScriptRecordCardHighlight.GlowName).Material);
             grid.GetCardNode(active)!.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             Assert.True(Glowing(coated));
             Assert.Same(foil, overlay.Material);
