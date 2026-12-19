@@ -90,14 +90,13 @@ public sealed class ScriptCollectionHoverTipTests : SunqianCombatTestSuite
         Assert.Contains(ModelDb.Card<BowangParadoxArsonScriptRecord>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "灼烧");
         Assert.Contains(ModelDb.Card<BowangParadoxArsonScriptRecord>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "保留");
 
-        AssertTipsHidden<GuanDiForm>("敏捷", "格挡", "活力", "能量", "力量");
+        AssertTipsHidden<GuanDiForm>("敏捷", "格挡", "活力", "拉伸", "能量", "力量");
         Assert.Contains(ModelDb.Card<GuanDiForm>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "剧本");
-        Assert.Contains(ModelDb.Card<GuanYuCivilVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "敏捷");
+        AssertTipsHidden<GuanYuCivilVer>("敏捷", "力量", "拉伸");
         Assert.Contains(ModelDb.Card<GuanYuCivilVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "格挡");
-        Assert.DoesNotContain(ModelDb.Card<GuanYuCivilVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "活力");
-        Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "力量");
-        Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "格挡");
-        Assert.Single(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "能量");
+        Assert.Contains(ModelDb.Card<GuanYuCivilVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "活力");
+        AssertTipsHidden<GuanYuMartialVer>("力量", "敏捷", "格挡", "能量");
+        Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "拉伸");
     }
 
     private static void AssertTipsHidden<TCard>(params string[] titles) where TCard : CardModel
