@@ -47,6 +47,7 @@ internal static class StageWarmup
 		// Also release anything loaded on demand before the warmup could run.
 		SoldierStage.ReleaseArt();
 		ModSceneCache.Release();
+		ScriptHalo.ReleaseShader();
 	}
 
 	private static async Task Prepare(SceneTree tree, bool effects, CancellationToken token)

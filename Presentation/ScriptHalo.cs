@@ -22,6 +22,13 @@ internal sealed class ScriptHalo
 	private float? _offset;
 	internal HaloStyle Style { get; }
 
+	// All styles share this shader for the run. Each active halo owns its own material.
+	internal static void ReleaseShader()
+	{
+		_shader?.Dispose();
+		_shader = null;
+	}
+
 	internal ScriptHalo(Node2D parent, HaloStyle style)
 	{
 		Style = style;
