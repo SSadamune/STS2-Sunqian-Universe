@@ -227,7 +227,7 @@
   "SUNQIAN_UNIVERSE_CARD_LASER_SWORD_ASSASSINATION.retainPreviewLine": "[green]保留[/green]。\n",
   "SUNQIAN_UNIVERSE_CARD_LASER_SWORD_ASSASSINATION.remainingUpgrades": "\n可升级{Remaining}次。",
   "SUNQIAN_UNIVERSE_CARD_MUSOU_ATTACK.title": "无双乱舞",
-  "SUNQIAN_UNIVERSE_CARD_MUSOU_ATTACK.description": "对所有敌人造成{Damage:diff()}点伤害，此伤害值受到[gold]敏捷[/gold]的{DexterityMult:diff()}倍加成，打出后保留此加成。",
+  "SUNQIAN_UNIVERSE_CARD_MUSOU_ATTACK.description": "对所有敌人造成{Damage:diff()}点伤害，此伤害值受到[gold]敏捷[/gold]和[gold]拉伸[/gold]的{DexterityMult:diff()}倍加成，打出后保留此加成。",
   "SUNQIAN_UNIVERSE_CARD_BUDDY_LONGTAODI.title": "好哥们龙套帝",
   "SUNQIAN_UNIVERSE_CARD_BUDDY_LONGTAODI.description": "当你每回合第3次打出牌后，抽{Cards:diff()}张牌。",
   "SUNQIAN_UNIVERSE_CARD_STARGAZING.title": "夜观天象",

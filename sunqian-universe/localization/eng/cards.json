@@ -227,7 +227,7 @@
   "SUNQIAN_UNIVERSE_CARD_LASER_SWORD_ASSASSINATION.retainPreviewLine": "[green]Retain[/green].\n",
   "SUNQIAN_UNIVERSE_CARD_LASER_SWORD_ASSASSINATION.remainingUpgrades": "\nCan be upgraded {Remaining} more times.",
   "SUNQIAN_UNIVERSE_CARD_MUSOU_ATTACK.title": "Musou Attack",
-  "SUNQIAN_UNIVERSE_CARD_MUSOU_ATTACK.description": "Deal {Damage:diff()} damage to ALL enemies. This damage gains {DexterityMult:diff()} times your [gold]Dexterity[/gold]. After it is played, permanently add this bonus to this card's damage for the rest of combat.",
+  "SUNQIAN_UNIVERSE_CARD_MUSOU_ATTACK.description": "Deal {Damage:diff()} damage to ALL enemies. This damage gains {DexterityMult:diff()} times your [gold]Dexterity[/gold] and [gold]Stretch[/gold]. After it is played, permanently add this bonus to this card's damage for the rest of combat.",
   "SUNQIAN_UNIVERSE_CARD_BUDDY_LONGTAODI.title": "Buddy Longtaodi",
   "SUNQIAN_UNIVERSE_CARD_BUDDY_LONGTAODI.description": "After you play the 3rd card each turn, draw {Cards:diff()} {Cards:plural:card|cards}.",
   "SUNQIAN_UNIVERSE_CARD_STARGAZING.title": "Stargazing",
