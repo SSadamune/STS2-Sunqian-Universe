@@ -572,15 +572,26 @@ internal sealed class SoldierStage
 		Strip(-343, -246, 25, 878, 981);
 		Strip(347, SpearPose.Blade, 41, 11, 292);
 	}
-	private void Strip(float from, float to, float width, float top, float bottom)
+	internal void DrawSpearEcho(CanvasItem canvas, in SoldierPose body, Vector2 offset, Color tint)
 	{
-		Vector3 start = _body.Shaft(from), end = _body.Shaft(to);
-		Vector2 a = Project(start), b = Project(end);
+		_white[0] = tint;
+		Strip(canvas, body, offset, -254, 370, 13, 285, 588);
+		Strip(canvas, body, offset, 347, SpearPose.Blade, 41, 11, 292);
+		_white[0] = Colors.White;
+	}
+
+	private void Strip(float from, float to, float width, float top, float bottom) =>
+		Strip(_canvas, _body, Vector2.Zero, from, to, width, top, bottom);
+
+	private void Strip(CanvasItem canvas, in SoldierPose body, Vector2 offset, float from, float to, float width, float top, float bottom)
+	{
+		Vector3 start = body.Shaft(from), end = body.Shaft(to);
+		Vector2 a = Project(start) + offset, b = Project(end) + offset;
 		var normal = (b - a).Normalized().Orthogonal() * width;
 		_quad[0] = a + normal * Scale(start); _quad[1] = b + normal * Scale(end);
 		_quad[2] = b - normal * Scale(end); _quad[3] = a - normal * Scale(start);
 		_uv[0] = PoleUv(bottom, -width); _uv[1] = PoleUv(top, -width);
 		_uv[2] = PoleUv(top, width); _uv[3] = PoleUv(bottom, width);
-		_canvas.DrawPrimitive(_quad, _white, _uv, _original);
+		canvas.DrawPrimitive(_quad, _white, _uv, _original);
 	}
 }

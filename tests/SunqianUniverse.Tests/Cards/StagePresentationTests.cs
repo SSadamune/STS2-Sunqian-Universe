@@ -74,8 +74,8 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
                 Assert.True(SpearPose.For(card) == gesture, $"{card.Id} should use {gesture}");
         }
 
-        Check(Gesture.Thrust, ModelDb.Card<GruntScript>(), ModelDb.Card<TransparentHole>(),
-            ModelDb.Card<KillingIntentPerception>());
+        Check(Gesture.Thrust, ModelDb.Card<GruntScript>(), ModelDb.Card<KillingIntentPerception>());
+        Check(Gesture.DashFlurry, ModelDb.Card<TransparentHole>(), ModelDb.Card<Vanilla.Peck>());
         Check(Gesture.DiagonalCut, ModelDb.Card<StrikeLongtao>(), ModelDb.Card<FlameStrike>(),
             ModelDb.Card<KnowWrongDenyWrong>(), ModelDb.Card<RespectElders>());
         Check(Gesture.Dash, ModelDb.Card<Blitzkrieg>(), ModelDb.Card<LaserSwordAssassination>(),
@@ -161,8 +161,8 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         CheckVanillaAttack(ModelDb.Card<Vanilla.Rebound>(), Gesture.RisingCut);
         CheckVanillaAttack(ModelDb.Card<Vanilla.RipAndTear>(), Gesture.DiagonalCut, Gesture.Sweep);
         var peck = await AddToHand<Vanilla.Peck>();
-        CheckVanillaAttack(peck, Gesture.Thrust);
-        CheckVanillaAttack(Upgrade(peck), Gesture.Thrust);
+        CheckVanillaAttack(peck, Gesture.DashFlurry);
+        CheckVanillaAttack(Upgrade(peck), Gesture.DashFlurry);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     public async Task Follow_ups_keep_their_card_specific_motion()
     {
         var hole = await AddToHand<TransparentHole>();
-        Assert.Equal(Gesture.Thrust, SpearPose.NextAttack(Gesture.Thrust, hole));
+        Assert.Equal(Gesture.DashFlurry, SpearPose.NextAttack(Gesture.DashFlurry, hole));
         Assert.Equal(Gesture.DiagonalCut, SpearPose.NextAttack(Gesture.Thrust, ModelDb.Card<GruntScript>()));
         var poet = Upgrade(await AddToHand<TwoWordPoetScript>());
         Assert.Equal(Gesture.Volley, SpearPose.For(poet));
@@ -874,6 +874,61 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             {
                 Assert.Equal(0, height, 3);
                 Assert.Equal(0, slam.Travel.Y);
+            }
+        }
+    }
+
+    [Fact]
+    public void Flurry_counts_waves_instead_of_targets_and_respects_the_command_limit()
+    {
+        Assert.Equal(1, StagePlayback.CascadeBeats(3, 4, 3));
+        Assert.Equal(1, StagePlayback.CascadeBeats(3, 3, 3));
+        Assert.Equal(2, StagePlayback.CascadeBeats(3, 2, 3));
+        Assert.Equal(3, StagePlayback.CascadeBeats(3, 1, 3));
+        Assert.Equal(2, StagePlayback.CascadeBeats(4, 1, 2));
+    }
+
+    [Fact]
+    public void Flurry_jumps_once_varies_two_handed_jabs_and_finishes_with_a_single_hand()
+    {
+        var idle = SpearPose.Idle(0);
+        foreach (int count in new[] { 1, 2, 3, 4, 8 })
+        {
+            var start = idle;
+            float lastHeight = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var beat = new FlurryBeat(i, count);
+                SpearPose At(float t) => SpearPose.Sample(Gesture.DashFlurry, t, start, idle, 1.5f, beat);
+                Assert.Equal(start, At(0));
+                if (i == 0) Assert.True(At(.085f).Travel.Y < -65);
+                else Assert.Equal(start.Travel, At(.085f).Travel);
+                var hit = At(SpearPose.Contact);
+                var body = new SoldierPose(hit);
+                Assert.Equal(new Godot.Vector2(816, 0), hit.Travel);
+                Assert.True(body.RightHand.IsEqualApprox(body.Shaft(-202)));
+                Assert.Equal(idle, At(SpearPose.Duration));
+                if (i == count - 1)
+                {
+                    Assert.Equal(1, hit.Pass);
+                    Assert.True(body.LeftHand.DistanceTo(body.Grip) > 200);
+                    Assert.True(hit.Tip.X > At(.12f).Tip.X + 300);
+                    Assert.Equal(hit, At(SpearPose.Contact + .04f));
+                }
+                else
+                {
+                    Assert.True(body.LeftHand.IsEqualApprox(body.Grip));
+                    Assert.Equal(0, hit.Pass);
+                    if (i > 0)
+                    {
+                        Assert.InRange(MathF.Abs(hit.Tip.Y - lastHeight), 15, 100);
+                        Assert.True(beat.Delay < .1f);
+                    }
+                    lastHeight = hit.Tip.Y;
+                    start = At(SpearPose.Contact + .2f);
+                    Assert.Equal(hit.Travel, start.Travel);
+                    Assert.True(start.Tip.X < hit.Tip.X - 140);
+                }
             }
         }
     }

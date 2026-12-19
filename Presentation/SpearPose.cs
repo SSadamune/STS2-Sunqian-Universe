@@ -8,7 +8,16 @@ using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Squ.Presentation;
 
-internal enum Gesture { Thrust, Sweep, Volley, Brace, Invoke, Flourish, Recoil, Rise, Dash, RisingCut, Slam, DiagonalCut }
+internal enum Gesture { Thrust, Sweep, Volley, Brace, Invoke, Flourish, Recoil, Rise, Dash, RisingCut, Slam, DiagonalCut, DashFlurry }
+
+// Each beat starts only when the attack command has a live target. A default
+// beat is the single-hit version used when sampling a gesture in isolation.
+internal readonly record struct FlurryBeat(int Index, int Count)
+{
+	internal bool First => Index == 0;
+	internal bool Final => Index + 1 >= Count;
+	internal float Delay => First ? (Final ? SpearPose.HeavyContact : .25f) : (Final ? .185f : .075f);
+}
 
 /// <summary>Keyframes in the original 1024px art space. Positive angles turn the spear clockwise.</summary>
 internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach, float Spear, float Step,
@@ -29,7 +38,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		Vanilla.Exterminate or Vanilla.Omnislice => Gesture.Sweep,
 		Vanilla.Squash or Vanilla.GoldAxe or Vanilla.Knockdown => Gesture.Slam,
 		Vanilla.FlashOfSteel => Gesture.DiagonalCut,
-		Vanilla.Peck => Gesture.Thrust,
+		Vanilla.Peck => Gesture.DashFlurry,
 		Vanilla.Rebound => Gesture.RisingCut,
 		Vanilla.RipAndTear => followUp ? Gesture.Sweep : Gesture.DiagonalCut,
 		_ => null
@@ -40,6 +49,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	internal static Gesture For(CardModel card, int? openerRoll = null) => VanillaAttack(card) ?? card switch
 	{
 		_ when UsesBloodArcs(card) => Gesture.RisingCut,
+		TransparentHole => Gesture.DashFlurry,
 		Blitzkrieg or LaserSwordAssassination or StarryNightStrike or Circus or WhyDoubtWei => Gesture.Dash,
 		TableFlip => Gesture.Slam,
 		HateTheHeavensStrike or ThrowHimOut or DigRaid or NotAfraidOfAcid => Gesture.RisingCut,
@@ -49,7 +59,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		RelocateCapital or SaidNotAfraidOfAcid or LoyaltyOverKin or RuthlessStrike => Gesture.Sweep,
 		{ Type: CardType.Attack, TargetType: TargetType.AllEnemies } or
 			ArmInjuryWindmill or BenevolenceRighteousnessDualSwords => Gesture.Sweep,
-		GruntScript or TransparentHole or KillingIntentPerception => Gesture.Thrust,
+		GruntScript or KillingIntentPerception => Gesture.Thrust,
 		{ Type: CardType.Attack } => (openerRoll ?? OpenerRng.Next(5)) switch
 		{
 			0 or 1 => Gesture.Thrust,
@@ -67,7 +77,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 
 	internal static Gesture NextAttack(Gesture current, CardModel? source = null) => VanillaAttack(source, followUp: true) ?? current switch
 	{
-		_ when source is TransparentHole => Gesture.Thrust,
+		_ when source is TransparentHole => Gesture.DashFlurry,
 		_ when source is TwoWordPoetScript => Gesture.Volley,
 		Gesture.RisingCut when source is LoyaltyOverKin => Gesture.Slam,
 		Gesture.RisingCut when source is RuthlessStrike => Gesture.DiagonalCut,
@@ -216,11 +226,62 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 		};
 	}
 
-	internal static SpearPose Sample(Gesture move, float seconds, SpearPose start, SpearPose idle, float advance = 1)
+	private static SpearPose DashFlurry(float seconds, SpearPose start, SpearPose idle, float advance, FlurryBeat beat)
+	{
+		// Land once, then keep the feet planted while the shoulders pump the shaft.
+		float plant = beat.Final ? .102f : .124f;
+		var travel = new Vector2(544 * advance, 0);
+		var ready = new SpearPose(new(2, 50), .026f, new(-49, 5), Level - .07f, 94, travel, Hold: 1);
+		if (beat.First && seconds < plant)
+		{
+			const float spring = .047f;
+			var coil = LowGuard with { Travel = start.Travel * .8f };
+			if (seconds < spring) return Mix(start, coil, Ease(seconds / spring));
+			float jump = (seconds - spring) / (plant - spring);
+			float arc = 4 * jump * (1 - jump);
+			var air = Blend(coil, ready, Ease(jump));
+			return air with { Travel = air.Travel + Vector2.Up * (85 * arc), Lift = air.Lift + 43 * arc };
+		}
+
+		float begin = beat.First ? plant : 0;
+		float t = (seconds - begin) / (Contact - begin);
+		var from = beat.First ? ready : start;
+		if (beat.Final)
+		{
+			// Gather over the back leg, pass the grip and drive through the
+			// planted right foot. Hold the full reach briefly before recoiling.
+			const float gather = .40f;
+			if (t < gather)
+				return Blend(from, Transfer with { RearLift = 81, Step = ready.Step, Travel = travel }, Ease(t / gather));
+			float time = seconds < Contact ? Mathf.Lerp(WindUp, Contact, (t - gather) / (1 - gather))
+				: Contact + Mathf.Max(0, seconds - Contact - .045f) * (Duration - Contact) / (Duration - Contact - .045f);
+			var thrust = Sample(Gesture.Thrust, time, default, idle);
+			float back = Ease((time - Follow) / (Duration - Follow));
+			return thrust with
+			{
+				Travel = travel * (1 - back) + Vector2.Up * (280 * back * (1 - back)),
+				Step = ready.Step * (1 - back), Lift = 155 * back * (1 - back)
+			};
+		}
+
+		float offset = (beat.Index % 5) switch { 0 => -.046f, 1 => .048f, 2 => -.013f, 3 => .068f, _ => .008f };
+		var jab = ready with { Hip = new(85, 40), Lean = .27f, Reach = new(220, -18 + 180 * offset), Spear = Level - .052f + offset };
+		if (seconds < Contact)
+			return Blend(from, jab, t * t * (1.8f - .8f * t));
+		// Draw back during the engine's damage reaction. If the target dies
+		// and no further beat arrives, recover without another attack.
+		if (seconds < FlurryReady) return Blend(jab, ready, Ease((seconds - Contact - .022f) / .15f));
+		float retreat = Ease((seconds - FlurryReady) / (Duration - FlurryReady));
+		return Blend(ready, idle, retreat) with { Lift = 160 * retreat * (1 - retreat) };
+	}
+
+	internal static SpearPose Sample(Gesture move, float seconds, SpearPose start, SpearPose idle, float advance = 1,
+		FlurryBeat beat = default)
 	{
 		if (seconds <= 0) return start;
 		if (seconds >= Duration) return idle;
 		if (move == Gesture.DiagonalCut) return Diagonal(seconds, start, idle);
+		if (move == Gesture.DashFlurry) return DashFlurry(seconds, start, idle, advance, beat);
 		(SpearPose wind, SpearPose hit, SpearPose follow) = move switch
 		{
 			// The right hand takes the load while both hands still share the shaft.
@@ -456,6 +517,7 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	internal const float Contact = .195f;
 	internal const float HeavyContact = .36f;
 	internal const float Follow = .29f;
+	internal const float FlurryReady = .44f;
 	internal const float Duration = .63f;
 	private static readonly SpearPose Guard = new(new(-17, 46), .052f, new(72, 65), -1.11f, 91,
 		Hold: 1, Yaw: -.27f, Block: 1);

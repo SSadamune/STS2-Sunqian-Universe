@@ -1,5 +1,7 @@
 #nullable enable
+using System.Linq;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Hooks;
@@ -45,6 +47,11 @@ internal static class StagePlayback
 	internal static float HeavyDelay(CharacterModel character) =>
 		character is SunqianCharacter && Enabled ? SpearPose.HeavyContact : character.AttackAnimDelay;
 
+	// One volley hits several enemies simultaneously. Re-evaluate the remaining
+	// waves before each thrust because the previous hit may have killed a target.
+	internal static int CascadeBeats(int limit, int living, int hitCount) =>
+		Mathf.Min(hitCount, Mathf.Max(1, limit - living + 1));
+
 	// A separate command can follow an exhaust, buff or projectile long after recovery.
 	// Start its motion only after the command finds a live target, just before the vanilla trigger.
 	internal static AttackCommand WithFollowUpMotion(this AttackCommand attack, CardPlay play, Gesture move)
@@ -64,6 +71,39 @@ internal static class StagePlayback
 		actor?.Entity.Player?.Character is SunqianCharacter
 			? actor.Body?.GetNodeOrNull<NLongtaoMotion>(NLongtaoMotion.LayerName)
 			: null;
+}
+
+// The hit count is final here, including modifiers. The attacker callback runs
+// once per live volley immediately before the engine reads its animation delay.
+[HarmonyPatch(typeof(Hook), nameof(Hook.ModifyAttackHitCount))]
+internal static class LongtaoFlurryPatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(ICombatState combatState, AttackCommand attackCommand, int originalHitCount, decimal __result)
+	{
+		if (attackCommand.ModelSource is not (TransparentHole or Vanilla.Peck) ||
+			attackCommand.Attacker?.Player?.Character is not SunqianCharacter ||
+			!StagePlayback.Enabled || __result <= 0) return;
+
+		int index = 0;
+		int count = (int)decimal.Ceiling(__result);
+		bool cascade = attackCommand.ModelSource is TransparentHole;
+		attackCommand.WithAttackerFx(() =>
+		{
+			var room = NCombatRoom.Instance;
+			if (StagePlayback.Enabled && StagePlayback.Motion(room?.GetCreatureNode(attackCommand.Attacker)) is { } motion)
+			{
+				int beats = cascade ? StagePlayback.CascadeBeats(originalHitCount,
+					combatState.HittableEnemies.Count(c => c.IsAlive), count) : count;
+				var beat = new FlurryBeat(index++, beats);
+				var target = attackCommand.CardPlay?.Target;
+				motion.PlayFlurry(beat, attackCommand.Attacker, (cascade ? Motif.Spear : Motif.Star).Tint(),
+					target == null ? null : room?.GetCreatureNode(target)?.VfxSpawnPosition);
+				attackCommand.WithAttackerAnim("Attack", beat.Delay);
+			}
+			return null;
+		});
+	}
 }
 
 [HarmonyPatch(typeof(NCreature), nameof(NCreature._Ready))]
@@ -142,7 +182,10 @@ internal static class StageCardPlayPatch
 				ThunderOnStillLake => new Color("74beff"),
 				_ => mark.Tint()
 			};
-			motion.Play(SpearPose.For(card), light, quickOrder: SpearPose.QuickOrder(card));
+			var move = SpearPose.For(card);
+			// A zero-energy play can have no attacks at all.
+			if (move == Gesture.DashFlurry) return;
+			motion.Play(move, light, quickOrder: SpearPose.QuickOrder(card));
 			if (card is ThunderOnStillLake) motion.Thunder();
 			if (card is MusouAttack) motion.Charge(MusouAttack.ResolutionDelaySeconds, releaseOnAttack: false);
 			if (card is TableFlip) motion.Charge(3, releaseOnAttack: true);

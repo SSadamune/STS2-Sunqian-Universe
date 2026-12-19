@@ -75,6 +75,8 @@ internal static class StageImpactPatch
 		var motion = StagePlayback.Motion(actor);
 		if (cardSource is MusouAttack)
 			motion?.ContactOnImpact(Gesture.Sweep);
+		else if (cardSource is TransparentHole)
+			motion?.ContactOnImpact(Gesture.DashFlurry);
 		else if (cardSource is ThunderOnStillLake or TableFlip or LoyaltyOverKin || bloodArcs)
 			motion?.ContactOnImpact(Gesture.Slam);
 		if (!owned || !StagePlayback.Effects || results.TotalDamage <= 0 ||

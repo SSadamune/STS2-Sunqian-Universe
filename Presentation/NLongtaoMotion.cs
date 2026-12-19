@@ -1,5 +1,6 @@
 #nullable enable
 using Godot;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models;
 
 namespace Squ.Presentation;
@@ -18,6 +19,9 @@ internal partial class NLongtaoMotion : Node2D
 	private int _thunderHit;
 	private Color _original;
 	private Gesture _move;
+	private FlurryBeat _beat;
+	private Creature? _flurryAttacker;
+	private SpearPose? _lastJab;
 	private Color _light;
 	private SpearPose _pose, _start;
 	private float _time, _elapsed = SpearPose.Duration;
@@ -64,6 +68,8 @@ internal partial class NLongtaoMotion : Node2D
 
 	internal void Play(Gesture move, Color light, bool quickOrder = false)
 	{
+		_flurryAttacker = null;
+		_lastJab = null;
 		_charge = _chainAt = _grace = 0;
 		_thunderHit = 0;
 		_strikeRate = move is Gesture.Slam or Gesture.Flourish || move == Gesture.Volley && !quickOrder && !_pose.CanRepeatOrder
@@ -75,13 +81,27 @@ internal partial class NLongtaoMotion : Node2D
 		_light = light;
 	}
 
-	internal void Aim(Vector2 target)
+	internal void PlayFlurry(FlurryBeat beat, Creature attacker, Color light, Vector2? target)
 	{
-		if (_move != Gesture.Dash) return;
+		float advance = _advance;
+		SpearPose? previous = !beat.First && _move == Gesture.DashFlurry ? Sample(SpearPose.Contact) : null;
+		Play(Gesture.DashFlurry, light);
+		_lastJab = previous;
+		_flurryAttacker = attacker;
+		_beat = beat;
+		_strikeRate = SpearPose.Contact / beat.Delay;
+		if (beat.First) Aim(target);
+		else _advance = advance;
+	}
+
+	internal void Aim(Vector2? target)
+	{
+		if (_move is not (Gesture.Dash or Gesture.DashFlurry)) return;
 		// Keep the head to the left of the card shown at the centre during auto-play.
 		float leftEdge = GetViewportRect().GetCenter().X - 157;
 		float room = (_sprite.GetGlobalTransformWithCanvas().AffineInverse() * new Vector2(leftEdge, 0)).X;
-		_advance = SpearPose.DashScale(_sprite.ToLocal(target).X, room);
+		float distance = target.HasValue ? _sprite.ToLocal(target.Value).X : 1020 + 544;
+		_advance = SpearPose.DashScale(distance, room);
 	}
 
 	internal void Thunder()
@@ -204,6 +224,10 @@ internal partial class NLongtaoMotion : Node2D
 		// Projectiles keep their flight time in fast mode. Accelerate the
 		// salute, then keep pointing through the impact and short follow-ups.
 		_elapsed += _move == Gesture.Volley ? step / speed : step;
+		// Death effects and reactions can outlast the normal damage wait.
+		// AttackCommand clears IsAttacking even if no next target survives.
+		if (_flurryAttacker is { IsAttacking: true } && !_beat.Final)
+			_elapsed = Mathf.Min(_elapsed, SpearPose.FlurryReady);
 		// One damage command can wait for a separate hit reaction on each enemy.
 		// Hold at the end of the sweep briefly rather than rewinding on hit two.
 		if (_thunderHit == 2 && _elapsed > SpearPose.Follow && _grace < .18f)
@@ -219,7 +243,7 @@ internal partial class NLongtaoMotion : Node2D
 	}
 
 	private SpearPose Sample(float time) =>
-		SpearPose.Sample(_move, time, _start, SpearPose.Idle(_time), _advance);
+		SpearPose.Sample(_move, time, _start, SpearPose.Idle(_time), _advance, _beat);
 
 	private void Apply(SpearPose p)
 	{
@@ -230,7 +254,8 @@ internal partial class NLongtaoMotion : Node2D
 		var body = new SoldierPose(p);
 		_stage!.Update(body, p, _time);
 		_castingHand = SoldierStage.Project(body.RightHand);
-		_foot = SoldierStage.Project((_move == Gesture.Thrust ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
+		bool rightFoot = _move == Gesture.Thrust || _move == Gesture.DashFlurry && _beat.Final;
+		_foot = SoldierStage.Project((rightFoot ? body.RightAnkle : body.LeftAnkle) - Vector3.Up * 39);
 		_face = SoldierStage.Project(body.Head + body.Skull * new Vector3(0, -85, 141));
 		_frontLight.Visible = StagePlayback.Effects && _elapsed < SpearPose.Duration &&
 			(p.Palm > 0 || _move is Gesture.Slam or Gesture.Sweep or Gesture.Volley or Gesture.Brace or Gesture.Recoil or Gesture.Flourish);
@@ -247,6 +272,11 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		if (_move == Gesture.Dash && _elapsed < SpearPose.Duration)
 			DrawWake();
+		if (_move == Gesture.DashFlurry)
+		{
+			DrawFlurry();
+			return;
+		}
 		if (_move == Gesture.DiagonalCut)
 		{
 			DrawFootfall();
@@ -307,6 +337,62 @@ internal partial class NLongtaoMotion : Node2D
 		}
 		_ink.Spark(tip, 87 * alpha, new(_light, alpha), _elapsed * 4);
 		_ink.Spark(tip, 55 * alpha, new(Colors.White, alpha), _elapsed * 4 + .8f);
+	}
+
+	private void DrawJabEcho(SpearPose jab, float opacity)
+	{
+		if (opacity <= 0) return;
+		var offset = jab.Travel - _pose.Travel;
+		var body = new SoldierPose(jab);
+		var tip = SoldierStage.Project(body.Shaft(SpearPose.Blade)) + offset;
+		var grip = SoldierStage.Project(body.Grip) + offset;
+		_stage!.DrawSpearEcho(this, body, offset, new(_light.Lerp(Colors.White, .45f), opacity));
+		_ink.Taper(grip, tip, 13, new(_light, opacity * .6f), .71f);
+		_ink.Taper(grip.Lerp(tip, .62f), tip, 29, new(_light, opacity * .5f), .38f);
+	}
+
+	private void DrawFlurry()
+	{
+		if (_elapsed >= SpearPose.Duration) return;
+		if (_beat.First || _elapsed > SpearPose.Follow) DrawWake();
+		if (_beat.Final) DrawFootfall();
+		float age = _elapsed - SpearPose.Contact;
+		// Preserve the contact silhouette across the damage wait and the next
+		// wind-up. Cross-fade only once the next point has reached its target.
+		if (_lastJab is { } previous && age < .09f)
+			DrawJabEcho(previous, .55f * (1 - Mathf.SmoothStep(0, .09f, age)));
+		if (!_beat.Final && age > 0)
+			DrawJabEcho(Sample(SpearPose.Contact), .55f * Mathf.SmoothStep(.012f, .06f, age)
+				* (1 - Mathf.SmoothStep(SpearPose.FlurryReady, .54f, _elapsed)));
+		float strength = Mathf.SmoothStep(_beat.First ? -.066f : -.11f, 0, age)
+			* (1 - Mathf.SmoothStep(0, _beat.Final ? .15f : .115f, age));
+		if (strength <= 0) return;
+
+		// Fan the echoes slightly above and below the actual path so they
+		// stay visible even when the thrust is nearly horizontal.
+		var point = _pose.Tip;
+		var axis = (point - _pose.Shaft(340)).Normalized();
+		for (int i = 3; i >= 1; i--)
+		{
+			var echo = Sample(_elapsed - .021f * i);
+			var offset = echo.Travel - _pose.Travel;
+			var trail = echo.Tip + offset;
+			float fade = strength * (4 - i) * .21f * Mathf.SmoothStep(0, 85, trail.DistanceTo(point));
+			var tip = trail + axis.Orthogonal() * ((i + _beat.Index) % 2 == 0 ? 26 + 6 * i : -26 - 6 * i);
+			var stem = echo.Shaft(-95) + offset;
+			_ink.Taper(stem, tip, 11, new(_light, fade));
+			_ink.Taper(stem.Lerp(tip, .73f), tip, 27, new(_light, fade), .38f);
+			_ink.Taper(stem.Lerp(tip, .68f), tip, 5, new(Colors.FloralWhite, fade));
+		}
+		float force = _beat.Final ? 1.7f : 1;
+		var end = point + axis * (108 * strength * force);
+		_ink.Taper(point - axis * 540, end, 25 * force, new(_light, strength * .82f), .74f);
+		_ink.Taper(point - axis * 345, end, 7 * force, new(Colors.White, strength), .71f);
+		_ink.Spark(point, 72 * force * strength, new(Colors.FloralWhite, strength), axis.Angle() + .38f);
+		if (!_beat.Final || age <= 0) return;
+		float wave = Mathf.Sqrt(age / .15f);
+		_ink.Arc(point + axis * (95 * wave), 48 + 137 * wave, axis.Angle() - .94f, 1.88f,
+			20 * strength, new(_light, strength));
 	}
 
 	private void DrawDiagonalCut()
@@ -553,6 +639,7 @@ internal partial class NLongtaoMotion : Node2D
 	{
 		if (!_showing) return;
 		_showing = Visible = false;
+		_flurryAttacker = null;
 		_charge = _chainAt = 0;
 		_thunderHit = 0;
 		_elapsed = SpearPose.Duration;
