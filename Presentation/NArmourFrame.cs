@@ -6,10 +6,10 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 
 namespace Squ.Presentation;
 
-/// <summary>The static finish and moving foil use the same bevels in card-local units.</summary>
+/// <summary>The static finish and moving foil share the outer silhouette in card-local units.</summary>
 internal partial class NArmourFrame : Node2D
 {
-	internal static int Shape(CardModel card) => card switch
+	private static int Shape(CardModel card) => card switch
 	{
 		{ Rarity: CardRarity.Ancient } => 0,
 		{ Type: CardType.Attack } => 1,
@@ -17,7 +17,7 @@ internal partial class NArmourFrame : Node2D
 		_ => 0,
 	};
 
-	internal const string Relief = """
+	internal const string Stock = """
 		float ridge(float d, float width) {
 			return 1.0 - smoothstep(0.0, width, abs(d));
 		}
@@ -45,6 +45,9 @@ internal partial class NArmourFrame : Node2D
 			float foot = min(117.-x, min(210.-y-.19*x, y-174.));
 			return max(max(max(edge,fin),max(crest,foot)),max(shoulder(x,y),heel(x,y)));
 		}
+		""";
+
+	private const string Relief = Stock + """
 		float sill(float x, float form) {
 			if (form==1.) return 15. - .332*x;
 			return 10. - max(0.,x-106.);
@@ -209,7 +212,7 @@ internal partial class NArmourFrame : Node2D
 			pos = VERTEX-vec2(150.,211.);
 			shade = COLOR;
 		}
-		""" + Relief + """
+		""" + Stock + """
 		void fragment() {
 			COLOR = vec4(shade.rgb, shade.a*smoothstep(-2.,2.,stock(pos)));
 		}

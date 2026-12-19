@@ -53,8 +53,9 @@ internal static class ScriptRecordCardHighlight
 	{
 		if (card?.Model is not ScriptRecordCardTemplate record || !card.IsNodeReady()) return;
 		var frame = card.GetNode<TextureRect>("%Frame");
-		frame.Material = record.IsMutable && record.ShouldGlowGold
-			? ScriptRecordCardInk.Foil(StagePlayback.Effects) : null;
+		bool active = record.IsMutable && record.ShouldGlowGold;
+		frame.Material = active ? ScriptRecordCardInk.SilverPaper : null;
+		NCardInlay.Find(card)?.SetScriptFoil(frame, active ? ScriptRecordCardInk.Foil(StagePlayback.Effects) : null);
 		SetGlow(frame, IsSelectionHighlighted(card));
 	}
 
@@ -158,6 +159,20 @@ internal static class ScriptRecordCardInk
 	private static Shader? _foil;
 	private static ShaderMaterial? _print;
 	private static ShaderMaterial? _caption;
+	private static ShaderMaterial? _silverPaper;
+
+	// Neutral stock keeps the kraft colour from turning the blue reflections green.
+	internal static ShaderMaterial SilverPaper => _silverPaper ??= new ShaderMaterial
+	{
+		Shader = new Shader { Code = """
+			shader_type canvas_item;
+			render_mode unshaded;
+			void fragment() {
+				float value = dot(COLOR.rgb, vec3(.3, .5, .2));
+				COLOR.rgb = vec3(value + .09);
+			}
+			""" },
+	};
 
 	internal static ShaderMaterial Print => _print ??= MakePrint(false);
 	internal static ShaderMaterial Caption => _caption ??= MakePrint(true);
@@ -218,12 +233,14 @@ internal static class ScriptRecordCardInk
 		return material;
 	}
 
-	// Replace the paper's hue, retaining the fibres, printed rules and torn alpha.
-	// Only the light moves. The fine matte grain stays fixed to the sheet.
+	// The frame supplies only the torn silhouette. Its translucent interior
+	// must not punch a second window through the reflection.
 	private const string FoilShader = """
 		shader_type canvas_item;
 		render_mode unshaded;
 		uniform bool moving;
+		varying vec4 tint;
+		void vertex() { tint = COLOR; }
 
 		float grain(vec2 p) {
 			vec3 v = fract(p.xyx * vec3(.1031, .1030, .0973));
@@ -235,24 +252,23 @@ internal static class ScriptRecordCardInk
 			vec2 p = (UV - .5) * vec2(300.0, 422.0);
 			float t = moving ? TIME * (TAU / 6.0) : 0.0;
 			float grit = grain(floor(p * .8)) - .5;
-			float fibres = dot(COLOR.rgb, vec3(.3, .5, .2)) - .80;
-			float edge = 1.0 - smoothstep(12., 53., min(143. - abs(p.x), 201. - abs(p.y)));
+			float inset = min(150. - abs(p.x), 211. - abs(p.y));
+			float silhouette = mix(texture(TEXTURE, UV).a, 1., smoothstep(21., 28., inset));
+			float edge = 1.0 - smoothstep(15., 57., inset);
 
 			// Broad interference colours and a softer, crossing wave of reflected light.
 			float slant = dot(p, vec2(.017, .012));
 			float bend = .81 * sin(p.y * .018 - t) + .43 * cos(p.x * .024 + t);
-			float phase = slant + bend - t + .21 * grit + .48 * fibres;
+			float phase = slant + bend - t + .21 * grit;
 			vec3 prism = cos(phase + vec3(.25, 2.35, 4.10));
 			float ripple = cos(slant * 1.55 - bend * .6 - 2.0 * t);
 			float sweep = smoothstep(.32, 1., ripple + .07 * grit);
 			float dust = smoothstep(.43, .50, grit) * sweep;
 
-			vec3 pearl = vec3(.866, .845, .851) + .103 * prism;
-			vec3 satin = vec3(.68, .69, .795) + vec3(.265, .226, .225) * prism;
-			vec3 coat = mix(pearl, satin, edge);
-			coat += fibres * .82 + grit * (.082 + .041 * edge);
-			coat += (.067 + .063 * edge) * sweep + .12 * dust;
-			COLOR.rgb = coat;
+			vec3 coat = vec3(.57, .57, .66) + .42 * prism;
+			coat += .23 * grit + .24 * sweep + .29 * dust;
+			float strength = .24 + .34 * edge + .085 * sweep + .13 * dust;
+			COLOR = vec4(coat, strength * silhouette) * tint;
 		}
 		""";
 }

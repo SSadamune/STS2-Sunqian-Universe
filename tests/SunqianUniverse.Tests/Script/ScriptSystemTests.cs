@@ -660,9 +660,18 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             var idle = Assert.Single(pile.Cards, card => !card.ShouldGlowGold);
             var grid = screen.GetNode<NCardGrid>("%CardGrid");
             void Click(CardModel card) => grid.EmitSignal(NCardGrid.SignalName.HolderPressed, grid.GetCardHolder(card)!);
-            var coated = grid.GetCardNode(active)!.GetNode<TextureRect>("%Frame");
-            var plain = grid.GetCardNode(idle)!.GetNode<TextureRect>("%Frame");
-            var foil = Assert.IsType<ShaderMaterial>(coated.Material);
+            var activeNode = grid.GetCardNode(active)!;
+            var idleNode = grid.GetCardNode(idle)!;
+            var coated = activeNode.GetNode<TextureRect>("%Frame");
+            var plain = idleNode.GetNode<TextureRect>("%Frame");
+            var overlay = activeNode.Body.GetNode<TextureRect>("SquInlay/ScriptFoil");
+            Assert.Same(ScriptRecordCardInk.SilverPaper, coated.Material);
+            Assert.True(overlay.IsVisibleInTree());
+            Assert.Equal(coated.GetGlobalRect(), overlay.GetGlobalRect());
+            Assert.Same(coated.Texture, overlay.Texture);
+            Assert.Equal(Control.MouseFilterEnum.Ignore, overlay.MouseFilter);
+            Assert.False(idleNode.Body.GetNodeOrNull<TextureRect>("SquInlay/ScriptFoil")?.Visible == true);
+            var foil = Assert.IsType<ShaderMaterial>(overlay.Material);
             Assert.Same(ScriptRecordCardInk.Foil(false), foil);
             Assert.False(foil.GetShaderParameter("moving").AsBool());
             Assert.True(ScriptRecordCardInk.Foil(true).GetShaderParameter("moving").AsBool());
@@ -680,11 +689,13 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             Assert.True(Glowing(coated));
             grid.GetCardNode(active)!.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             Assert.True(Glowing(coated));
-            Assert.Same(foil, coated.Material);
+            Assert.Same(foil, overlay.Material);
+            Assert.True(overlay.IsVisibleInTree());
 
             Click(active);
             Assert.False(Glowing(coated));
-            Assert.Same(foil, coated.Material);
+            Assert.Same(foil, overlay.Material);
+            Assert.True(overlay.IsVisibleInTree());
         }
         finally
         {

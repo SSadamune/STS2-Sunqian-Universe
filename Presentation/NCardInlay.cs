@@ -19,6 +19,7 @@ internal partial class NCardInlay : Node2D
 	private Color? _originalHighlight;
 	private NArmourFrame? _frame;
 	private NCardFoil? _foil;
+	private TextureRect? _scriptFoil;
 	private NCard _owner = null!;
 
 	internal static void RefreshFoils(SceneTree tree)
@@ -36,8 +37,34 @@ internal partial class NCardInlay : Node2D
 		SetHandGlow(false);
 		_highlighted = false;
 		_foil?.Reset();
+		_scriptFoil?.Hide();
 		_frame?.Clear();
 		Hide();
+	}
+
+	// Draw after the complete face, without replacing the portrait's own material.
+	internal void SetScriptFoil(TextureRect frame, ShaderMaterial? material)
+	{
+		if (material == null)
+		{
+			_scriptFoil?.Hide();
+			return;
+		}
+		if (_scriptFoil == null)
+		{
+			_scriptFoil = new TextureRect
+			{
+				Name = "ScriptFoil",
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				MouseFilter = Control.MouseFilterEnum.Ignore,
+			};
+			AddChild(_scriptFoil);
+		}
+		_scriptFoil.Texture = frame.Texture;
+		_scriptFoil.Position = frame.Position;
+		_scriptFoil.Size = frame.Size;
+		_scriptFoil.Material = material;
+		_scriptFoil.Show();
 	}
 
 	private void SetHandGlow(bool inHand)
@@ -85,6 +112,7 @@ internal partial class NCardInlay : Node2D
 			ScriptRecordCardHighlight.Refresh(card);
 			return;
 		}
+		layer._scriptFoil?.Hide();
 		bool border = model.Rarity != CardRarity.Ancient;
 		if (border)
 			(layer._frame ??= new NArmourFrame()).Bind(card, model);
@@ -93,7 +121,7 @@ internal partial class NCardInlay : Node2D
 		layer.Show();
 		if (layer._foil == null && StagePlayback.Effects)
 		{
-			layer._foil = new NCardFoil { ShowBehindParent = true };
+			layer._foil = new NCardFoil();
 			layer.AddChild(layer._foil);
 		}
 		layer.SetHandGlow(card.DisplayingPile == PileType.Hand);

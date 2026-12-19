@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using Squ.Cards;
 using Squ.Patches;
+using Squ.Presentation;
 using Squ.Powers;
 using Squ.Script;
 using TestTheSpire;
@@ -176,7 +177,12 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.Equal(ScriptRecordCardFrame.TitleBandCenterY, title.Position.Y + title.Size.Y * 0.5f);
             Assert.False(node.GetNode<TextureRect>("%TitleBanner").Visible);
             Assert.False(node.GetNode<TextureRect>("%PortraitBorder").Visible);
+            var inlay = Assert.IsType<NCardInlay>(NCardInlay.Find(node));
+            inlay.SetScriptFoil(frame, ScriptRecordCardInk.Foil(true));
+            var overlay = inlay.GetNode<TextureRect>("ScriptFoil");
+            Assert.True(overlay.IsVisibleInTree());
             node.Model = await AddToHand<SunqianScript>();
+            Assert.False(overlay.IsVisibleInTree());
             Assert.NotEqual(ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Assert.Equal(originalPlaqueScale, plaque.Scale);
             Assert.Equal(originalPlaqueColor, plaque.SelfModulate);
@@ -227,12 +233,10 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
         {
             var background = new ColorRect { Color = new Color("182329"), Size = new Vector2(1920, 1080), MouseFilter = Control.MouseFilterEnum.Ignore };
             layer.AddChild(background);
-            var form = await AddToHand<GuanDiForm>();
-            var grunt = await AddToHand<GruntScript>();
-            var bowang = await AddToHand<BowangParadoxScript>();
-            var neutral = await AddToHand<NeutralAmbushScript>();
-            CardModel[] models = [neutral, neutral.CreateScriptRecordPreviews().First(),
-                form.CreateScriptRecordPreviews().First()];
+            var source = await AddToHand<HeadsmanScript>();
+            await Play(source, EnemyAt(0));
+            var active = ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards.OfType<HeadsmanScriptRecord>().Single();
+            CardModel[] models = [source.CreateScriptRecordPreview(), active, source];
             for (int index = 0; index < models.Length; index++)
             {
                 var preview = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
@@ -241,6 +245,20 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
                 preview.Position = new Vector2(350 + index * 600, 530);
                 preview.Scale = new Vector2(1.5f, 1.5f);
                 preview.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+                var inlay = NCardInlay.Find(preview)!;
+                // The test runner disables gameplay animation. Sample the moving
+                // material and a mid-sweep normal card for the opt-in screenshot.
+                if (models[index] == active)
+                    inlay.GetNode<TextureRect>("ScriptFoil").Material = ScriptRecordCardInk.Foil(true);
+                if (index == 2)
+                {
+                    var foil = new NCardFoil();
+                    inlay.AddChild(foil);
+                    foil.Bind(source, PileType.Hand, CardMotif.For(source), new HandLight(HandSignal.Normal, 0));
+                    foil.Focus(true);
+                    foil.Show();
+                    ((ShaderMaterial)foil.Material).SetShaderParameter("sweep", .48f);
+                }
             }
             await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
