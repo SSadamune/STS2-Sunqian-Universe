@@ -26,7 +26,8 @@ public sealed class HeadsmanScript : ScriptCardTemplate<HeadsmanScriptRecord>
 	protected override bool UsesRowKeywordTemplate => false;
 
 	public const int BaseVigor = 3;
-	public const int UpgradedVigor = 4;
+	public const int VigorPerUpgrade = 2;
+	public const int UpgradedVigor = BaseVigor + VigorPerUpgrade;
 
 	public const int VulnerableAmount = 2;
 
@@ -82,7 +83,7 @@ public sealed class HeadsmanScript : ScriptCardTemplate<HeadsmanScriptRecord>
 
 	protected override void OnUpgrade()
 	{
-		DynamicVars[nameof(VigorPower)].UpgradeValueBy(UpgradedVigor - BaseVigor);
+		DynamicVars[nameof(VigorPower)].UpgradeValueBy(VigorPerUpgrade);
 		DynamicVars[nameof(VulnerablePower)].UpgradeValueBy(UpgradedVulnerableAmount - VulnerableAmount);
 	}
 }
