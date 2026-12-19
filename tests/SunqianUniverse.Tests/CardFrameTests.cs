@@ -111,11 +111,27 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Assert.False(overlay.Visible);
             Display(Combat.CreateCard<SunqianUniverse>(Player));
             var banner = node.GetNode<Control>("%AncientBanner");
+            var fullArt = node.GetNode<TextureRect>("%AncientPortrait");
+            var art = (fullArt.Texture, fullArt.GetRect(), fullArt.Material);
+            var rules = node.GetNode<Control>("%DescriptionLabel");
+            var native = (title.GetRect(), title.Rotation, icon.Position, rules.GetRect(), rules.Scale);
             Assert.Equal(1, banner.SelfModulate.A);
             binding.Write(CardFrameStyle.Refraction);
             Assert.Equal(0, banner.SelfModulate.A);
+            Assert.Null(overlay.TypeIcon);
+            Assert.True(icon.Position.X < 0 && icon.Position.Y < 0);
+            Assert.Equal(0f, icon.SelfModulate.A);
+            binding.Write(CardFrameStyle.Ink);
+            Assert.True(icon.Position.X < 0 && icon.Position.Y < 0);
+            Assert.Same(NArmourFrame.InkCup, icon.Texture);
+            Assert.Equal(1f, icon.SelfModulate.A);
+            Assert.Equal(-3.3f, title.RotationDegrees, 3);
+            Assert.Equal(art, (fullArt.Texture, fullArt.GetRect(), fullArt.Material));
+            Assert.True(node.GetNode<AnimatedSprite2D>("%AncientBanner/Fire").IsVisibleInTree());
             binding.Write(CardFrameStyle.Default);
             Assert.Equal(1, banner.SelfModulate.A);
+            Assert.Same(node.Model!.EnergyIcon, icon.Texture);
+            Assert.Equal(native, (title.GetRect(), title.Rotation, icon.Position, rules.GetRect(), rules.Scale));
             Display(Combat.CreateCard<SunqianScriptRecord>(Player));
             Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Display(Combat.CreateCard<StrikeIronclad>(Player));
@@ -333,7 +349,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task New_layouts_cover_four_rarities_and_restore_live_controls()
+    public async Task New_layouts_cover_five_rarities_and_restore_live_controls()
     {
         var binding = SquSettingsPage.CardFrameBinding;
         var previous = binding.Read();
@@ -366,6 +382,9 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             var originalText = rules.Text;
             var faces = new HashSet<Texture2D>();
             var positions = new HashSet<Vector2>();
+            Assert.Equal(3, new[] { "攻击", "技能", "能力" }.Select(NArmourFrame.InkSeal).OfType<Texture2D>().Distinct().Count());
+            Assert.Same(NArmourFrame.InkSeal("攻击"), NArmourFrame.InkSeal("攻擊"));
+            Assert.Null(NArmourFrame.InkSeal("Power"));
             var foil = new NCardFoil();
             node.AddChild(foil);
             var material = (ShaderMaterial)foil.Material;
@@ -387,22 +406,46 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                     Assert.Equal(style == CardFrameStyle.Ink ? i + 1f : 0f, material.GetShaderParameter("ink_rank").AsSingle());
                     if (style == CardFrameStyle.Ink)
                     {
-                        Assert.Same(item.EnergyIcon, energy.Texture);
+                        Assert.Same(NArmourFrame.InkCup, energy.Texture);
+                        Assert.NotSame(item.EnergyIcon, energy.Texture);
                         Assert.Equal(-3.3f, title.RotationDegrees, 3);
                         Assert.Equal(title.Size * .5f, title.PivotOffset);
                     }
                     else Assert.Equal(originalRotation, title.Rotation);
                     Assert.True(faces.Add(shadow.Texture));
                     Assert.NotNull(node.GetNode<Control>("%Portrait").Material);
+                    if (style != CardFrameStyle.Astrolabe)
+                        Assert.True(rules.Size.Y * rules.Scale.Y >= 140);
                 }
                 var path = System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW");
                 if (!string.IsNullOrEmpty(path) && DisplayServer.GetName() != "headless")
                     await Capture(sample, System.IO.Path.ChangeExtension(path, style + ".png"));
-                Display(Combat.CreateCard<LinkToHeaven>(Player));
+                var link = Combat.CreateCard<LinkToHeaven>(Player);
+                Display(link);
                 Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree());
-                Assert.Same(originalFont, title.GetThemeFont("font"));
-                Assert.Equal(originalRotation, title.Rotation);
-                Assert.Equal(originalPivot, title.PivotOffset);
+                if (style == CardFrameStyle.Astrolabe)
+                {
+                    Assert.Same(originalFont, title.GetThemeFont("font"));
+                    Assert.Equal(originalRotation, title.Rotation);
+                    Assert.Equal(originalPivot, title.PivotOffset);
+                }
+                else
+                {
+                    Assert.True(title.Position.Y < -140);
+                    Assert.True(rules.Size.Y * rules.Scale.Y >= 135);
+                    Assert.Equal(style == CardFrameStyle.Ink ? -3.3f : 0f, title.RotationDegrees, 3);
+                    Assert.Same(style == CardFrameStyle.Ink ? NArmourFrame.InkCup : link.EnergyIcon, energy.Texture);
+                    Assert.Equal(style == CardFrameStyle.Ink ? 1f : 0f, energy.SelfModulate.A);
+                    if (!string.IsNullOrEmpty(path) && DisplayServer.GetName() != "headless")
+                    {
+                        CardModel[] fullArt = [Combat.CreateCard<SunqianUniverse>(Player), link,
+                            Upgrade(Combat.CreateCard<SunqianUniverse>(Player)), Upgrade(Combat.CreateCard<LinkToHeaven>(Player))];
+                        await Capture([..fullArt, ..fullArt], System.IO.Path.ChangeExtension(path, style + ".Ancient.png"));
+                        CardModel[] longText = [Combat.CreateCard<Blitzkrieg>(Player), Combat.CreateCard<GoldenUprising>(Player),
+                            Combat.CreateCard<WhyDoubtWei>(Player), Upgrade(Combat.CreateCard<LinkToHeaven>(Player))];
+                        await Capture([..longText, ..longText], System.IO.Path.ChangeExtension(path, style + ".Rules.png"));
+                    }
+                }
                 Display(sample[1]);
                 Display(Combat.CreateCard<SunqianScriptRecord>(Player));
                 Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, shadow.Texture.ResourcePath);
@@ -459,7 +502,15 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             for (int i = 0; i < 4; ++i)
                 await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Assert.Equal(Error.Ok, NGame.Instance.GetViewport().GetTexture().GetImage().SavePng(path));
-            if (NCardInlay.Style == CardFrameStyle.Ink && System.Environment.GetEnvironmentVariable("SUNQIAN_INK_CLIP") == "1")
+            if (path.EndsWith(".Rules.png"))
+                foreach (var card in layer.GetChildren().OfType<NCard>().Take(4))
+                {
+                    var text = card.GetNode<RichTextLabel>("%DescriptionLabel");
+                    GD.Print($"Rules {NCardInlay.Style} {card.Model!.Id} font={text.GetThemeFontSize("normal_font_size") * text.Scale.Y:F2} height={text.GetContentHeight()}/{text.Size.Y:F1}");
+                    Assert.True(text.GetContentHeight() <= text.Size.Y);
+                }
+            if (NCardInlay.Style == CardFrameStyle.Ink && path.EndsWith(".Ink.png") &&
+                System.Environment.GetEnvironmentVariable("SUNQIAN_INK_CLIP") == "1")
             {
                 // The runner normally suppresses animations. Use the same material as the game.
                 foreach (var card in layer.GetChildren().OfType<NCard>().Take(4))

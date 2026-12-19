@@ -56,6 +56,7 @@ internal sealed class CardFaceLayout
 	}
 
 	private readonly CardFrameStyle _style;
+	private readonly bool _ancient;
 	private readonly Font? _originalFont;
 	private readonly Vector2 _titlePivot;
 	private readonly float _titleRotation;
@@ -70,9 +71,10 @@ internal sealed class CardFaceLayout
 	private readonly ShaderMaterial _mask;
 	private string? _caption;
 
-	internal CardFaceLayout(NCard card, CardFrameStyle style)
+	internal CardFaceLayout(NCard card, CardFrameStyle style, bool ancient)
 	{
 		_style = style;
+		_ancient = ancient;
 		_mask = style == CardFrameStyle.Refraction ? GlassMask : PaperMask;
 		var title = card.GetNode<MegaLabel>("%TitleLabel");
 		_title = new(title);
@@ -99,16 +101,20 @@ internal sealed class CardFaceLayout
 		title.AddThemeConstantOverride("outline_size", 0);
 		_cost.AddThemeConstantOverride("outline_size", style == CardFrameStyle.Ink ? 8 : 1);
 		_energyColor = _energy.Node.SelfModulate;
-		// Ink uses the card pool's own cup. Other templates draw the vessel on the frame.
+		// Ink supplies its cup on the live energy node. Other layouts draw it on the frame.
 		_type.SelfModulate = Colors.Transparent;
 		if (style != CardFrameStyle.Ink) _energy.Node.SelfModulate = Colors.Transparent;
 		switch (style)
 		{
 			case CardFrameStyle.Refraction:
-				Place(248, 235, 292, 424, 241, .88f, 297, 454, .77f);
+				// Move cost and type above the illustration to free the lower row of faces.
+				if (ancient) Place(34, 174, 327, 491, 266, .94f, 41, 36, .73f);
+				else Place(235, 235, 272, 444, 252, .96f, 297, 464, .74f);
 				break;
 			case CardFrameStyle.Ink:
-				Place(260, 173, 299, 430, 256, .90f, 40, 265, .78f);
+				// The last lines may extend over the shaded hills.
+				if (ancient) Place(34, 173, 327, 491, 266, .94f, 41, 38, .73f);
+				else Place(260, 173, 295, 478, 266, .98f, 40, 265, .78f);
 				// Match the slant of inkTitle in violet-frames.cjs without skewing glyphs.
 				title.PivotOffset = title.Size * .5f;
 				title.RotationDegrees = -3.3f;
@@ -139,10 +145,13 @@ internal sealed class CardFaceLayout
 
 	internal bool Refresh(TextureRect portrait)
 	{
-		// Reload resets the portrait material even if the frame and rarity did not change.
-		portrait.Scale = Vector2.One * 1.2f;
-		portrait.Position = new Vector2(-125, -192);
-		portrait.Material ??= _mask;
+		// Full-art cards use a separate AncientPortrait and the game's own mask.
+		if (!_ancient)
+		{
+			portrait.Scale = Vector2.One * 1.2f;
+			portrait.Position = new Vector2(-125, -192);
+			portrait.Material ??= _mask;
+		}
 		if (_caption == _type.Text) return false;
 		_caption = _type.Text;
 		return true;
@@ -176,27 +185,25 @@ internal sealed class CardFaceLayout
 	internal void DrawType(CanvasItem canvas, Color tint)
 	{
 		if (string.IsNullOrEmpty(_caption)) return;
-		var hanSeal = _style == CardFrameStyle.Ink && IsHanPair(_caption);
-		var font = hanSeal && Song != null ? Song : _type.GetThemeFont("font");
+		var font = _type.GetThemeFont("font");
 		void Draw(string text, float x, float y, int size, float width, Color color)
 		{
 			while (size > 7 && font.GetStringSize(text, fontSize: size).X > width) --size;
 			var start = Point(x, y) + new Vector2(-width * .5f, (font.GetAscent(size) - font.GetDescent(size)) * .5f);
-			canvas.DrawString(font, start, text, HorizontalAlignment.Center, width, size, color,
-				oversampling: hanSeal ? 2f : 0f);
+			canvas.DrawString(font, start, text, HorizontalAlignment.Center, width, size, color);
 		}
 		if (_style == CardFrameStyle.Ink)
 		{
-			if (hanSeal)
+			float x = _ancient ? 318.5f : 309.5f, y = _ancient ? 34 : 252;
+			if (NArmourFrame.InkSeal(_caption) is { } seal)
 			{
-				// 技能 and 能力 already use the same characters in both scripts.
-				var seal = _caption == "攻击" ? "攻擊" : _caption;
-				Draw(seal[..1], 309, 243, 14, 26, Colors.White);
-				Draw(seal[1..], 309, 260, 14, 26, Colors.White);
+				var topLeft = Point(x - 14, y - 19.5f);
+				canvas.DrawTextureRect(seal, new Rect2(topLeft, Point(x + 14, y + 19.5f) - topLeft), false);
 			}
-			else Draw(_caption, 309, 252, 12, 30, Colors.White);
+			else Draw(_caption, x, y, 12, 30, Colors.White);
 		}
-		else if (_style == CardFrameStyle.Refraction) Draw(_caption, 74, 457, 15, 74, Colors.White);
+		else if (_ancient) Draw(_caption, 311, 35, 15, 54, tint);
+		else if (_style == CardFrameStyle.Refraction) Draw(_caption, 74, 467, 15, 74, Colors.White);
 		else Draw(_caption, 180, 473, 14, 71, tint);
 	}
 }

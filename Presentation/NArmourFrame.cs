@@ -54,7 +54,16 @@ internal partial class NArmourFrame : Node2D
 
 	private static readonly Dictionary<(CardFrameStyle, CardRarity), Texture2D> Faces = new();
 	private static readonly Dictionary<CardType, Texture2D> Icons = new();
-	private static Texture2D? _cup;
+	private static Texture2D? _cup, _inkCup;
+	private static Texture2D? _attackSeal, _skillSeal, _powerSeal;
+	internal static Texture2D InkCup => _inkCup ??= LoadTexture("Ink.Cup");
+	internal static Texture2D? InkSeal(string caption) => caption switch
+	{
+		"攻击" or "攻擊" => _attackSeal ??= LoadTexture("Ink.AttackSeal"),
+		"技能" => _skillSeal ??= LoadTexture("Ink.SkillSeal"),
+		"能力" => _powerSeal ??= LoadTexture("Ink.PowerSeal"),
+		_ => null,
+	};
 	internal Texture2D? TypeIcon { get; private set; }
 	internal Color TypeIconColor { get; private set; }
 
@@ -151,8 +160,9 @@ internal partial class NArmourFrame : Node2D
 			container.AddChild(this);
 			container.MoveChild(this, _frame.GetIndex() + 1);
 		}
-		// The two Ancient cards have full-height portraits with their own native mask.
-		if (frameRarity == CardRarity.Ancient) style = CardFrameStyle.Amethyst;
+		// Only the retired Astrolabe layout lacks a full-art variant.
+		if (frameRarity == CardRarity.Ancient && style == CardFrameStyle.Astrolabe)
+			style = CardFrameStyle.Amethyst;
 		var face = Face(style, frameRarity);
 		if (_face != face)
 		{
@@ -198,6 +208,14 @@ internal partial class NArmourFrame : Node2D
 					part.Tint = part.Node.SelfModulate;
 					part.Node.SelfModulate = Colors.Transparent;
 				}
+			}
+			if (style != CardFrameStyle.Amethyst)
+			{
+				_layout = new CardFaceLayout(card, style, _ancient);
+				if (!_ancient) _shadow.Texture = face;
+			}
+			else if (_ancient)
+			{
 				_description = card.GetNode<Control>("%DescriptionLabel");
 				_descriptionBounds = _description.GetRect();
 				_descriptionScale = _description.Scale;
@@ -205,11 +223,6 @@ internal partial class NArmourFrame : Node2D
 				_description.Size = new Vector2(268, 128);
 				_description.Scale = Vector2.One * .94f;
 				_description.Position = new Vector2(-126, 49);
-			}
-			else if (style != CardFrameStyle.Amethyst)
-			{
-				_layout = new CardFaceLayout(card, style);
-				_shadow.Texture = face;
 			}
 			else
 			{
@@ -225,13 +238,14 @@ internal partial class NArmourFrame : Node2D
 		if (_layout != null)
 		{
 			if (_layout.Refresh(_portrait)) QueueRedraw();
-			return;
+			if (style != CardFrameStyle.Ink) return;
 		}
 		// Reload can supply a fresh icon without changing the frame.
-		if (_energy.Texture != _cup || _cup == null)
+		var cup = style == CardFrameStyle.Ink ? InkCup : (_cup ??= LoadTexture("Cup"));
+		if (_energy.Texture != cup)
 		{
 			_energyTexture = _energy.Texture;
-			_energy.Texture = _cup ??= LoadTexture("Cup");
+			_energy.Texture = cup;
 		}
 	}
 
@@ -239,15 +253,18 @@ internal partial class NArmourFrame : Node2D
 	{
 		if (!Visible) return;
 		_layout?.Restore(_portrait);
-		_layout = null;
 		TypeIcon = null;
 		if (_ancient && _ancientTrim != null)
 		{
 			foreach (var part in _ancientTrim) part.Node.SelfModulate = part.Tint;
-			_description.Position = _descriptionBounds.Position;
-			_description.Size = _descriptionBounds.Size;
-			_description.Scale = _descriptionScale;
+			if (_layout == null)
+			{
+				_description.Position = _descriptionBounds.Position;
+				_description.Size = _descriptionBounds.Size;
+				_description.Scale = _descriptionScale;
+			}
 		}
+		_layout = null;
 		_frame.SelfModulate = _frameColor;
 		_banner.SelfModulate = _bannerColor;
 		_border.SelfModulate = _borderColor;
@@ -255,7 +272,8 @@ internal partial class NArmourFrame : Node2D
 		_portrait.Scale = _portraitScale;
 		_plaque.SelfModulate = _plaqueColor;
 		_shadow.Texture = _shadowTexture;
-		if (_cup != null && _energy.Texture == _cup) _energy.Texture = _energyTexture;
+		if (_energy.Texture != null && (_energy.Texture == _cup || _energy.Texture == _inkCup))
+			_energy.Texture = _energyTexture;
 		Hide();
 	}
 

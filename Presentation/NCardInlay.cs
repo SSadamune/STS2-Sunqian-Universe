@@ -220,11 +220,15 @@ internal static class ArmourTitlePatch
 		if (__instance.Visibility != ModelVisibility.Visible ||
 			__instance.Model is not { } model ||
 			!CardMotif.Owns(model) || NCardInlay.Style == CardFrameStyle.Default ||
-			NArmourFrame.FrameRarity(model) is not { } rarity) return;
+			NArmourFrame.FrameRarity(model) == null) return;
 		var title = __instance.GetNode<Control>("%TitleLabel");
-		if (NCardInlay.Style == CardFrameStyle.Ink && rarity != CardRarity.Ancient)
+		if (NCardInlay.Style == CardFrameStyle.Ink)
 		{
-			title.AddThemeColorOverride("font_color", new Color(model.CurrentUpgradeLevel > 0 ? "176346" : "281934"));
+			bool upgraded = model.CurrentUpgradeLevel > 0;
+			var color = model.Rarity == CardRarity.Ancient
+				? (upgraded ? "a4ffce" : "ffe1a3")
+				: (upgraded ? "176346" : "281934");
+			title.AddThemeColorOverride("font_color", new Color(color));
 			title.AddThemeColorOverride("font_outline_color", Colors.Transparent);
 			return;
 		}
