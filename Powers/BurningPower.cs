@@ -177,7 +177,8 @@ public sealed class BurningPower : ModPowerTemplate, IHealthBarForecastSource
 		if (ironChain is not null)
 		{
 			int damageDealt = damageResults.Sum(result => result.TotalDamage);
-			await ironChain.AfterBurningDamage(damageDealt);
+			// Lethal damage can detach the owner from combat before the chain resolves.
+			await ironChain.AfterBurningDamage(combatState, damageDealt);
 		}
 
 		if (Owner.GetPower<ScriptBurningLinkedCampsPower>() is { } linkedCamps)
