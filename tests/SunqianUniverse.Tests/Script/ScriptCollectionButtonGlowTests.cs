@@ -23,7 +23,7 @@ public sealed class ScriptCollectionButtonGlowTests : SunqianCombatTestSuite
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Purple_glow_tracks_reactivation_uses_energy_and_cooldown(bool abundant)
+    public async Task Reactivation_light_tracks_uses_energy_and_cooldown(bool abundant)
     {
         var relic = (BoxLunchRelic)(abundant
             ? ModelDb.Relic<AbundantBoxLunchRelic>().ToMutable()
@@ -39,13 +39,19 @@ public sealed class ScriptCollectionButtonGlowTests : SunqianCombatTestSuite
             var glow = button.GetNode<TextureRect>("Control/Icon/" + ScriptCollectionButtonGlowPatch.GlowNodeName);
             Assert.False(glow.Visible); // No script has been unlocked yet.
             Assert.Equal(Control.MouseFilterEnum.Ignore, glow.MouseFilter);
-            Assert.True(glow.ShowBehindParent);
-            Assert.IsType<ShaderMaterial>(glow.Material);
+            Assert.False(glow.ShowBehindParent);
 
             await Play(await AddToHand<ExecutionCommanderScript>());
             await PlayerCmd.SetEnergy(1, Player);
             await Frame();
             Assert.True(glow.Visible);
+            var icon = button.GetNode<TextureRect>("Control/Icon");
+            Assert.True(glow.Size.X > icon.Size.X && glow.Size.Y > icon.Size.Y);
+            Assert.True(glow.GetGlobalRect().GetCenter().IsEqualApprox(icon.GetGlobalRect().GetCenter()));
+            var still = Assert.IsType<ShaderMaterial>(glow.Material);
+            Assert.Same(ScriptCollectionButtonGlowPatch.Light(false), still);
+            Assert.False(still.GetShaderParameter("moving").AsBool());
+            Assert.True(ScriptCollectionButtonGlowPatch.Light(true).GetShaderParameter("moving").AsBool());
 
             if (abundant)
             {
