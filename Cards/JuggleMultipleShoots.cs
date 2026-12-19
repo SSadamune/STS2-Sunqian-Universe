@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Random;
 using Squ;
 using Squ.Character;
@@ -27,6 +28,16 @@ namespace Squ.Cards;
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "juggle_multiple_shoots")]
 public sealed class JuggleMultipleShoots : ModCardTemplate
 {
+	// The original character may be absent. Warm only the cross-pool icons
+	// that stalled first use, without enumerating every possible discovery.
+	protected override IEnumerable<string> ExtraRunAssetPaths =>
+	[
+		.. base.ExtraRunAssetPaths,
+		ModelDb.Power<UnmovablePower>().ResolvedBigIconPath,
+		ModelDb.Power<TankPower>().ResolvedBigIconPath,
+		ModelDb.Power<GuardedPower>().ResolvedBigIconPath,
+	];
+
 	public const int ChoiceCount = 3;
 
 	/// <summary>

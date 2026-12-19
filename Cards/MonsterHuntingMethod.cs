@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Audio;
 using Squ.Character;
@@ -25,6 +26,13 @@ namespace Squ.Cards;
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "monster_hunting_method")]
 public sealed class MonsterHuntingMethod : ModCardTemplate
 {
+	protected override IEnumerable<string> ExtraRunAssetPaths =>
+	[
+		.. base.ExtraRunAssetPaths,
+		ModelDb.Power<RegenPower>().ResolvedBigIconPath,
+		ModelDb.Power<VigorPower>().ResolvedBigIconPath,
+	];
+
 	public const int BaseRegen = 4;
 	public const int UpgradedRegen = 5;
 	public const int BaseVigor = 10;
