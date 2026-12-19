@@ -24,10 +24,12 @@ public sealed class ScriptEunuchPower : ScriptPowerTemplate
 	public override bool ShouldEtherealTrigger(CardModel card) =>
 		!TreatsEtherealAsRetain(card);
 
-	public static bool TreatsEtherealAsRetain(CardModel card) =>
+	internal static bool AppliesToHand(CardModel card) =>
 		card.Pile?.Type == PileType.Hand
-		&& card.Keywords.Contains(CardKeyword.Ethereal)
 		&& card.Owner?.Creature.GetPower<ScriptEunuchPower>() is not null;
+
+	public static bool TreatsEtherealAsRetain(CardModel card) =>
+		AppliesToHand(card) && card.Keywords.Contains(CardKeyword.Ethereal);
 
 	internal static void ApplyTemporaryEthereal(CardModel card)
 	{
