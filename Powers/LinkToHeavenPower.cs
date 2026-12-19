@@ -20,7 +20,7 @@ namespace Squ.Powers;
 
 /// <summary>
 /// 「天意连接」的持续能力：每回合抽牌前[gold]预见[/gold] <see cref="Amount"/>（层数即预见张数，
-/// 每次打出「天意连接」增加[blue]3[/blue]层），未被保留的牌改为[gold]消耗[/gold]；
+/// 每次打出「天意连接」增加 3 层，升级后增加 5 层），选中的牌改为[gold]消耗[/gold]；
 /// 每因此消耗一张[gold]攻击[/gold]/[gold]技能[/gold]/[gold]能力[/gold]牌，
 /// 分别获得[gold]活力[/gold]、[gold]拉伸[/gold]或能量
 /// （此三项数值不受层数影响）。

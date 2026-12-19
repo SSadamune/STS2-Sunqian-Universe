@@ -48,9 +48,13 @@ internal static class EunuchVirtualRetainDescriptionPatch
 	[HarmonyPriority(Priority.Last)]
 	private static void Postfix(CardModel __instance, ref string __result)
 	{
-		if (string.IsNullOrEmpty(__result)
-			|| __instance.Keywords.Contains(CardKeyword.Retain)
-			|| !ScriptEunuchPower.TreatsEtherealAsRetain(__instance))
+		if (string.IsNullOrEmpty(__result) || !ScriptEunuchPower.AppliesToHand(__instance))
+		{
+			return;
+		}
+
+		var keywords = __instance.Keywords;
+		if (keywords.Contains(CardKeyword.Retain) || !keywords.Contains(CardKeyword.Ethereal))
 		{
 			return;
 		}
@@ -92,8 +96,8 @@ internal static class EunuchEtherealTurnEndEffectPatch
 	private static void Prefix(CardModel card, out bool __state)
 	{
 		__state = card.HasTurnEndInHandEffect
-			&& card.Keywords.Contains(CardKeyword.Ethereal)
-			&& card.Owner?.Creature.GetPower<ScriptEunuchPower>() is not null;
+			&& card.Owner?.Creature.GetPower<ScriptEunuchPower>() is not null
+			&& card.Keywords.Contains(CardKeyword.Ethereal);
 		if (__state)
 		{
 			CardCmd.RemoveKeyword(card, CardKeyword.Ethereal);

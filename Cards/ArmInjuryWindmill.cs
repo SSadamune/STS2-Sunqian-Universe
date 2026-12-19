@@ -11,7 +11,6 @@ using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Audio;
 using Squ.Character;
-using Squ.Powers;
 using Squ.Script;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
@@ -26,6 +25,7 @@ public sealed class ArmInjuryWindmill : ModCardTemplate
 	public const int BaseDrawCount = 2;
 	public const int UpgradedDrawCount = 3;
 	public const int StatAmount = 3;
+	public const int UpgradedStatAmount = 4;
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
@@ -35,8 +35,8 @@ public sealed class ArmInjuryWindmill : ModCardTemplate
 
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
 	[
-		HoverTipFactory.FromPower<DexterityPower>(),
-		HoverTipFactory.FromPower<StrengthPower>(),
+		HoverTipFactory.FromPower<VigorPower>(),
+		HoverTipFactory.FromPower<StretchPower>(),
 		HoverTipFactory.FromCard<Wound>(),
 	];
 
@@ -56,19 +56,9 @@ public sealed class ArmInjuryWindmill : ModCardTemplate
 
 		await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
 
-		await PowerCmd.Apply<TempDexPower>(
-			choiceContext,
-			Owner.Creature,
-			DynamicVars[nameof(StatAmount)].BaseValue,
-			Owner.Creature,
-			this);
-
-		await PowerCmd.Apply<TempStrFromArmInjuryWindmillPower>(
-			choiceContext,
-			Owner.Creature,
-			DynamicVars[nameof(StatAmount)].BaseValue,
-			Owner.Creature,
-			this);
+		decimal amount = DynamicVars[nameof(StatAmount)].BaseValue;
+		await PowerCmd.Apply<VigorPower>(choiceContext, Owner.Creature, amount, Owner.Creature, this);
+		await PowerCmd.Apply<StretchPower>(choiceContext, Owner.Creature, amount, Owner.Creature, this);
 
 		await GeneratedCombatCards.AddToHandInCombat<Wound>(
 			combatState,
@@ -80,5 +70,6 @@ public sealed class ArmInjuryWindmill : ModCardTemplate
 	protected override void OnUpgrade()
 	{
 		DynamicVars.Cards.UpgradeValueBy(UpgradedDrawCount - BaseDrawCount);
+		DynamicVars[nameof(StatAmount)].UpgradeValueBy(UpgradedStatAmount - StatAmount);
 	}
 }

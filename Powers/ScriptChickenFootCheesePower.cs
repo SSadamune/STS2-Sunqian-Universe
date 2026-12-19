@@ -44,7 +44,7 @@ public sealed class ScriptChickenFootCheesePower : ScriptPowerTemplate
 
 	public static bool ShouldRedirectBasicStrike(CardModel card)
 	{
-		if (!card.IsMutable)
+		if (!card.IsMutable || card.Rarity != CardRarity.Basic)
 		{
 			return false;
 		}
@@ -54,7 +54,7 @@ public sealed class ScriptChickenFootCheesePower : ScriptPowerTemplate
 			return false;
 		}
 
-		return card.Rarity == CardRarity.Basic && card.Tags.Contains(CardTag.Strike);
+		return card.Tags.Contains(CardTag.Strike);
 	}
 
 	public static bool ShouldDisplayRedirectedBasicStrike(CardModel card) =>

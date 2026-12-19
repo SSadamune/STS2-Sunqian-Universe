@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.Random;
@@ -138,10 +139,13 @@ public sealed class HumanTransmutation : ModCardTemplate
 		return CardFactory.GetDistinctForCombat(Owner, eligibleAttacks, 1, rng).FirstOrDefault();
 	}
 
-	private static bool IsEligibleAttack(CardModel card, CardRarity rarity) =>
+	internal static bool IsEligibleAttack(CardModel card, CardRarity rarity) =>
 		card.Type == CardType.Attack
 		&& card.Rarity == rarity
 		&& card is not TimesUp
+		// 发射需要箭矢，钉住需要扎穿。保留无需这些条件也能造成伤害的攻击。
+		&& card is not Nail
+		&& !(card.Tags.Contains(CardTag.Shoot) && card.Pool is FoolCardPool)
 		&& !SquCardTags.IsCharacterMechanicBound(card)
 		&& !CostsStars(card)
 		&& !InvolvesOsty(card);

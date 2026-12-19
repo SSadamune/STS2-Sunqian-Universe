@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
@@ -28,6 +29,11 @@ namespace Squ.Cards;
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "water_fire_invincible")]
 public sealed class WaterFireInvincible : ModCardTemplate
 {
+	private const string HitFx = "vfx/vfx_molten_fist";
+
+	protected override IEnumerable<string> ExtraRunAssetPaths =>
+		[.. base.ExtraRunAssetPaths, SceneHelper.GetScenePath(HitFx)];
+
 	public const int BaseDamage = 7;
 
 	public const int UpgradedDamage = 11;
@@ -65,7 +71,7 @@ public sealed class WaterFireInvincible : ModCardTemplate
 		AttackCommand attackCommand = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
 			.FromCard(this, cardPlay)
 			.Targeting(cardPlay.Target)
-			.WithHitFx("vfx/vfx_molten_fist")
+			.WithHitFx(HitFx)
 			.BeforeDamage(() =>
 			{
 				VfxCmd.PlayOnCreature(cardPlay.Target, "vfx/vfx_heavy_blunt");

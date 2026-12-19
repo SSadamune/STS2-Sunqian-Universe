@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Random;
 using Squ;
 using Squ.Character;
@@ -27,6 +28,16 @@ namespace Squ.Cards;
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "juggle_multiple_shoots")]
 public sealed class JuggleMultipleShoots : ModCardTemplate
 {
+	// The original character may be absent. Warm only the cross-pool icons
+	// that stalled first use, without enumerating every possible discovery.
+	protected override IEnumerable<string> ExtraRunAssetPaths =>
+	[
+		.. base.ExtraRunAssetPaths,
+		ModelDb.Power<UnmovablePower>().ResolvedBigIconPath,
+		ModelDb.Power<TankPower>().ResolvedBigIconPath,
+		ModelDb.Power<GuardedPower>().ResolvedBigIconPath,
+	];
+
 	public const int ChoiceCount = 3;
 
 	/// <summary>
@@ -67,6 +78,24 @@ public sealed class JuggleMultipleShoots : ModCardTemplate
 		// 中毒增幅（自身不施加中毒）
 		typeof(Accelerant),
 		typeof(Outbreak),
+		// 愚者：箭矢、瞄准、扎穿与松脱
+		typeof(Archery),
+		typeof(CoveringFire),
+		typeof(ExplosiveArrows),
+		typeof(Honing),
+		typeof(Quiver),
+		typeof(SerratedArrows),
+		typeof(Yah),
+		// 愚者：需要其他牌提供旋律
+		typeof(LostLute),
+		typeof(Lullaby),
+		typeof(Motif),
+		typeof(SongPath),
+		typeof(Tune),
+		typeof(ViolentChord),
+		// 愚者：依赖悲伤且自身不生成（保留倦怠）
+		typeof(AllIsWell),
+		typeof(Ecstasy),
 	];
 
 	private static readonly LocString SelectionPrompt =
@@ -273,7 +302,7 @@ public sealed class JuggleMultipleShoots : ModCardTemplate
 			.Where(card => IsEligiblePower(card, maxCost));
 	}
 
-	private static bool IsEligiblePower(CardModel card, int maxCost) =>
+	internal static bool IsEligiblePower(CardModel card, int maxCost) =>
 		card.Type == CardType.Power
 		&& !card.EnergyCost.CostsX
 		// 龙套演员没有常规辉星来源；能量预算也不包含辉星费用。

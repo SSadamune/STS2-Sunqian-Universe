@@ -1,4 +1,3 @@
-using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -20,7 +19,7 @@ namespace Squ.Tests.Cards;
 public sealed class GuanDiFormTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
-        battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("guan-di-scripts");
+        battle.Player<Ironclad>().AddEnemy<BigDummy>().AddEnemy<BigDummy>().WithSeed("guan-di-scripts");
 
     [Theory]
     [InlineData(false)]
@@ -31,8 +30,8 @@ public sealed class GuanDiFormTests : SunqianCombatTestSuite
         if (existingRecords)
         {
             var context = new BlockingPlayerChoiceContext();
-            await Squ.Script.ScriptSystem.UnlockOrUpgradeAsync<GuanYuCivilVer>(context, form, 2, activate: false);
-            await Squ.Script.ScriptSystem.UnlockOrUpgradeAsync<GuanYuMartialVer>(context, form, 2, activate: false);
+            await Squ.Script.ScriptSystem.UnlockOrUpgradeAsync<GuanYuCivilVer>(context, form, GuanDiForm.BasePercent, activate: false);
+            await Squ.Script.ScriptSystem.UnlockOrUpgradeAsync<GuanYuMartialVer>(context, form, GuanDiForm.BasePercent, activate: false);
             var servant = await AddToHand<ServantScript>();
             await Squ.Script.ScriptSystem.UnlockOrUpgradeAsync<ServantScriptRecord>(context, servant, 1, activate: false);
         }
@@ -69,8 +68,8 @@ public sealed class GuanDiFormTests : SunqianCombatTestSuite
         Assert.True(martial.CountsTowardActivationLimit);
         Assert.False(civil.ShouldShowInCardLibrary);
         Assert.False(martial.ShouldShowInCardLibrary);
-        Assert.Equal(upgraded ? 4 : 2, civil.StoredAmount);
-        Assert.Equal(upgraded ? 4 : 2, martial.StoredAmount);
+        Assert.Equal(upgraded ? 50 : 35, civil.StoredAmount);
+        Assert.Equal(upgraded ? 50 : 35, martial.StoredAmount);
         Assert.Equal(2, Squ.Script.ScriptSystem.GetActivationLimit(Player));
         AssertOnlyScript<GuanYuCivilVerPower>();
         AssertInPile(sunqian, PileType.Draw);
@@ -104,65 +103,65 @@ public sealed class GuanDiFormTests : SunqianCombatTestSuite
     [Theory]
     [InlineData(false, 2)]
     [InlineData(true, 4)]
-    public async Task Civil_gains_temporary_dexterity_and_deals_lost_block_to_all_enemies(bool upgraded, int amount)
+    public async Task Civil_converts_each_skill_block_gain_to_vigor(bool upgraded, int expectedVigor)
     {
         await PlayerCmd.SetEnergy(10, Player);
-        var card = await AddToHand<GuanDiForm>();
-        if (upgraded) Upgrade(card);
-        await PlayForm(card);
-        Assert.Null(Player.Creature.GetPower<TempDexPower>());
-        CardTestAssertions.AssertPowerAmount<DexterityPower>(Player.Creature, amount);
-        await CreatureCmd.GainBlock(Player.Creature, 7, ValueProp.Unpowered, null);
-        var form = Player.Creature.GetPower<GuanYuCivilVerPower>()!;
-        int hp = EnemyAt(0).CurrentHp;
-        await form.BeforeSideTurnStart(
-            new BlockingPlayerChoiceContext(), CombatSide.Enemy, [EnemyAt(0)], Combat);
-        Player.Creature.LoseBlockInternal(7);
-        await form.AfterBlockCleared(Player.Creature);
-        Assert.Equal(hp, EnemyAt(0).CurrentHp);
-
-        await CreatureCmd.GainBlock(Player.Creature, 7, ValueProp.Unpowered, null);
-        await form.BeforeSideTurnStart(
-            new BlockingPlayerChoiceContext(), CombatSide.Player, [Player.Creature], Combat);
-        await form.AfterBlockCleared(Player.Creature);
-        Assert.Equal(7, Player.Creature.Block);
-        Assert.Equal(hp, EnemyAt(0).CurrentHp);
-
-        await form.BeforeSideTurnStart(
-            new BlockingPlayerChoiceContext(), CombatSide.Player, [Player.Creature], Combat);
-        Player.Creature.LoseBlockInternal(7);
-        await form.AfterBlockCleared(Player.Creature);
-        Assert.Equal(0, Player.Creature.Block);
-        Assert.Equal(hp - 7, EnemyAt(0).CurrentHp);
-        Assert.Null(Player.Creature.GetPower<VigorPower>());
-        await Squ.Script.ScriptSystem.InvalidateScriptsAsync(Player.Creature);
+        var form = await AddToHand<GuanDiForm>();
+        if (upgraded) Upgrade(form);
+        await PlayForm(form);
         Assert.Null(Player.Creature.GetPower<DexterityPower>());
+        await CreatureCmd.GainBlock(Player.Creature, 7, ValueProp.Unpowered, null);
+        await Play(await AddToHand<ThrowHimOut>(), EnemyAt(0));
+        Assert.Null(Player.Creature.GetPower<VigorPower>());
+
+        int blockBefore = Player.Creature.Block;
+        await Play(Upgrade(await AddToHand<WorkLifeBalance>()));
+        Assert.Equal(blockBefore + 10, Player.Creature.Block);
+        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, expectedVigor);
+
+        await Squ.Script.ScriptSystem.InvalidateScriptsAsync(Player.Creature);
+        await Play(await AddToHand<DefendIronclad>());
+        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, expectedVigor);
     }
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(4)]
-    public async Task Martial_grants_strength_until_deactivation_and_block_equal_to_strength_on_attacks(int amount)
+    [InlineData(false, 4)]
+    [InlineData(true, 8)]
+    public async Task Martial_counts_each_hit_on_each_enemy_including_fully_blocked_damage(
+        bool upgraded, int expectedStretch)
     {
         await PlayerCmd.SetEnergy(10, Player);
-        await ApplyPower<GuanYuMartialVerPower>(Player.Creature, amount);
-        CardTestAssertions.AssertPowerAmount<StrengthPower>(Player.Creature, amount);
-        int defendBlock = ModelDb.Card<DefendIronclad>().DynamicVars.Block.IntValue;
-        await Play(await AddToHand<DefendIronclad>());
-        Assert.Equal(defendBlock, Player.Creature.Block);
-        var strike = await AddToHand<StrikeIronclad>();
-        int strikeEnergy = strike.EnergyCost.GetResolved();
-        await Play(strike, EnemyAt(0));
-        Assert.Equal(defendBlock + strikeEnergy * amount, Player.Creature.Block);
-        var bash = await AddToHand<Bash>();
-        int bashEnergy = bash.EnergyCost.GetResolved();
-        Assert.True(bashEnergy > strikeEnergy);
-        int blockBeforeBash = Player.Creature.Block;
-        await Play(bash, EnemyAt(0));
-        Assert.Equal(blockBeforeBash + bashEnergy * amount, Player.Creature.Block);
-        await Squ.Script.ScriptSystem.InvalidateScriptsAsync(Player.Creature);
-        Assert.Null(Player.Creature.GetPower<GuanYuMartialVerPower>());
+        var form = await AddToHand<GuanDiForm>();
+        if (upgraded) Upgrade(form);
+        await PlayForm(form);
+        await Activate<GuanYuMartialVer>();
         Assert.Null(Player.Creature.GetPower<StrengthPower>());
+        await CreatureCmd.Damage(new BlockingPlayerChoiceContext(), EnemyAt(0), 10,
+            ValueProp.Unpowered, Player.Creature);
+        Assert.Null(Player.Creature.GetPower<StretchPower>());
+
+        await CreatureCmd.GainBlock(EnemyAt(0), 10, ValueProp.Unpowered, null);
+        int hp = EnemyAt(0).CurrentHp;
+        await Play(Upgrade(await AddToHand<ThunderOnStillLake>()));
+        Assert.Equal(hp, EnemyAt(0).CurrentHp);
+        Assert.Equal(0, EnemyAt(0).Block);
+        Assert.Equal(0, Player.Creature.Block);
+        CardTestAssertions.AssertPowerAmount<StretchPower>(Player.Creature, expectedStretch);
+
+        await Squ.Script.ScriptSystem.InvalidateScriptsAsync(Player.Creature);
+        await Play(await AddToHand<StrikeIronclad>(), EnemyAt(0));
+        CardTestAssertions.AssertPowerAmount<StretchPower>(Player.Creature, expectedStretch);
+    }
+
+    [Fact]
+    public async Task Musou_spends_only_the_stretch_it_started_with_and_keeps_new_martial_rewards()
+    {
+        await SetupMartial();
+        await ApplyPower<StretchPower>(Player.Creature, 2);
+        var musou = await AddToHand<MusouAttack>();
+        await Play(musou);
+        Assert.Equal(21, musou.DynamicVars.Damage.IntValue);
+        CardTestAssertions.AssertPowerAmount<StretchPower>(Player.Creature, 14);
     }
 
     [Fact]

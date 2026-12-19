@@ -17,6 +17,9 @@ namespace Squ.Cards;
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "guan_di_form")]
 public sealed class GuanDiForm : ScriptCardTemplate<GuanYuCivilVer>
 {
+    public const int BasePercent = 35;
+    public const int UpgradedPercent = 50;
+
     protected override HashSet<CardTag> CanonicalTags => [];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [];
     protected override IEnumerable<IHoverTip> AdditionalScriptHoverTips =>
@@ -27,7 +30,7 @@ public sealed class GuanDiForm : ScriptCardTemplate<GuanYuCivilVer>
     public GuanDiForm() : base(3, CardType.Power, CardRarity.Rare, TargetType.Self, true) { }
 
     public override CardAssetProfile AssetProfile => new(PortraitPath: "res://images/cards/GuanDiForm.png");
-    internal override int GetScriptPowerAmountForPreview() => IsUpgraded ? 4 : 2;
+    internal override int GetScriptPowerAmountForPreview() => IsUpgraded ? UpgradedPercent : BasePercent;
     internal override IEnumerable<ScriptRecordCardTemplate> CreateScriptRecordPreviews()
     {
         var civil = (GuanYuCivilVer)ModelDb.Card<GuanYuCivilVer>().ToMutable();

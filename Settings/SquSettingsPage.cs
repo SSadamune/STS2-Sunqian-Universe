@@ -29,17 +29,17 @@ public static class SquSettingsPage
 				}),
 			static () => StageDetail.Full);
 
-	internal static readonly IModSettingsValueBinding<bool> SimpleCardFramesBinding =
-		new DefaultModSettingsValueBinding<bool>(
-			new ModSettingsValueBinding<SquSettings, bool>(
+	internal static readonly IModSettingsValueBinding<CardFrameStyle> CardFrameBinding =
+		new DefaultModSettingsValueBinding<CardFrameStyle>(
+			new ModSettingsValueBinding<SquSettings, CardFrameStyle>(
 				SquMod.ModId, SquSettings.DataKey, SaveScope.Global,
-				static s => s.SimpleCardFrames,
+				static s => s.SelectedFrame(),
 				static (s, v) =>
 				{
-					s.SimpleCardFrames = v;
-					NCardInlay.SetSimpleCardFrames(v);
+					s.CardTemplate = v;
+					NCardInlay.SetStyle(s.SelectedFrame());
 				}),
-			static () => SquSettings.DefaultSimpleCardFrames);
+			static () => SquSettings.DefaultCardFrame);
 
 	private static readonly IModSettingsValueBinding<int> SfxVolumePercentBinding =
 		new DefaultModSettingsValueBinding<int>(
@@ -164,12 +164,13 @@ public static class SquSettingsPage
 							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetailDescription",
 								"完整演出包含卡面流光、角色动作和战斗光效。"),
 							presentation: ModSettingsChoicePresentation.Dropdown)
-						.AddToggle(
-							id: "simple_card_frames",
-							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesLabel", "启用简洁卡面模板"),
-							binding: SimpleCardFramesBinding,
-							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.simpleCardFramesDescription",
-								"使用原版画风的简洁卡牌边框。"));
+						.AddChoice(
+							id: "card_frame",
+							label: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameLabel", "卡面模板"),
+							binding: CardFrameBinding,
+							options: CardFrameOptions(),
+							description: Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameDescription", "选择孙乾卡牌的外观。剧本记录保留纸页样式。"),
+							presentation: ModSettingsChoicePresentation.Dropdown);
 				})
 				.AddSection("gameplay", section =>
 				{
@@ -261,6 +262,13 @@ public static class SquSettingsPage
 		row.AddChild(dropdown);
 		return row;
 	}
+
+	internal static ModSettingsChoiceOption<CardFrameStyle>[] CardFrameOptions() =>
+	[
+		new(CardFrameStyle.Default, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default", "原版")),
+		new(CardFrameStyle.Refraction, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction", "折光")),
+		new(CardFrameStyle.Ink, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink", "新三国国道")),
+	];
 
 	private static ModSettingsChoiceOption<string>[] PreviewOptions() =>
 	[

@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using StrikeIronclad = MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad;
 using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
@@ -6,6 +7,7 @@ using MegaCrit.Sts2.Core.Models.Monsters;
 using Squ.Cards;
 using Squ.Character;
 using Squ.Combat;
+using Squ.Patches;
 using Squ.Powers;
 using Squ.Presentation;
 using TestTheSpire;
@@ -17,6 +19,21 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<SunqianCharacter>().AddEnemy<BigDummy>().WithSeed("stage-presentation");
+
+    [Fact]
+    public async Task Remote_choice_only_borrows_a_card_that_stays_in_play()
+    {
+        var power = await AddToHand<FarmingGeneral>();
+        await CardPileCmd.Add(power, PileType.Play);
+        Assert.False(MultiplayerCardChoiceVisualPatch.CanBorrowCard(power));
+
+        var skill = await AddToHand<VoiceChange>();
+        Assert.False(MultiplayerCardChoiceVisualPatch.CanBorrowCard(skill));
+        await CardPileCmd.Add(skill, PileType.Play);
+        Assert.True(MultiplayerCardChoiceVisualPatch.CanBorrowCard(skill));
+        await CardPileCmd.Add(skill, PileType.Discard);
+        Assert.False(MultiplayerCardChoiceVisualPatch.CanBorrowCard(skill));
+    }
 
     [Fact]
     public async Task Script_halos_follow_active_powers_and_clear_individually()
