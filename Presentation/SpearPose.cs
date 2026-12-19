@@ -1,7 +1,10 @@
+#nullable enable
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using Squ.Cards;
+using Squ.Powers;
+using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Squ.Presentation;
 
@@ -14,23 +17,60 @@ internal readonly record struct SpearPose(Vector2 Hip, float Lean, Vector2 Reach
 	float Crouch = 0, float Rest = 0, float Breath = 0, float Overhead = 0, float Block = 0, float Order = 0,
 	float Cut = 0, float FollowThrough = 0, float Plant = 0)
 {
-	internal static Gesture For(CardModel card) => card switch
+	// Only roll for an unmapped attack. Keep cosmetic choices off the run's RNG streams.
+	private static readonly System.Random OpenerRng = new();
+
+	// These overrides take priority even when a power changes targeting to AllEnemies.
+	internal static Gesture? VanillaAttack(CardModel? card, bool followUp = false) => card switch
 	{
-		Blitzkrieg or LaserSwordAssassination or StarryNightStrike or RuthlessStrike => Gesture.Dash,
-		TableFlip or MusouAttack => Gesture.Slam,
-		HateTheHeavensStrike or ThrowHimOut => Gesture.RisingCut,
-		KnowWrongDenyWrong or FlameStrike or LoyaltyOverKin => Gesture.DiagonalCut,
-		SalvoStrike or FireNova or FireMeteorShower or ChickenFootCheeseScript => Gesture.Volley,
+		Vanilla.SovereignBlade or Vanilla.Salvo or Vanilla.Volley or Vanilla.GangUp or
+			Vanilla.TagTeam or Vanilla.ByrdSwoop or Vanilla.Whistle => Gesture.Volley,
+		Vanilla.Shiv or Vanilla.Fisticuffs or Vanilla.HandOfGreed or Vanilla.MindBlast => Gesture.Invoke,
+		Vanilla.Exterminate or Vanilla.Omnislice => Gesture.Sweep,
+		Vanilla.Squash or Vanilla.GoldAxe or Vanilla.Knockdown => Gesture.Slam,
+		Vanilla.FlashOfSteel => Gesture.DiagonalCut,
+		Vanilla.Peck => Gesture.Thrust,
+		Vanilla.Rebound => Gesture.RisingCut,
+		Vanilla.RipAndTear => followUp ? Gesture.Sweep : Gesture.DiagonalCut,
+		_ => null
+	};
+
+	internal static bool QuickOrder(CardModel? card) => card is TwoWordPoetScript || VanillaAttack(card) == Gesture.Volley;
+
+	internal static Gesture For(CardModel card, int? openerRoll = null) => VanillaAttack(card) ?? card switch
+	{
+		_ when UsesBloodArcs(card) => Gesture.RisingCut,
+		Blitzkrieg or LaserSwordAssassination or StarryNightStrike or Circus or WhyDoubtWei => Gesture.Dash,
+		TableFlip => Gesture.Slam,
+		HateTheHeavensStrike or ThrowHimOut or DigRaid or NotAfraidOfAcid => Gesture.RisingCut,
+		StrikeLongtao or KnowWrongDenyWrong or FlameStrike or RespectElders => Gesture.DiagonalCut,
+		SalvoStrike or FireNova or FireMeteorShower or PartTimeGeneralScript or TwoWordPoetScript => Gesture.Volley,
+		HuaguMianzhang or FingerSnapStrike or WaterFireInvincible => Gesture.Invoke,
+		RelocateCapital or SaidNotAfraidOfAcid or LoyaltyOverKin or RuthlessStrike => Gesture.Sweep,
 		{ Type: CardType.Attack, TargetType: TargetType.AllEnemies } or
 			ArmInjuryWindmill or BenevolenceRighteousnessDualSwords => Gesture.Sweep,
-		{ Type: CardType.Attack } => Gesture.Thrust,
+		GruntScript or TransparentHole or KillingIntentPerception => Gesture.Thrust,
+		{ Type: CardType.Attack } => (openerRoll ?? OpenerRng.Next(5)) switch
+		{
+			0 or 1 => Gesture.Thrust,
+			2 or 3 => Gesture.DiagonalCut,
+			_ => Gesture.RisingCut
+		},
 		{ GainsBlock: true } => Gesture.Brace,
 		ScriptCardTemplate or { Type: CardType.Power } => Gesture.Flourish,
 		_ => Gesture.Invoke,
 	};
 
-	internal static Gesture NextAttack(Gesture current) => current switch
+	internal static bool UsesBloodArcs(CardModel card) =>
+		card is ChickenFootCheeseScript or ChickenFootCheeseScriptStrikePreview ||
+		card.Rarity == CardRarity.Basic && ScriptChickenFootCheesePower.ShouldRedirectBasicStrike(card);
+
+	internal static Gesture NextAttack(Gesture current, CardModel? source = null) => VanillaAttack(source, followUp: true) ?? current switch
 	{
+		_ when source is TransparentHole => Gesture.Thrust,
+		_ when source is TwoWordPoetScript => Gesture.Volley,
+		Gesture.RisingCut when source is LoyaltyOverKin => Gesture.Slam,
+		Gesture.RisingCut when source is RuthlessStrike => Gesture.DiagonalCut,
 		Gesture.Thrust or Gesture.Dash => Gesture.DiagonalCut,
 		Gesture.DiagonalCut => Gesture.Sweep,
 		Gesture.Sweep => Gesture.RisingCut,

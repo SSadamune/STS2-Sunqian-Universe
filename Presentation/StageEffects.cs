@@ -59,15 +59,25 @@ internal static class StageImpactPatch
 	[HarmonyPrefix]
 	private static void Prefix(Creature? dealer, DamageResult results, Creature target, CardModel? cardSource)
 	{
-		if (cardSource is not { Type: CardType.Attack } || !CardMotif.Owns(cardSource) ||
+		if (cardSource is not { Type: CardType.Attack } ||
 			!StagePlayback.Enabled || dealer == null || dealer.Side == target.Side ||
 			NCombatRoom.Instance is not { } room) return;
 
+		bool owned = CardMotif.Owns(cardSource);
+		if (SpearPose.VanillaAttack(cardSource) is { } opener)
+		{
+			StagePlayback.Motion(room.GetCreatureNode(dealer))?.ContactOnImpact(opener);
+			return;
+		}
+		bool bloodArcs = SpearPose.UsesBloodArcs(cardSource);
+		if (!owned && !bloodArcs) return;
 		var actor = room.GetCreatureNode(dealer);
 		var motion = StagePlayback.Motion(actor);
-		if (cardSource is ThunderOnStillLake or MusouAttack or TableFlip)
-			motion?.LandOnImpact();
-		if (!StagePlayback.Effects || results.TotalDamage <= 0 ||
+		if (cardSource is MusouAttack)
+			motion?.ContactOnImpact(Gesture.Sweep);
+		else if (cardSource is ThunderOnStillLake or TableFlip or LoyaltyOverKin || bloodArcs)
+			motion?.ContactOnImpact(Gesture.Slam);
+		if (!owned || !StagePlayback.Effects || results.TotalDamage <= 0 ||
 			room.GetCreatureNodeIncludingDying(target) is not { } victim)
 			return;
 

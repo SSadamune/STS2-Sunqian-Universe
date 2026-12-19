@@ -17,6 +17,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Audio;
 using Squ.Character;
 using Squ.Combat;
+using Squ.Presentation;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -99,6 +100,7 @@ public sealed class LoyaltyOverKin : ModCardTemplate
 					return Task.CompletedTask;
 				});
 
+		Gesture move = SpearPose.For(this);
 		await Strike(vigorSequence.ResolveNextAttackDamage()).Execute(choiceContext);
 
 		foreach (CardModel card in selected)
@@ -120,7 +122,10 @@ public sealed class LoyaltyOverKin : ModCardTemplate
 
 			if (target.IsAlive)
 			{
-				await Strike(vigorSequence.ResolveNextAttackDamage()).Execute(choiceContext);
+				move = SpearPose.NextAttack(move, this);
+				await Strike(vigorSequence.ResolveNextAttackDamage())
+					.WithFollowUpMotion(cardPlay, move)
+					.Execute(choiceContext);
 			}
 		}
 	}

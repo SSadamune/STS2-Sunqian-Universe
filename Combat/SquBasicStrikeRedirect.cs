@@ -165,14 +165,8 @@ public static class SquBasicStrikeRedirect
 			decimal carriedVigor = scope.SawPoweredAttack
 				? System.Math.Max(0, scope.VigorSnapshot - currentVigor)
 				: 0m;
-			await SquRandomEnemyTargeting.ExecuteDamageAgainstTargets(
-				scope.Card,
-				choiceContext,
-				scope.Targets,
-				scope.FollowUpDamage + carriedVigor,
-				hitFx: null,
-				cardPlay: scope.CardPlay,
-				beforeHit: scope.ProjectileSequence.BeforeFollowUp);
+			await scope.ProjectileSequence.ExecuteFollowUp(
+				scope.CardPlay, choiceContext, scope.Targets, scope.FollowUpDamage + carriedVigor);
 		}
 		finally
 		{

@@ -1,5 +1,6 @@
 #nullable enable
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Helpers;
@@ -13,8 +14,10 @@ using MegaCrit.Sts2.Core.TestSupport;
 using Godot;
 using Squ.Character;
 using Squ.Cards;
+using Squ.Combat;
 using Squ.Settings;
 using STS2RitsuLib.Data;
+using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Squ.Presentation;
 
@@ -42,6 +45,21 @@ internal static class StagePlayback
 	internal static float HeavyDelay(CharacterModel character) =>
 		character is SunqianCharacter && Enabled ? SpearPose.HeavyContact : character.AttackAnimDelay;
 
+	// A separate command can follow an exhaust, buff or projectile long after recovery.
+	// Start its motion only after the command finds a live target, just before the vanilla trigger.
+	internal static AttackCommand WithFollowUpMotion(this AttackCommand attack, CardPlay play, Gesture move)
+	{
+		if (play.Player.Character is not SunqianCharacter || !Enabled) return attack;
+		if (move == Gesture.Slam)
+			attack.WithAttackerAnim("Attack", HeavyDelay(play.Player.Character));
+		return attack.WithAttackerFx(() =>
+		{
+			if (Enabled)
+				Motion(NCombatRoom.Instance?.GetCreatureNode(play.Player.Creature))?.Play(move, CardMotif.For(play.Card).Tint());
+			return null;
+		});
+	}
+
 	internal static NLongtaoMotion? Motion(NCreature? actor) =>
 		actor?.Entity.Player?.Character is SunqianCharacter
 			? actor.Body?.GetNodeOrNull<NLongtaoMotion>(NLongtaoMotion.LayerName)
@@ -66,6 +84,22 @@ internal static class LongtaoRigPatch
 	}
 }
 
+// Preserve the vanilla cues and align their waits with Longtao's pointing gesture and overhead slam.
+[HarmonyPatch(typeof(Hook), nameof(Hook.BeforeAttack))]
+internal static class LongtaoAttackTimingPatch
+{
+	[HarmonyPrefix]
+	private static void Prefix(AttackCommand command)
+	{
+		if (command.ModelSource is not CardModel card ||
+			command.Attacker?.Player?.Character is not SunqianCharacter || !StagePlayback.Enabled) return;
+		if (card is Vanilla.SovereignBlade)
+			command.WithAttackerAnim("Cast", SpearPose.Contact);
+		else if (SpearPose.VanillaAttack(card) == Gesture.Slam)
+			command.WithAttackerAnim("Attack", SpearPose.HeavyContact);
+	}
+}
+
 [HarmonyPatch(typeof(NCreature), nameof(NCreature.SetAnimationTrigger))]
 internal static class LongtaoTriggerPatch
 {
@@ -73,10 +107,12 @@ internal static class LongtaoTriggerPatch
 	private static void Postfix(NCreature __instance, string trigger)
 	{
 		if (!StagePlayback.Enabled || StagePlayback.Motion(__instance) is not { } motion) return;
-		bool attackInPlay = trigger == "Attack" && __instance.Entity.Player is { PlayerCombatState: not null } player &&
-			PileType.Play.GetPile(player).Cards is [.., var source] &&
-			(source.Type == CardType.Attack || SpearPose.For(source) == Gesture.Volley);
-		motion.Trigger(trigger, attackInPlay);
+		CardModel? source = trigger is "Attack" or "Cast" &&
+			__instance.Entity.Player is { PlayerCombatState: not null } player &&
+			PileType.Play.GetPile(player).Cards is [.., var card] ? card : null;
+		// Non-Regent characters receive a Cast cue for each Sovereign Blade hit.
+		if (trigger == "Cast" && source is Vanilla.SovereignBlade) trigger = "Attack";
+		motion.Trigger(trigger, source?.Type == CardType.Attack ? source : null);
 	}
 }
 
@@ -86,8 +122,13 @@ internal static class StageCardPlayPatch
 	[HarmonyPrefix]
 	private static void Prefix(CardPlay cardPlay)
 	{
+		if (!StagePlayback.Enabled) return;
+		// The commander and the ally may be different characters. Leave the ally's own motion intact.
+		if (cardPlay.IsAutoPlay && SquRandomEnemyTargeting.CommanderFor(cardPlay.Card) is { } commander)
+			StagePlayback.Motion(NCombatRoom.Instance?.GetCreatureNode(commander))?.Play(Gesture.Volley, Motif.Spear.Tint());
+
 		bool owned = CardMotif.Owns(cardPlay.Card);
-		if ((!owned && cardPlay.Player.Character is not SunqianCharacter) || !StagePlayback.Enabled) return;
+		if (!owned && cardPlay.Player.Character is not SunqianCharacter) return;
 		var actor = NCombatRoom.Instance?.GetCreatureNode(cardPlay.Player.Creature);
 		if (actor == null) return;
 		Motif mark = owned ? CardMotif.For(cardPlay.Card) : Motif.Star;
@@ -101,7 +142,7 @@ internal static class StageCardPlayPatch
 				ThunderOnStillLake => new Color("74beff"),
 				_ => mark.Tint()
 			};
-			motion.Play(SpearPose.For(card), light);
+			motion.Play(SpearPose.For(card), light, quickOrder: SpearPose.QuickOrder(card));
 			if (card is ThunderOnStillLake) motion.Thunder();
 			if (card is MusouAttack) motion.Charge(MusouAttack.ResolutionDelaySeconds, releaseOnAttack: false);
 			if (card is TableFlip) motion.Charge(3, releaseOnAttack: true);

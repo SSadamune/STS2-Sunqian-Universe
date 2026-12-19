@@ -1,5 +1,6 @@
 #nullable enable
 using Godot;
+using MegaCrit.Sts2.Core.Models;
 
 namespace Squ.Presentation;
 
@@ -61,11 +62,11 @@ internal partial class NLongtaoMotion : Node2D
 		_frontInk = new(_frontLight);
 	}
 
-	internal void Play(Gesture move, Color light)
+	internal void Play(Gesture move, Color light, bool quickOrder = false)
 	{
 		_charge = _chainAt = _grace = 0;
 		_thunderHit = 0;
-		_strikeRate = move is Gesture.Slam or Gesture.Flourish || move == Gesture.Volley && !_pose.CanRepeatOrder
+		_strikeRate = move is Gesture.Slam or Gesture.Flourish || move == Gesture.Volley && !quickOrder && !_pose.CanRepeatOrder
 			? SpearPose.Contact / SpearPose.HeavyContact : 1;
 		_advance = 1;
 		_move = move;
@@ -96,7 +97,7 @@ internal partial class NLongtaoMotion : Node2D
 		_releaseOnAttack = releaseOnAttack;
 	}
 
-	internal void Trigger(string trigger, bool attackInPlay = false)
+	internal void Trigger(string trigger, CardModel? attackInPlay)
 	{
 		// BeforeCardPlayed also covers cards that issue no animation command.
 		// Do not restart that wind-up when the vanilla AttackCommand arrives.
@@ -104,8 +105,9 @@ internal partial class NLongtaoMotion : Node2D
 		else if (trigger == "Revive") Play(Gesture.Rise, new("ffe6a0"));
 		else if (trigger == "Attack" && _charge > 0)
 		{
-			if (_releaseOnAttack) Play(Gesture.Slam, _light);
-			else _charge = _chargeTime + _charge + (SpearPose.Contact - SpearPose.HeavyContact) / StagePlayback.Speed;
+			if (_releaseOnAttack) Play(_move, _light);
+			// Musou's sweep takes the same time as the attack animation before its fixed wait.
+			else _charge += _chargeTime;
 		}
 		else if (trigger == "Attack" && _thunderHit > 0)
 		{
@@ -125,18 +127,17 @@ internal partial class NLongtaoMotion : Node2D
 		{
 			// Exhausting a card or waiting for a projectile can outlast the
 			// recovery. BeforeCardPlayed starts fresh for each new card.
-			bool chaining = attackInPlay || _move != Gesture.Volley && _elapsed < SpearPose.Duration;
-			Gesture next = chaining ? SpearPose.NextAttack(_move) : Gesture.Thrust;
-			Play(next, chaining ? _light : Motif.Spear.Tint());
+			bool chaining = attackInPlay != null || _move != Gesture.Volley && _elapsed < SpearPose.Duration;
+			Gesture next = chaining ? SpearPose.NextAttack(_move, attackInPlay) : Gesture.Thrust;
+			Play(next, chaining ? _light : Motif.Spear.Tint(), quickOrder: SpearPose.QuickOrder(attackInPlay));
 		}
 		else if (_elapsed >= SpearPose.Contact && trigger is "Cast" or "PowerUp") Play(Gesture.Invoke, Motif.Fan.Tint());
 	}
 
-	// At low frame rates the damage callback can run between the final
-	// two falling poses. Land on that frame, once for the whole group.
-	internal void LandOnImpact()
+	// Snap a late swing to contact once for the whole group.
+	internal void ContactOnImpact(Gesture expected)
 	{
-		if (!_showing || _move != Gesture.Slam || _charge > 0 ||
+		if (!_showing || _move != expected || _charge > 0 ||
 			_elapsed is < SpearPose.WindUp or >= SpearPose.Contact) return;
 		_elapsed = SpearPose.Contact;
 		_pose = Sample(_elapsed);
@@ -173,8 +174,8 @@ internal partial class NLongtaoMotion : Node2D
 				QueueRedraw();
 				return;
 			}
-			// Carry the fraction of the frame beyond the charge into take-off.
-			Play(Gesture.Slam, _light);
+			// Keep the card's selected finisher through the charge.
+			Play(_move, _light);
 			delta = remaining;
 		}
 		bool moving = _elapsed < SpearPose.Duration;

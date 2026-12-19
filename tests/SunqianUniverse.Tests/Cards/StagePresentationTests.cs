@@ -1,9 +1,11 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Models;
 using StrikeIronclad = MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad;
+using Vanilla = MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using Squ.Cards;
 using Squ.Character;
+using Squ.Combat;
 using Squ.Powers;
 using Squ.Presentation;
 using TestTheSpire;
@@ -56,24 +58,163 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             Assert.Equal(0, end.Lift);
             start = hit;
         }
-        Assert.Equal(Gesture.Thrust, SpearPose.For(ModelDb.Card<StrikeLongtao>()));
         Assert.Equal(Gesture.Brace, SpearPose.For(ModelDb.Card<DefendLongtao>()));
-        Assert.Equal(Gesture.Sweep, SpearPose.For(ModelDb.Card<ThunderOnStillLake>()));
-        Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<FireNova>()));
-        Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<SalvoStrike>()));
-        Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<FireMeteorShower>()));
-        Assert.Equal(Gesture.Volley, SpearPose.For(ModelDb.Card<ChickenFootCheeseScript>()));
         Assert.Equal(Gesture.Flourish, SpearPose.For(ModelDb.Card<SunqianScript>()));
-        Assert.Equal(Gesture.Dash, SpearPose.For(ModelDb.Card<Blitzkrieg>()));
-        Assert.Equal(Gesture.DiagonalCut, SpearPose.For(ModelDb.Card<FlameStrike>()));
-        Assert.Equal(Gesture.DiagonalCut, SpearPose.For(ModelDb.Card<KnowWrongDenyWrong>()));
-        Assert.Equal(Gesture.DiagonalCut, SpearPose.For(ModelDb.Card<LoyaltyOverKin>()));
-        Assert.Equal(Gesture.Slam, SpearPose.For(ModelDb.Card<TableFlip>()));
-        Assert.Equal(Gesture.Slam, SpearPose.For(ModelDb.Card<MusouAttack>()));
-        Assert.Equal(Gesture.RisingCut, SpearPose.For(ModelDb.Card<ThrowHimOut>()));
         var dash = SpearPose.Sample(Gesture.Dash, SpearPose.Contact, default, idle, 1.5f);
         var next = SpearPose.Sample(Gesture.Sweep, SpearPose.WindUp, dash, idle);
         Assert.True(next.Travel.X > dash.Travel.X / 2);
+    }
+
+    [Fact]
+    public void Attack_openers_match_their_weapon_or_command()
+    {
+        static void Check(Gesture gesture, params CardModel[] cards)
+        {
+            foreach (var card in cards)
+                Assert.True(SpearPose.For(card) == gesture, $"{card.Id} should use {gesture}");
+        }
+
+        Check(Gesture.Thrust, ModelDb.Card<GruntScript>(), ModelDb.Card<TransparentHole>(),
+            ModelDb.Card<KillingIntentPerception>());
+        Check(Gesture.DiagonalCut, ModelDb.Card<StrikeLongtao>(), ModelDb.Card<FlameStrike>(),
+            ModelDb.Card<KnowWrongDenyWrong>(), ModelDb.Card<RespectElders>());
+        Check(Gesture.Dash, ModelDb.Card<Blitzkrieg>(), ModelDb.Card<LaserSwordAssassination>(),
+            ModelDb.Card<StarryNightStrike>(), ModelDb.Card<Circus>(), ModelDb.Card<WhyDoubtWei>());
+        Check(Gesture.RisingCut, ModelDb.Card<ThrowHimOut>(), ModelDb.Card<HateTheHeavensStrike>(),
+            ModelDb.Card<DigRaid>(), ModelDb.Card<NotAfraidOfAcid>(), ModelDb.Card<ChickenFootCheeseScript>());
+        Check(Gesture.Volley, ModelDb.Card<FireNova>(), ModelDb.Card<FireMeteorShower>(),
+            ModelDb.Card<SalvoStrike>(), ModelDb.Card<PartTimeGeneralScript>(), ModelDb.Card<TwoWordPoetScript>());
+        Check(Gesture.Sweep, ModelDb.Card<ThunderOnStillLake>(), ModelDb.Card<MusouAttack>(),
+            ModelDb.Card<LoyaltyOverKin>(), ModelDb.Card<RuthlessStrike>(),
+            ModelDb.Card<RelocateCapital>(), ModelDb.Card<SaidNotAfraidOfAcid>());
+        Check(Gesture.Invoke, ModelDb.Card<HuaguMianzhang>(), ModelDb.Card<FingerSnapStrike>(),
+            ModelDb.Card<WaterFireInvincible>());
+        Check(Gesture.Slam, ModelDb.Card<TableFlip>());
+    }
+
+    [Fact]
+    public void Sweep_combos_diverge_on_hit_three_and_ruthless_repeats_every_three_hits()
+    {
+        static Gesture[] Combo(CardModel card, int count)
+        {
+            var moves = new Gesture[count];
+            moves[0] = SpearPose.For(card);
+            for (int i = 1; i < count; i++)
+                moves[i] = SpearPose.NextAttack(moves[i - 1], card);
+            return moves;
+        }
+
+        Assert.Equal([Gesture.Sweep, Gesture.RisingCut, Gesture.Slam], Combo(ModelDb.Card<LoyaltyOverKin>(), 3));
+        Assert.Equal([Gesture.Sweep, Gesture.RisingCut, Gesture.DiagonalCut,
+            Gesture.Sweep, Gesture.RisingCut, Gesture.DiagonalCut, Gesture.Sweep],
+            Combo(ModelDb.Card<RuthlessStrike>(), 7));
+    }
+
+    private static void CheckVanillaAttack(CardModel card, Gesture opener, Gesture? followUp = null)
+    {
+        for (int roll = 0; roll < 5; roll++)
+            Assert.Equal(opener, SpearPose.For(card, roll));
+        foreach (Gesture previous in Enum.GetValues<Gesture>())
+            Assert.Equal(followUp ?? opener, SpearPose.NextAttack(previous, card));
+        Assert.Equal(opener == Gesture.Volley, SpearPose.QuickOrder(card));
+    }
+
+    [Fact]
+    public async Task Vanilla_signatures_override_random_openers_all_enemy_targeting_and_combo_rotation()
+    {
+        var blade = await AddToHand<Vanilla.SovereignBlade>();
+        var shiv = await AddToHand<Vanilla.Shiv>();
+        CheckVanillaAttack(blade, Gesture.Volley);
+        CheckVanillaAttack(shiv, Gesture.Invoke);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Exterminate>(), Gesture.Sweep);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Squash>(), Gesture.Slam);
+
+        await ApplyPower<MegaCrit.Sts2.Core.Models.Powers.SeekingEdgePower>(Player.Creature, 1);
+        await ApplyPower<MegaCrit.Sts2.Core.Models.Powers.FanOfKnivesPower>(Player.Creature, 1);
+        Assert.Equal(MegaCrit.Sts2.Core.Entities.Cards.TargetType.AllEnemies, blade.TargetType);
+        Assert.Equal(MegaCrit.Sts2.Core.Entities.Cards.TargetType.AllEnemies, shiv.TargetType);
+        CheckVanillaAttack(Upgrade(blade), Gesture.Volley);
+        CheckVanillaAttack(Upgrade(shiv), Gesture.Invoke);
+    }
+
+    [Fact]
+    public void Colorless_attacks_keep_their_signature_on_each_hit()
+    {
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Salvo>(), Gesture.Volley);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Volley>(), Gesture.Volley);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.GangUp>(), Gesture.Volley);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.TagTeam>(), Gesture.Volley);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Fisticuffs>(), Gesture.Invoke);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.HandOfGreed>(), Gesture.Invoke);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.MindBlast>(), Gesture.Invoke);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.GoldAxe>(), Gesture.Slam);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Knockdown>(), Gesture.Slam);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Omnislice>(), Gesture.Sweep);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.FlashOfSteel>(), Gesture.DiagonalCut);
+    }
+
+    [Fact]
+    public async Task Event_and_ancient_attacks_use_orders_repeated_thrusts_and_the_two_hit_combo()
+    {
+        CheckVanillaAttack(ModelDb.Card<Vanilla.ByrdSwoop>(), Gesture.Volley);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Whistle>(), Gesture.Volley);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.Rebound>(), Gesture.RisingCut);
+        CheckVanillaAttack(ModelDb.Card<Vanilla.RipAndTear>(), Gesture.DiagonalCut, Gesture.Sweep);
+        var peck = await AddToHand<Vanilla.Peck>();
+        CheckVanillaAttack(peck, Gesture.Thrust);
+        CheckVanillaAttack(Upgrade(peck), Gesture.Thrust);
+    }
+
+    [Fact]
+    public void Unmapped_attacks_use_two_thrust_two_cut_one_uppercut_except_for_all_enemies()
+    {
+        Gesture[] expected = [Gesture.Thrust, Gesture.Thrust, Gesture.DiagonalCut, Gesture.DiagonalCut, Gesture.RisingCut];
+        for (int roll = 0; roll < expected.Length; roll++)
+        {
+            Assert.Equal(expected[roll], SpearPose.For(ModelDb.Card<StrikeIronclad>(), roll));
+            Assert.Equal(expected[roll], SpearPose.For(ModelDb.Card<Vanilla.SwordBoomerang>(), roll));
+            Assert.Equal(expected[roll], SpearPose.For(ModelDb.Card<Vanilla.Bolas>(), roll));
+            Assert.Equal(expected[roll], SpearPose.For(ModelDb.Card<Vanilla.Clash>(), roll));
+            Assert.Equal(Gesture.Sweep, SpearPose.For(ModelDb.Card<Vanilla.Whirlwind>(), roll));
+            Assert.Equal(Gesture.Sweep, SpearPose.For(ModelDb.Card<Vanilla.DramaticEntrance>(), roll));
+            Assert.Equal(Gesture.DiagonalCut, SpearPose.For(ModelDb.Card<KnowWrongDenyWrong>(), roll));
+            Assert.Equal(Gesture.Thrust, SpearPose.For(ModelDb.Card<GruntScript>(), roll));
+        }
+    }
+
+    [Fact]
+    public async Task Follow_ups_keep_their_card_specific_motion()
+    {
+        var hole = await AddToHand<TransparentHole>();
+        Assert.Equal(Gesture.Thrust, SpearPose.NextAttack(Gesture.Thrust, hole));
+        Assert.Equal(Gesture.DiagonalCut, SpearPose.NextAttack(Gesture.Thrust, ModelDb.Card<GruntScript>()));
+        var poet = Upgrade(await AddToHand<TwoWordPoetScript>());
+        Assert.Equal(Gesture.Volley, SpearPose.For(poet));
+        Assert.Equal(Gesture.Volley, SpearPose.NextAttack(Gesture.Volley, poet));
+
+        var strike = Upgrade(await AddToHand<StrikeLongtao>());
+        var otherStrike = await AddToHand<StrikeIronclad>();
+        Assert.Equal(Gesture.DiagonalCut, SpearPose.For(strike));
+        await PlayAndActivateScript(await AddToHand<ChickenFootCheeseScript>());
+        Assert.Equal(Gesture.RisingCut, SpearPose.For(strike));
+        Assert.Equal(Gesture.RisingCut, SpearPose.For(otherStrike));
+        Assert.Equal(Gesture.Sweep, SpearPose.For(await AddToHand<RuthlessStrike>()));
+        await PowerCmd.Remove(Player.Creature.GetPower<ScriptChickenFootCheesePower>()!);
+        Assert.Equal(Gesture.DiagonalCut, SpearPose.For(strike));
+    }
+
+    [Fact]
+    public async Task Orders_only_apply_to_the_selected_ally_card_during_its_play()
+    {
+        var selected = await AddToHand<StrikeLongtao>();
+        var other = await AddToHand<StrikeLongtao>();
+        using (SquRandomEnemyTargeting.RequireTarget(selected, EnemyAt(0), Player.Creature))
+        {
+            Assert.Same(Player.Creature, SquRandomEnemyTargeting.CommanderFor(selected));
+            Assert.Null(SquRandomEnemyTargeting.CommanderFor(other));
+            Assert.Equal(Gesture.DiagonalCut, SpearPose.For(selected));
+        }
+        Assert.Null(SquRandomEnemyTargeting.CommanderFor(selected));
     }
 
     [Fact]

@@ -60,14 +60,8 @@ public sealed class ChickenFootCheeseScriptStrikePreview : ModCardTemplate, IRan
 			hitFx: null,
 			cardPlay: cardPlay,
 			beforeHit: bloodArcs.BeforeFirst);
-		await SquRandomEnemyTargeting.ExecuteDamageAgainstTargets(
-			this,
-			choiceContext,
-			targets,
-			damageSequence.ResolveNextAttackDamage(DynamicVars[FollowUpDamageVarName].BaseValue),
-			hitFx: null,
-			cardPlay: cardPlay,
-			beforeHit: bloodArcs.BeforeFollowUp);
+		await bloodArcs.ExecuteFollowUp(cardPlay, choiceContext, targets,
+			damageSequence.ResolveNextAttackDamage(DynamicVars[FollowUpDamageVarName].BaseValue));
 	}
 
 	protected override void OnUpgrade()
