@@ -137,7 +137,7 @@
   "SUNQIAN_UNIVERSE_CARD_WINE.title": "Wine",
   "SUNQIAN_UNIVERSE_CARD_WINE.description": "Gain {Energy:energyIcons()} and {VigorPower:diff()} {NewsanguoPowerName}.\nAdd a [gold]Dazed[/gold] into your [gold]Draw Pile[/gold].",
   "SUNQIAN_UNIVERSE_CARD_ARM_INJURY_WINDMILL.title": "Arm Injury Windmill",
-  "SUNQIAN_UNIVERSE_CARD_ARM_INJURY_WINDMILL.description": "Draw {Cards:diff()} {Cards:plural:card|cards}.\nGain {StatAmount:diff()} [gold]Dexterity[/gold] and {StatAmount:diff()} [gold]Strength[/gold] this turn.\nAdd a [gold]Wound[/gold] into your [gold]Hand[/gold].",
+  "SUNQIAN_UNIVERSE_CARD_ARM_INJURY_WINDMILL.description": "Draw {Cards:diff()} {Cards:plural:card|cards}.\nGain {StatAmount:diff()} [gold]Vigor[/gold] and {StatAmount:diff()} [gold]Stretch[/gold].\nAdd a [gold]Wound[/gold] into your [gold]Hand[/gold].",
   "SUNQIAN_UNIVERSE_CARD_ALL_IN.title": "All In",
   "SUNQIAN_UNIVERSE_CARD_ALL_IN.description": "If a card you play spends your last {energyPrefix:energyIcons(1)}, increase all damage and [gold]Burning[/gold] you inflict by {IfUpgraded:show:50|30}% while that card resolves.",
   "SUNQIAN_UNIVERSE_CARD_SELF_DECAPITATION_ASCENSION.title": "Self-Decapitation, Return to Heaven",
