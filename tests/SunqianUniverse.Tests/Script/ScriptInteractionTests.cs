@@ -155,6 +155,7 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             var originalPlaqueScale = plaque.Scale;
             var originalPlaqueColor = plaque.SelfModulate;
             var originalHighlight = node.CardHighlight.Visible;
+            var originalGlow = node.CardHighlight.SelfModulate;
             var originalMaterial = title.Material;
             node.Model = record;
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
@@ -187,8 +188,15 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.True(node.GetNode<TextureRect>("%TitleBanner").Visible);
             Assert.True(node.GetNode<TextureRect>("%PortraitBorder").Visible);
 
+            node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            var handGlow = node.CardHighlight.SelfModulate;
+            Assert.InRange(handGlow.A, originalGlow.A * .97f, originalGlow.A);
+            Assert.InRange(handGlow.G, originalGlow.G * .6f, originalGlow.G * .9f);
+            node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            Assert.Equal(handGlow, node.CardHighlight.SelfModulate);
             node.Model = record;
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(originalGlow, node.CardHighlight.SelfModulate);
             Assert.Equal(1f, frame.SelfModulate.A);
             Assert.Equal(ScriptRecordCardFrame.PortraitTopY, portrait.Position.Y);
             Assert.Same(ScriptRecordCardInk.Print, title.Material);

@@ -56,6 +56,7 @@ internal static class ScriptRecordCardFrame
             // NCard nodes can be reused; vanilla restores the texture/material.
             if (layout.Applied)
             {
+                ScriptRecordCardHighlight.SetGlow(frame, false);
                 banner.Visible = card.Model?.Rarity != CardRarity.Ancient;
                 border.Visible = card.Model?.Rarity != CardRarity.Ancient;
                 description.Position = layout.DescriptionRect.Position;
@@ -128,7 +129,7 @@ internal static class ScriptRecordCardPortraitFramePatch
 }
 
 // Reload assigns the pool's frame shader after UpdatePortrait; clear it again so
-// the paper retains its own color and ink wash.
+// the paper retains its own color and activation foil.
 [HarmonyPatch(typeof(NCard), "Reload")]
 internal static class ScriptRecordCardReloadFramePatch
 {

@@ -16,6 +16,7 @@ internal partial class NCardInlay : Node2D
 	private const string LayerName = "SquInlay";
 	private const string Group = "SquCardInlays";
 	private bool _highlighted;
+	private Color? _originalHighlight;
 	private NArmourFrame? _frame;
 	private NCardFoil? _foil;
 	private NCard _owner = null!;
@@ -32,10 +33,29 @@ internal partial class NCardInlay : Node2D
 
 	internal void Clear()
 	{
+		SetHandGlow(false);
 		_highlighted = false;
 		_foil?.Reset();
 		_frame?.Clear();
 		Hide();
+	}
+
+	private void SetHandGlow(bool inHand)
+	{
+		// Leave Modulate intact: the holder uses it to signal playable, gold and red.
+		if (inHand && _originalHighlight == null)
+		{
+			Color color = _owner.CardHighlight.SelfModulate;
+			_originalHighlight = color;
+			// The additive shader uses alpha as distance (normal width .075).
+			// Trim a little of that distance and dim the light through RGB.
+			_owner.CardHighlight.SelfModulate = color * new Color(.8f, .8f, .8f, .986f);
+		}
+		else if (!inHand && _originalHighlight is Color original)
+		{
+			_owner.CardHighlight.SelfModulate = original;
+			_originalHighlight = null;
+		}
 	}
 
 	internal static NCardInlay? Find(NCard card) =>
@@ -76,6 +96,7 @@ internal partial class NCardInlay : Node2D
 			layer._foil = new NCardFoil { ShowBehindParent = true };
 			layer.AddChild(layer._foil);
 		}
+		layer.SetHandGlow(card.DisplayingPile == PileType.Hand);
 		if (card.DisplayingPile != PileType.Hand) layer._highlighted = false;
 		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), layer.Light());
 	}
@@ -97,7 +118,11 @@ internal partial class NCardInlay : Node2D
 		for (Node? node = highlight.GetParent(); node != null; node = node.GetParent())
 		{
 			if (node is not NCard card) continue;
-			if (card.DisplayingPile == PileType.Hand && CardMotif.Owns(card.Model) && Find(card) is { Visible: true } inlay)
+			// Grid clicks can bypass the small HighlightCard/UnhighlightCard
+			// wrappers' patches. The native animation still receives both changes.
+			if (card.Model is ScriptRecordCardTemplate)
+				ScriptRecordCardHighlight.Refresh(card);
+			else if (card.DisplayingPile == PileType.Hand && CardMotif.Owns(card.Model) && Find(card) is { Visible: true } inlay)
 				inlay._highlighted = shown;
 			break;
 		}

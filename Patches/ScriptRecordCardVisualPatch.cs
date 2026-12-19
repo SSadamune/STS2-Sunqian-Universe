@@ -16,6 +16,8 @@ namespace Squ.Patches;
 
 internal static class ScriptRecordCardHighlight
 {
+	internal const string GlowName = "ScriptSelectionGlow";
+	private static ShaderMaterial? _glow;
 	private static readonly FieldInfo? HighlightedCardsField =
 		AccessTools.Field(typeof(NCardGrid), "_highlightedCards");
 
@@ -50,9 +52,49 @@ internal static class ScriptRecordCardHighlight
 	internal static void Refresh(NCard? card)
 	{
 		if (card?.Model is not ScriptRecordCardTemplate record || !card.IsNodeReady()) return;
-		card.GetNode<TextureRect>("%Frame").Material = ScriptRecordCardInk.Wash(
-			record.IsMutable && record.ShouldGlowGold, IsSelectionHighlighted(card));
+		var frame = card.GetNode<TextureRect>("%Frame");
+		frame.Material = record.IsMutable && record.ShouldGlowGold
+			? ScriptRecordCardInk.Foil(StagePlayback.Effects) : null;
+		SetGlow(frame, IsSelectionHighlighted(card));
 	}
+
+	internal static void SetGlow(TextureRect frame, bool selected)
+	{
+		var glow = frame.GetNodeOrNull<ColorRect>(GlowName);
+		if (glow == null && selected)
+		{
+			glow = new ColorRect
+			{
+				Name = GlowName,
+				MouseFilter = Control.MouseFilterEnum.Ignore,
+				ShowBehindParent = true,
+				Material = _glow ??= new ShaderMaterial { Shader = new Shader { Code = GlowShader } },
+			};
+			frame.AddChild(glow);
+			glow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		}
+		if (glow != null) glow.Visible = selected;
+	}
+
+	// Expand outside the 300 x 422 sheet. Fade inward under the opaque paper
+	// before reaching the transparent portrait window.
+	private const string GlowShader = """
+		shader_type canvas_item;
+		render_mode unshaded;
+		const float spread = 32.0;
+		void vertex() {
+			VERTEX += (UV * 2.0 - 1.0) * spread;
+		}
+		void fragment() {
+			vec2 p = abs(UV - 0.5) * (vec2(300.0, 422.0) + 2.0 * spread);
+			vec2 q = p - vec2(130.0, 188.0);
+			float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - 13.0;
+			float haze = exp(-max(d, 0.0) * 0.083);
+			vec3 tint = mix(vec3(0.025, 0.32, 0.48), vec3(0.36, 0.86, 0.85), haze);
+			float falloff = smoothstep(-9.0, -3.0, d) * (1.0 - smoothstep(24.0, 36.0, d));
+			COLOR = vec4(tint, COLOR.a * haze * falloff);
+		}
+		""";
 }
 
 // Reassignment can replace a displayed card with its upgraded preview.
@@ -65,24 +107,6 @@ internal static class ScriptRecordCardGridRowHighlightPatch
 	{
 		foreach (var holder in row)
 			ScriptRecordCardHighlight.Refresh(holder.CardNode);
-	}
-}
-
-[HarmonyPatch]
-internal static class ScriptRecordCardGridHighlightPatch
-{
-	[HarmonyTargetMethods]
-	private static IEnumerable<MethodBase> TargetMethods()
-	{
-		yield return AccessTools.Method(typeof(NCardGrid), nameof(NCardGrid.HighlightCard));
-		yield return AccessTools.Method(typeof(NCardGrid), nameof(NCardGrid.UnhighlightCard));
-	}
-
-	[HarmonyPostfix]
-	private static void Postfix(NCardGrid __instance, CardModel card)
-	{
-		if (card is ScriptRecordCardTemplate)
-			ScriptRecordCardHighlight.Refresh(__instance.GetCardNode(card));
 	}
 }
 
@@ -130,8 +154,8 @@ internal static class ScriptRecordCardEnergyVisualPatch
 // so selecting one page never changes another copy of the same record.
 internal static class ScriptRecordCardInk
 {
-	private static readonly ShaderMaterial?[] Washes = new ShaderMaterial[8];
-	private static Shader? _wash;
+	private static ShaderMaterial? _stillFoil, _movingFoil;
+	private static Shader? _foil;
 	private static ShaderMaterial? _print;
 	private static ShaderMaterial? _caption;
 
@@ -183,47 +207,52 @@ internal static class ScriptRecordCardInk
 		}
 		""";
 
-	internal static ShaderMaterial? Wash(bool active, bool selected)
+	internal static ShaderMaterial Foil(bool animated) => animated
+		? _movingFoil ??= MakeFoil(true)
+		: _stillFoil ??= MakeFoil(false);
+
+	private static ShaderMaterial MakeFoil(bool animated)
 	{
-		if (!active && !selected) return null;
-		bool animated = StagePlayback.Effects;
-		int key = (active ? 1 : 0) | (selected ? 2 : 0) | (animated ? 4 : 0);
-		if (Washes[key] is { } cached) return cached;
-		var material = new ShaderMaterial { Shader = _wash ??= new Shader { Code = WashShader } };
-		material.SetShaderParameter("activated", active);
-		material.SetShaderParameter("selected", selected);
+		var material = new ShaderMaterial { Shader = _foil ??= new Shader { Code = FoilShader } };
 		material.SetShaderParameter("moving", animated);
-		return Washes[key] = material;
+		return material;
 	}
 
-	// Normal alpha blending keeps the original torn silhouette and fibres.
-	// Warm pigment soaks inward, while selection stains only the deckle.
-	private const string WashShader = """
+	// Replace the paper's hue, retaining the fibres, printed rules and torn alpha.
+	// Only the light moves. The fine matte grain stays fixed to the sheet.
+	private const string FoilShader = """
 		shader_type canvas_item;
 		render_mode unshaded;
-		uniform bool activated;
-		uniform bool selected;
 		uniform bool moving;
+
+		float grain(vec2 p) {
+			vec3 v = fract(p.xyx * vec3(.1031, .1030, .0973));
+			v += dot(v, v.yzx + 33.33);
+			return fract((v.x + v.y) * v.z);
+		}
+
 		void fragment() {
 			vec2 p = (UV - .5) * vec2(300.0, 422.0);
-			vec2 margin = vec2(142., 201.) - abs(p);
-			float d = min(margin.x, margin.y);
-			float grain = dot(COLOR.rgb, vec3(.3,.5,.2)) - .61;
-			float pulse = moving ? sin(TIME * 2.2 + p.y * .014 + p.x * .01) : 0.0;
-			float feather = d + grain * 13. + 1.5 * sin(.11*p.y + .07*p.x);
-			if (activated) {
-				float blot = 1.0 - smoothstep(21.0, 46.0 + pulse*4., feather);
-				vec3 terra = vec3(.87,.255,.055) + grain * .79;
-				vec3 honey = vec3(1.,.72,.26) + grain * .64;
-				COLOR.rgb = mix(COLOR.rgb, mix(honey, terra, smoothstep(4.,16.,d)),
-					blot * (.83 + .055 * pulse));
-			}
-			if (selected) {
-				float blot = 1.0 - smoothstep(15., 26. + pulse*2., feather);
-				vec3 indigo = vec3(.04,.34,.37) + grain * .56;
-				vec3 celadon = vec3(.55,.93,.85) + grain * .55;
-				COLOR.rgb = mix(COLOR.rgb, mix(celadon, indigo, smoothstep(1.,9.,d)), blot);
-			}
+			float t = moving ? TIME * (TAU / 6.0) : 0.0;
+			float grit = grain(floor(p * .8)) - .5;
+			float fibres = dot(COLOR.rgb, vec3(.3, .5, .2)) - .80;
+			float edge = 1.0 - smoothstep(12., 53., min(143. - abs(p.x), 201. - abs(p.y)));
+
+			// Broad interference colours and a softer, crossing wave of reflected light.
+			float slant = dot(p, vec2(.017, .012));
+			float bend = .81 * sin(p.y * .018 - t) + .43 * cos(p.x * .024 + t);
+			float phase = slant + bend - t + .21 * grit + .48 * fibres;
+			vec3 prism = cos(phase + vec3(.25, 2.35, 4.10));
+			float ripple = cos(slant * 1.55 - bend * .6 - 2.0 * t);
+			float sweep = smoothstep(.32, 1., ripple + .07 * grit);
+			float dust = smoothstep(.43, .50, grit) * sweep;
+
+			vec3 pearl = vec3(.866, .845, .851) + .103 * prism;
+			vec3 satin = vec3(.68, .69, .795) + vec3(.265, .226, .225) * prism;
+			vec3 coat = mix(pearl, satin, edge);
+			coat += fibres * .82 + grit * (.082 + .041 * edge);
+			coat += (.067 + .063 * edge) * sweep + .12 * dust;
+			COLOR.rgb = coat;
 		}
 		""";
 }

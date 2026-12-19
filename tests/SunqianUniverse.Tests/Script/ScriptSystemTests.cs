@@ -426,8 +426,7 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
         Assert.Equal(before, synchronizer.ChoiceIds.ToArray());
     }
 
-    [Fact]
-    public async Task Cancelable_script_selection_adds_the_native_back_button_and_returns_an_empty_choice()
+    private async Task<(NCombatPileCardSelectScreen Screen, CardSelectorPrefs Prefs)> OpenReselectionAsync()
     {
         await PlayScript<SunqianScript>();
         await PlayScript<ExecutionCommanderScript>();
@@ -451,7 +450,13 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
         await Engine.GetMainLoop().ToSignal(
             Engine.GetMainLoop(),
             SceneTree.SignalName.ProcessFrame);
+        return (screen, prefs);
+    }
 
+    [Fact]
+    public async Task Cancelable_script_selection_adds_the_native_back_button_and_returns_an_empty_choice()
+    {
+        var (screen, prefs) = await OpenReselectionAsync();
         NBackButton backButton = screen.GetNode<NBackButton>("ScriptSelectionBackButton");
         Task<IEnumerable<CardModel>> selectedTask = screen.CardsSelected();
         try
@@ -644,44 +649,52 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task Script_grid_keeps_activation_ink_when_selection_changes()
+    public async Task Script_grid_moves_the_glow_between_selections_and_keeps_activation_foil()
     {
-        await PlayScript<SunqianScript>();
-        await PlayScript<ExecutionCommanderScript>();
+        var (screen, _) = await OpenReselectionAsync();
         var pile = ScriptSystem.ScriptCollectionPile.GetPile(Player);
-        var active = Assert.Single(pile.Cards, card => card.ShouldGlowGold);
-        var idle = Assert.Single(pile.Cards, card => !card.ShouldGlowGold);
-        var screen = OpenScriptGrid(() => NCardPileScreen.ShowScreen(pile, []));
+        var selectionTask = screen.CardsSelected();
         try
         {
-            var grid = screen.GetNode<NCardGrid>("CardGrid");
-            var warm = grid.GetCardNode(active)!.GetNode<TextureRect>("%Frame");
+            var active = Assert.Single(pile.Cards, card => card.ShouldGlowGold);
+            var idle = Assert.Single(pile.Cards, card => !card.ShouldGlowGold);
+            var grid = screen.GetNode<NCardGrid>("%CardGrid");
+            void Click(CardModel card) => grid.EmitSignal(NCardGrid.SignalName.HolderPressed, grid.GetCardHolder(card)!);
+            var coated = grid.GetCardNode(active)!.GetNode<TextureRect>("%Frame");
             var plain = grid.GetCardNode(idle)!.GetNode<TextureRect>("%Frame");
-            AssertInk(warm, activated: true, selected: false);
+            var foil = Assert.IsType<ShaderMaterial>(coated.Material);
+            Assert.Same(ScriptRecordCardInk.Foil(false), foil);
+            Assert.False(foil.GetShaderParameter("moving").AsBool());
+            Assert.True(ScriptRecordCardInk.Foil(true).GetShaderParameter("moving").AsBool());
+            Assert.Null(plain.Material);
+            Assert.False(Glowing(coated));
+            Assert.False(Glowing(plain));
+
+            Click(idle);
+            Assert.True(Glowing(plain));
+            Assert.False(Glowing(coated));
             Assert.Null(plain.Material);
 
-            grid.HighlightCard(idle);
-            AssertInk(plain, activated: false, selected: true);
-            AssertInk(warm, activated: true, selected: false);
-            grid.UnhighlightCard(idle);
-            Assert.Null(plain.Material);
+            Click(active);
+            Assert.False(Glowing(plain));
+            Assert.True(Glowing(coated));
+            grid.GetCardNode(active)!.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.True(Glowing(coated));
+            Assert.Same(foil, coated.Material);
 
-            grid.HighlightCard(active);
-            AssertInk(warm, activated: true, selected: true);
-            grid.UnhighlightCard(active);
-            AssertInk(warm, activated: true, selected: false);
+            Click(active);
+            Assert.False(Glowing(coated));
+            Assert.Same(foil, coated.Material);
         }
         finally
         {
-            NCapstoneContainer.Instance!.Close();
+            var back = screen.GetNode<NBackButton>("ScriptSelectionBackButton");
+            back.EmitSignal(NClickableControl.SignalName.Released, back);
+            await selectionTask;
         }
 
-        static void AssertInk(TextureRect frame, bool activated, bool selected)
-        {
-            var wash = Assert.IsType<ShaderMaterial>(frame.Material);
-            Assert.Equal(activated, wash.GetShaderParameter("activated").AsBool());
-            Assert.Equal(selected, wash.GetShaderParameter("selected").AsBool());
-        }
+        static bool Glowing(TextureRect frame) =>
+            frame.GetNodeOrNull<ColorRect>(ScriptRecordCardHighlight.GlowName)?.IsVisibleInTree() == true;
     }
 
     [Fact]
