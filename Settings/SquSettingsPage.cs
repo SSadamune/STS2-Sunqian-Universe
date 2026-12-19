@@ -39,7 +39,7 @@ public static class SquSettingsPage
 					s.SimpleCardFrames = v;
 					NCardInlay.SetSimpleCardFrames(v);
 				}),
-			static () => false);
+			static () => SquSettings.DefaultSimpleCardFrames);
 
 	private static readonly IModSettingsValueBinding<int> SfxVolumePercentBinding =
 		new DefaultModSettingsValueBinding<int>(

@@ -13,6 +13,7 @@ using Squ.Cards;
 using Squ.Combat;
 using Squ.Presentation;
 using Squ.Settings;
+using STS2RitsuLib.Settings;
 using TestTheSpire;
 using Xunit;
 
@@ -26,8 +27,9 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
     [Fact]
     public void Simple_frames_toggle_restores_native_visuals_on_new_and_displayed_cards()
     {
-        Assert.False(new SquSettings().SimpleCardFrames);
+        Assert.True(new SquSettings().SimpleCardFrames);
         var binding = SquSettingsPage.SimpleCardFramesBinding;
+        var defaults = Assert.IsAssignableFrom<IDefaultModSettingsValueBinding<bool>>(binding);
         bool previous = binding.Read();
         var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
         NGame.Instance!.AddChild(node);
@@ -63,12 +65,13 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                 Assert.Equal(StsColors.cream, title.GetThemeColor("font_color"));
             }
 
-            binding.Write(true);
+            binding.Write(defaults.CreateDefaultValue());
             Assert.True(binding.Read());
             Display(strike);
             CheckNativeStrike();
             Assert.Empty(frame.GetParent().GetChildren().OfType<NArmourFrame>());
             binding.Write(false);
+            Assert.False(binding.Read());
             var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
             Assert.True(overlay.Visible);
             Assert.Equal(new Color("faf6ff"), title.GetThemeColor("font_color"));
@@ -100,6 +103,18 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
 
     [Fact]
     public async Task Rarity_frames_switch_on_the_same_card_and_restore_the_original_layout()
+    {
+        var binding = SquSettingsPage.SimpleCardFramesBinding;
+        bool previous = binding.Read();
+        try
+        {
+            binding.Write(false);
+            await CheckRarityFrames();
+        }
+        finally { binding.Write(previous); }
+    }
+
+    private async Task CheckRarityFrames()
     {
         var scene = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn");
         var node = scene.Instantiate<NCard>();

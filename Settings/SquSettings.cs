@@ -17,6 +17,7 @@ public sealed class SquSettings
 	public const int MinSfxVolumePercent = 0;
 	public const int MaxSfxVolumePercent = 100;
 	public const int DefaultSfxVolumePercent = 50;
+	public const bool DefaultSimpleCardFrames = true;
 
 	public const NeutralContentPermissionMode DefaultNeutralPotionModificationMode =
 		NeutralContentPermissionMode.WhenModCharacterPresent;
@@ -49,7 +50,7 @@ public sealed class SquSettings
 
 	public StageDetail Presentation { get; set; } = StageDetail.Full;
 
-	public bool SimpleCardFrames { get; set; }
+	public bool SimpleCardFrames { get; set; } = DefaultSimpleCardFrames;
 
 	public string PreviewSfxId { get; set; } = SquSfxPreview.DefaultId;
 

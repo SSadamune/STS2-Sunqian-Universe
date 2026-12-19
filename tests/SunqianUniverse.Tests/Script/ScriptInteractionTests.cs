@@ -17,6 +17,7 @@ using Squ.Patches;
 using Squ.Presentation;
 using Squ.Powers;
 using Squ.Script;
+using Squ.Settings;
 using TestTheSpire;
 using Xunit;
 
@@ -143,11 +144,14 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
     [Fact]
     public async Task Record_frame_is_applied_to_previews_and_restored_for_normal_cards()
     {
+        var binding = SquSettingsPage.SimpleCardFramesBinding;
+        bool previous = binding.Read();
         var record = Combat.CreateCard<GuanYuMartialVer>(Player);
         var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
         NGame.Instance!.AddChild(node);
         try
         {
+            binding.Write(false);
             var title = node.GetNode<Control>("%TitleLabel");
             var originalTitle = new Rect2(title.Position, title.Size);
             var portrait = node.GetNode<Control>("%Portrait");
@@ -220,7 +224,11 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.Equal(1f, node.GetNode<Control>("%PortraitBorder").SelfModulate.A);
             Assert.Same(originalMaterial, title.Material);
         }
-        finally { node.QueueFree(); }
+        finally
+        {
+            binding.Write(previous);
+            node.QueueFree();
+        }
         string? previewPath = System.Environment.GetEnvironmentVariable("SUNQIAN_SCRIPT_FRAME_PREVIEW");
         if (!string.IsNullOrEmpty(previewPath) && DisplayServer.GetName() != "headless")
             await CaptureFramePreview(previewPath);
