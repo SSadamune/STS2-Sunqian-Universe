@@ -27,9 +27,14 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
     [Fact]
     public void Frame_dropdown_restores_native_visuals_on_new_and_displayed_cards()
     {
-        Assert.Equal(CardFrameStyle.Default, new SquSettings().SelectedFrame());
+        Assert.Equal(CardFrameStyle.Refraction, new SquSettings().SelectedFrame());
+        Assert.Equal(CardFrameStyle.Default, new SquSettings { SimpleCardFrames = true }.SelectedFrame());
         Assert.Equal(CardFrameStyle.Amethyst, new SquSettings { SimpleCardFrames = false }.SelectedFrame());
-        Assert.Equal(CardFrameStyle.Default, new SquSettings { CardFrame = (CardFrameStyle)999 }.SelectedFrame());
+        Assert.Equal(CardFrameStyle.Refraction, new SquSettings { CardFrame = (CardFrameStyle)999 }.SelectedFrame());
+        Assert.Equal(CardFrameStyle.Default, new SquSettings
+        {
+            CardFrame = CardFrameStyle.Default, SimpleCardFrames = false
+        }.SelectedFrame());
         var binding = SquSettingsPage.CardFrameBinding;
         var defaults = Assert.IsAssignableFrom<IDefaultModSettingsValueBinding<CardFrameStyle>>(binding);
         var previous = binding.Read();
@@ -67,7 +72,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                 Assert.Equal(StsColors.cream, title.GetThemeColor("font_color"));
             }
 
-            binding.Write(defaults.CreateDefaultValue());
+            binding.Write(CardFrameStyle.Default);
             Assert.Equal(CardFrameStyle.Default, binding.Read());
             Display(strike);
             CheckNativeStrike();
@@ -95,6 +100,11 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Display(Combat.CreateCard<StrikeIronclad>(Player));
             binding.Write(CardFrameStyle.Amethyst);
             Assert.False(overlay.Visible);
+            Display(strike);
+            binding.Write(defaults.CreateDefaultValue());
+            Assert.Equal(CardFrameStyle.Refraction, binding.Read());
+            Assert.NotSame(originalShadow, shadow.Texture);
+            Assert.Equal(0f, icon.SelfModulate.A);
         }
         finally
         {

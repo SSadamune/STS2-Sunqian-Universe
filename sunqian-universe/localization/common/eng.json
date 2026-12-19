@@ -29,7 +29,7 @@
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static": "Static",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameLabel": "Card frames",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameDescription": "Choose the look of Sunqian cards. Script records keep their paper design.",
-  "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default": "Default",
+  "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default": "Original",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.amethyst": "Amethyst",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction": "Refraction",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink": "Wild Geese",

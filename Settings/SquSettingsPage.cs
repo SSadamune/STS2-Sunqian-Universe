@@ -40,7 +40,7 @@ public static class SquSettingsPage
 					s.SimpleCardFrames = v == CardFrameStyle.Default;
 					NCardInlay.SetStyle(s.SelectedFrame());
 				}),
-			static () => CardFrameStyle.Default);
+			static () => SquSettings.DefaultCardFrame);
 
 	private static readonly IModSettingsValueBinding<int> SfxVolumePercentBinding =
 		new DefaultModSettingsValueBinding<int>(
@@ -171,7 +171,7 @@ public static class SquSettingsPage
 							binding: CardFrameBinding,
 							options:
 							[
-								new(CardFrameStyle.Default, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default", "默认")),
+								new(CardFrameStyle.Default, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default", "原版")),
 								new(CardFrameStyle.Amethyst, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.amethyst", "紫水晶")),
 								new(CardFrameStyle.Refraction, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction", "折光")),
 								new(CardFrameStyle.Ink, Loc("SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink", "雁书")),

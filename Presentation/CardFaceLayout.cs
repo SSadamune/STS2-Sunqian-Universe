@@ -100,7 +100,7 @@ internal sealed class CardFaceLayout
 		switch (style)
 		{
 			case CardFrameStyle.Refraction:
-				Place(248, 235, 292, 424, 241, .88f, 297, 455, .91f);
+				Place(248, 235, 292, 424, 241, .88f, 297, 454, .77f);
 				break;
 			case CardFrameStyle.Ink:
 				Place(260, 173, 299, 430, 256, .90f, 40, 264, .73f);

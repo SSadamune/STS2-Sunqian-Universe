@@ -29,7 +29,7 @@
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.stageDetail.static": "静态",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameLabel": "卡面模板",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrameDescription": "选择孙乾卡牌的外观。剧本记录保留纸页样式。",
-  "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default": "默认",
+  "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.default": "原版",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.amethyst": "紫水晶",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.refraction": "折光",
   "SUNQIAN_UNIVERSE_COMMON.SETTINGS.cardFrame.ink": "雁书",

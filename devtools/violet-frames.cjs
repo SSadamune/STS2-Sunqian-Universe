@@ -18,35 +18,108 @@ const rim = 'url(#rim)';
 function marks(t, x, y, step, r) {
     return repeat(t + 1, (i) => star(x + (i - t / 2) * step, y, r, palette[t][0]));
 }
+// Echo the inline EnergyIcon's two finials, swept spout and three feet.
+// The open bowl surrounds the live cost at x=297 in CardFaceLayout.
+function glassCup(t) {
+    const [light, , white] = palette[t];
+    const bowl =
+        'M-32 438Q-29 428 -17 432C-4 437 4 445 29 426' +
+        'C27 437 17 444 16 454L15 463Q14 471 0 471Q-14 471 -15 463L-16 454Q-18 440 -32 438Z';
+    return at(
+        297,
+        0,
+        l('M-12 468L-17 481L-8 470M-2 471L0 483L2 471M9 470L17 481L12 468', light, 1.6) +
+            l('M-9 436V428M3 440V430', white, 1.8) +
+            star(-9, 427, 3.8, light) +
+            star(3, 429, 3.6, light) +
+            p(bowl, 'url(#cupGlass)', 'url(#cupEdge)', 1.9) +
+            l('M-31 437C-15 429 -5 455 27 430', white, 1.1, 0.66) +
+            l('M-15 462L-10 464M10 464L15 462', light, 1.35, 0.85),
+    );
+}
 function Refraction(t) {
     const [light, , white] = palette[t];
-    const pr = 'url(#prism)';
-    return [
-        grad('prism', [light, 'fff', 'a477ea', light, white, 'a687ee'], 0.84, 1) +
-            grad('ray', ['fff:0', 'fff:.24', 'fff:0'], 1, 0.18) +
-            grad('mist', ['210f38:0', '201233:.85', '201233']) +
-            grad('violet', ['201233', '231636', '42305d']),
-        box(0, 174, 360, 98, 'url(#mist)') +
-            box(0, 271, 360, 244, 'url(#violet)') +
-            box(20, 216, 320, 273, 'ddc6ff', 26, white, 1, 0.16) +
-            box(21, 217, 318, 271, 'none', 25, pr, 1.35, 0.86) +
-            p('M4 403Q25 482 174 513H0Z', pr, 'none', 0, 0.47) +
-            p('M310 1Q359 28 357 104L360 0Z', pr) +
-            p('M-5 196L105 0H170L-5 295Z', 'url(#ray)', 'none', 0, 0.56) +
-            box(2, 2, 356, 508, 'none', 33, pr, 4) +
-            l('M32 2H154M358 334V474', white, 1.8) +
-            star(327, 9, 9, 'fff') +
-            star(22, 253, 10, 'fff') +
-            star(264, 488, 9, 'fff') +
-            '<text x="180" y="282" font-size="9" text-anchor="middle" font-family="Consolas" letter-spacing="5" fill="#' +
-            light +
-            '">SUNQIAN</text>' +
-            l('M45 429H315', light, 1, 0.8) +
-            marks(t, 180, 457, 19, 7) +
-            mirror(l('M34 311V449Q34 476 61 476H108', light, 1.3, t >= 2 ? 0.8 : 0)) +
-            (t === 3 ? mirror(star(107, 476, 5, white) + star(34, 310, 4, light)) : ''),
-        34,
-    ];
+    const spectrum = ['9161ff', '8fb9ff', '7777fa', 'f67f94'][t];
+    const edge = 'url(#prism)',
+        glint = 'url(#sheen)';
+    const glow = (x, y, rx, ry, k = 1) =>
+        at(x, y, '<ellipse rx="' + rx + '" ry="' + ry + '" fill="url(#bloom)" opacity="' + k + '"/>');
+    const flare = (x, y, k) => glow(x, y, k * 3, k * 2, 0.63) + star(x, y, k, 'fff');
+    const defs =
+        grad('prism', [light, white, spectrum, white, light, 'ab89eb', white, light], 0.81, 0.96) +
+        grad('sheen', [light + ':0', white + ':.94', light + ':.11'], 1, 0.18) +
+        grad('chroma', [spectrum + ':0', spectrum + ':.7', light, white, light + ':.04'], 0.93, 0.4) +
+        grad('line', [light + ':.04', light + ':.75', white + ':.76', light + ':.3'], 1, 0) +
+        grad('mist', ['180f2a:0', '1f123c:.48', '180f2a:.94', '180f2a']) +
+        grad('violet', ['180f2a', '1e112e', '38204c']) +
+        grad('panel', ['dec5ff:.235', '9376d6:.15', 'a587df:.1', 'ece0ff:.17'], 0.13, 1) +
+        grad(
+            'hairline',
+            [white + ':.92', light + ':.61', spectrum + ':.32', light + ':.54', white + ':.85'],
+            0.42,
+            0.86,
+        ) +
+        grad('cupEdge', [white, light, 'e5cfff', white, light], 0.86, 1) +
+        grad('cupGlass', [white + ':.21', '332348:.16', light + ':.13'], 0.92, 0.35) +
+        '<radialGradient id="bloom"><stop stop-color="#' +
+        white +
+        '" stop-opacity=".9"/><stop offset=".26" stop-color="#' +
+        light +
+        '" stop-opacity=".5"/><stop offset="1" stop-color="#' +
+        spectrum +
+        '" stop-opacity="0"/></radialGradient>';
+    const base =
+        box(0, 160, 360, 114, 'url(#mist)') +
+        box(0, 273, 360, 246, 'url(#violet)') +
+        glow(0, 518, 203, 198, 0.29) +
+        glow(360, 238, 123, 212, 0.14);
+    // The swept bottom-left corner follows the glass edge past the type label.
+    const panel =
+        p(
+            'M17 240A25 25 0 0 1 42 215H318A25 25 0 0 1 343 240V468A25 25 0 0 1 318 493H103C44 493 17 470 17 410Z',
+            'url(#panel)',
+            'url(#hairline)',
+            1.35,
+        ) +
+        l('M17 306V240A25 25 0 0 1 42 215H142', glint, 1.25) +
+        l('M219 493H318A25 25 0 0 0 343 468V412', glint, 1.25);
+    const label =
+        '<text x="182" y="281" font-size="8.5" text-anchor="middle" font-family="Consolas" letter-spacing="5" fill="#' +
+        light +
+        '">SUNQIAN</text>' +
+        mirror(p('M70 278L132 277.4V278.6Z', light, 'none', 0, 0.49) + star(134, 278, 2.25, light)) +
+        p('M34 429Q120 428 253 428.5V429.5Q120 430 34 429', 'url(#line)') +
+        star(254, 429, 3.8, light) +
+        marks(t, 180, 457, 18, 6.5) +
+        glassCup(t);
+    const border =
+        box(1.5, 1.5, 357, 509, 'none', 32.5, edge, 3) +
+        box(3.75, 3.75, 352.5, 504.5, 'none', 30.25, '211332', 1.5, 0.61) +
+        box(5, 5, 350, 502, 'none', 29, 'url(#hairline)', 0.9, 0.57);
+    // Only the fine bevels repeat. The luminous corners have different proportions.
+    const across = (s) => s + at(360, 512, s, 180);
+    const bevel = across(
+        p('M2 126L2 34Q2 2 34 2H125Q73 5 37 6Q6 7 5 39Z', 'url(#chroma)', 'none', 0, 0.58) +
+            l('M2 78V34A32 32 0 0 1 34 2H84', glint, 1.15, 0.97),
+    );
+    // A short, faceted glint over the illustration trails down the right edge.
+    const upper =
+        p('M259 2C307 6 332 27 358 53V33Q358 2 327 2Z', edge, 'none', 0, 0.64) +
+        p('M294 2Q349 19 357 118L358 48Q339 5 316 2Z', 'url(#chroma)', 'none', 0, 0.76) +
+        p('M275 2Q329 11 358 58Q325 14 275 2Z', white, 'none', 0, 0.86) +
+        l('M294 2Q307 14 336 20Q354 52 358 111', white, 1.12, 0.89) +
+        glow(336, 20, 42, 36, 0.51) +
+        flare(336, 20, 8);
+    // A wider, softer reflection sweeps along the bottom past the type label.
+    const lower =
+        p('M2 421C13 475 83 501 180 510H33Q2 510 2 479Z', edge, 'none', 0, 0.51) +
+        p('M2 441Q34 489 155 510H92Q19 490 2 441Z', 'url(#chroma)', 'none', 0, 0.77) +
+        p('M3 443C29 483 76 499 149 510C77 502 27 486 3 443Z', white, 'none', 0, 0.84) +
+        l('M3 405Q8 458 31 490Q59 504 114 510', white, 1.1, 0.84) +
+        glow(31, 490, 63, 45, 0.59) +
+        flare(31, 490, 8);
+    const accent = (t >= 2 ? star(315, 12, 3.3, white) : '') + (t === 3 ? star(64, 502, 3.8, white) : '');
+    return [defs, base + upper + lower + accent + panel + label + bevel + border + flare(17, 245, 7), 34];
 }
 
 function Ink(t) {
