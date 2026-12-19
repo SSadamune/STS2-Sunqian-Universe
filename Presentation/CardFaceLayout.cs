@@ -1,0 +1,188 @@
+#nullable enable
+using Godot;
+using MegaCrit.Sts2.addons.mega_text;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using Squ.Settings;
+
+namespace Squ.Presentation;
+
+/// <summary>Positions the game's live labels and portrait inside the free-layout frames.</summary>
+internal sealed class CardFaceLayout
+{
+	// Local portrait coordinates are independent of the atlas and the card holder's zoom.
+	private static readonly Shader Clip = new()
+	{
+		Code = """
+			shader_type canvas_item;
+			uniform float radius;
+			varying vec2 local;
+			void vertex() { local = VERTEX * 1.2; }
+			void fragment() {
+				vec2 q = max(vec2(abs(local.x - 150.) - 150., -local.y) + radius, vec2(0.));
+				COLOR.a *= 1. - smoothstep(radius - 1., radius, length(q));
+			}
+			"""
+	};
+	internal static float Radius(CardFrameStyle style) => style == CardFrameStyle.Refraction ? 28f : 11f;
+	private static ShaderMaterial Mask(float radius)
+	{
+		var mask = new ShaderMaterial { Shader = Clip };
+		mask.SetShaderParameter("radius", radius);
+		return mask;
+	}
+	private static readonly ShaderMaterial GlassMask = Mask(Radius(CardFrameStyle.Refraction));
+	private static readonly ShaderMaterial PaperMask = Mask(Radius(CardFrameStyle.Ink));
+
+	private readonly record struct Placement(Control Node, Vector2 Position, Vector2 Size, Vector2 Scale)
+	{
+		internal Placement(Control node) : this(node, node.Position, node.Size, node.Scale) { }
+		internal void Restore()
+		{
+			Node.Size = Size;
+			Node.Position = Position;
+			Node.Scale = Scale;
+		}
+	}
+
+	// Retain the game's font if no compatible system face is installed.
+	private static readonly Font? Brush = Match("STXingkai", "华文行楷", "KaiTi", "楷体");
+	private static readonly Font? Song = Match("STZhongsong", "华文中宋", "Songti SC", "SimSun", "宋体");
+
+	private static Font? Match(params string[] names)
+	{
+		foreach (var name in names)
+			if (!string.IsNullOrEmpty(OS.GetSystemFontPath(name))) return new SystemFont { FontNames = [name] };
+		return null;
+	}
+
+	private readonly CardFrameStyle _style;
+	private readonly Font? _originalFont;
+	private readonly bool _clipTitle;
+	private readonly int _minTitleSize;
+	private readonly Color? _titleShadow;
+	private readonly int? _titleOutline, _costOutline;
+	private readonly Control _cost;
+	private readonly Placement _title, _description, _energy;
+	private readonly Label _type;
+	private readonly Color _typeColor, _energyColor;
+	private readonly ShaderMaterial _mask;
+	private string? _caption;
+
+	internal CardFaceLayout(NCard card, CardFrameStyle style)
+	{
+		_style = style;
+		_mask = style == CardFrameStyle.Refraction ? GlassMask : PaperMask;
+		var title = card.GetNode<MegaLabel>("%TitleLabel");
+		_title = new(title);
+		_description = new(card.GetNode<Control>("%DescriptionLabel"));
+		_energy = new(card.GetNode<Control>("%EnergyIcon"));
+		_type = card.GetNode<Label>("%TypeLabel");
+		_cost = card.GetNode<Control>("%EnergyLabel");
+		_typeColor = _type.SelfModulate;
+		// Keep long localized names from expanding the label's minimum width
+		// before MegaLabel measures the available space.
+		_clipTitle = title.ClipText;
+		_minTitleSize = title.MinFontSize;
+		title.ClipText = true;
+		title.MinFontSize = 9;
+		_originalFont = title.HasThemeFontOverride("font") ? title.GetThemeFont("font") : null;
+		_titleShadow = title.HasThemeColorOverride("font_shadow_color") ? title.GetThemeColor("font_shadow_color") : null;
+		_titleOutline = title.HasThemeConstantOverride("outline_size") ? title.GetThemeConstant("outline_size") : null;
+		_costOutline = _cost.HasThemeConstantOverride("outline_size") ? _cost.GetThemeConstant("outline_size") : null;
+		if ((style == CardFrameStyle.Ink ? Brush : Song) is { } font && IsHanPair(_type.Text))
+			title.AddThemeFontOverride("font", font);
+		title.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
+		title.AddThemeConstantOverride("outline_size", 0);
+		_cost.AddThemeConstantOverride("outline_size", 1);
+		_energyColor = _energy.Node.SelfModulate;
+		// SelfModulate leaves the native energy value, cost modifiers and unplayable cross visible.
+		_type.SelfModulate = _energy.Node.SelfModulate = Colors.Transparent;
+		switch (style)
+		{
+			case CardFrameStyle.Refraction:
+				Place(248, 235, 292, 424, 241, .88f, 297, 455, .91f);
+				break;
+			case CardFrameStyle.Ink:
+				Place(260, 173, 299, 430, 256, .90f, 40, 264, .73f);
+				break;
+			case CardFrameStyle.Astrolabe:
+				Place(314, 252, 340, 452, 246, .81f, 180, 235, .69f);
+				break;
+		}
+	}
+
+	private static bool IsHanPair(string text) => text.Length == 2 && text[0] is >= '\u4e00' and <= '\u9fff';
+
+	// Match the 360 × 512 drawing grid in devtools/violet-frames.cjs.
+	private static Vector2 Point(float x, float y) => new((x - 180) * (300f / 360), (y - 256) * (422f / 512));
+
+	private void Place(float titleY, float titleWidth, float top, float bottom, float width, float scale,
+		float costX, float costY, float costScale)
+	{
+		_title.Node.Size = new Vector2(titleWidth, _title.Size.Y);
+		_title.Node.Position = Point(180, titleY) - _title.Node.Size * .5f;
+		var rules = _description.Node;
+		rules.Size = new Vector2(width, Point(180, bottom).Y - Point(180, top).Y) / scale;
+		rules.Scale = Vector2.One * scale;
+		rules.Position = new Vector2(-width * .5f, Point(180, top).Y);
+		_energy.Node.Position = Point(costX, costY) - _energy.Size * .5f;
+		_energy.Node.Scale = Vector2.One * costScale;
+	}
+
+	internal bool Refresh(TextureRect portrait)
+	{
+		// Reload resets the portrait material even if the frame and rarity did not change.
+		portrait.Scale = Vector2.One * 1.2f;
+		portrait.Position = new Vector2(-125, -192);
+		portrait.Material ??= _mask;
+		if (_caption == _type.Text) return false;
+		_caption = _type.Text;
+		return true;
+	}
+
+	internal void Restore(TextureRect portrait)
+	{
+		if (portrait.Material == _mask) portrait.Material = null;
+		var title = (MegaLabel)_title.Node;
+		title.MinFontSize = _minTitleSize;
+		if (_originalFont != null) title.AddThemeFontOverride("font", _originalFont);
+		else title.RemoveThemeFontOverride("font");
+		if (_titleShadow is { } shadow) title.AddThemeColorOverride("font_shadow_color", shadow);
+		else title.RemoveThemeColorOverride("font_shadow_color");
+		if (_titleOutline is { } outline) title.AddThemeConstantOverride("outline_size", outline);
+		else title.RemoveThemeConstantOverride("outline_size");
+		if (_costOutline is { } costOutline) _cost.AddThemeConstantOverride("outline_size", costOutline);
+		else _cost.RemoveThemeConstantOverride("outline_size");
+		_title.Restore();
+		title.ClipText = _clipTitle;
+		_description.Restore();
+		_energy.Restore();
+		_energy.Node.SelfModulate = _energyColor;
+		_type.SelfModulate = _typeColor;
+	}
+
+	// Vanilla changes the plaque width on a deferred call. Read its localized label
+	// and draw inside the frame so that the position is independent of that resize.
+	internal void DrawType(CanvasItem canvas, Color tint)
+	{
+		if (string.IsNullOrEmpty(_caption)) return;
+		var font = _type.GetThemeFont("font");
+		void Draw(string text, float x, float y, int size, float width, Color color)
+		{
+			while (size > 7 && font.GetStringSize(text, fontSize: size).X > width) --size;
+			var start = Point(x, y) + new Vector2(-width * .5f, (font.GetAscent(size) - font.GetDescent(size)) * .5f);
+			canvas.DrawString(font, start, text, HorizontalAlignment.Center, width, size, color);
+		}
+		if (_style == CardFrameStyle.Ink)
+		{
+			if (IsHanPair(_caption))
+			{
+				Draw(_caption[..1], 309, 243, 13, 26, Colors.White);
+				Draw(_caption[1..], 309, 260, 13, 26, Colors.White);
+			}
+			else Draw(_caption, 309, 252, 12, 30, Colors.White);
+		}
+		else if (_style == CardFrameStyle.Refraction) Draw(_caption, 74, 457, 15, 74, Colors.White);
+		else Draw(_caption, 180, 473, 14, 71, tint);
+	}
+}

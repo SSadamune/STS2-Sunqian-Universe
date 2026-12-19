@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
+using Squ.Settings;
 
 namespace Squ.Presentation;
 
@@ -20,6 +21,7 @@ internal partial class NCardFoil : Node2D
 		render_mode unshaded, blend_add;
 		uniform vec4 ink : source_color;
 		uniform bool forged;
+		uniform float paper_radius;
 		uniform float motif;
 		uniform float seed;
 		uniform float power;
@@ -40,7 +42,7 @@ internal partial class NCardFoil : Node2D
 			// Distance inside the rounded card stock.
 			float x = abs(pos.x);
 			vec2 extent = vec2(147.0, 209.0);
-			float radius = 20.0;
+			float radius = paper_radius > 0.0 ? paper_radius : 20.0;
 			vec2 q = abs(pos) - extent + radius;
 			float bevel = radius - length(max(q, vec2(0.0))) - min(max(q.x, q.y), 0.0);
 			if (forged) bevel = stock(pos);
@@ -112,6 +114,7 @@ internal partial class NCardFoil : Node2D
 				light += .24 * streak(bevel - 10.0 - 4.0 * sin(path * 31.0 + t * 2.0), 2.1);
 			}
 			vec3 shine = mix(color, vec3(1.0, .97, .84), min(.92, light * .64));
+			if (paper_radius > 0.0) light *= .26 + .36 * metal + .38 * max(ready, warning);
 			COLOR = vec4(shine, clamp(light * energy * mask, 0.0, .67) * COLOR.a);
 		}
 		""";
@@ -121,6 +124,7 @@ internal partial class NCardFoil : Node2D
 	private CardModel? _model;
 	private PileType _pile;
 	private bool _focused, _special, _unplayable, _forged;
+	private float _paperRadius;
 	private HandLight _light;
 	private float _sweep = 1;
 	private float _intensity;
@@ -136,7 +140,16 @@ internal partial class NCardFoil : Node2D
 	internal void Bind(CardModel card, PileType pile, Motif mark, HandLight light)
 	{
 		// A frame toggle can change the edge mask without changing the card.
-		bool forged = !NCardInlay.SimpleCardFrames && card.Rarity != CardRarity.Ancient;
+		var style = NCardInlay.Style;
+		bool forged = style == CardFrameStyle.Amethyst && card.Rarity != CardRarity.Ancient;
+		float radius = style is CardFrameStyle.Refraction or CardFrameStyle.Ink or CardFrameStyle.Astrolabe
+			&& NArmourFrame.FrameRarity(card) is not (null or CardRarity.Ancient)
+			? CardFaceLayout.Radius(style) : 0f;
+		if (_paperRadius != radius)
+		{
+			_paperRadius = radius;
+			_material.SetShaderParameter("paper_radius", radius);
+		}
 		if (_forged != forged)
 		{
 			_forged = forged;

@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
 using Squ.Combat;
+using Squ.Settings;
 
 namespace Squ.Presentation;
 
@@ -51,7 +52,7 @@ internal partial class NArmourFrame : Node2D
 			? rarity : null;
 	}
 
-	private static readonly Dictionary<CardRarity, Texture2D> Faces = new();
+	private static readonly Dictionary<(CardFrameStyle, CardRarity), Texture2D> Faces = new();
 	private static readonly Dictionary<CardType, Texture2D> Icons = new();
 	private static Texture2D? _cup;
 	internal Texture2D? TypeIcon { get; private set; }
@@ -64,10 +65,11 @@ internal partial class NArmourFrame : Node2D
 		return Icons[type] = LoadTexture(type.ToString());
 	}
 
-	private static Texture2D Face(CardRarity rarity)
+	private static Texture2D Face(CardFrameStyle style, CardRarity rarity)
 	{
-		if (Faces.TryGetValue(rarity, out var texture)) return texture;
-		return Faces[rarity] = LoadTexture(rarity.ToString());
+		if (Faces.TryGetValue((style, rarity), out var texture)) return texture;
+		string part = style == CardFrameStyle.Amethyst ? rarity.ToString() : $"{style}.{rarity}";
+		return Faces[(style, rarity)] = LoadTexture(part);
 	}
 
 	private static Texture2D LoadTexture(string part)
@@ -130,7 +132,9 @@ internal partial class NArmourFrame : Node2D
 	private Rect2 _descriptionBounds;
 	private Vector2 _descriptionScale;
 
-	internal void Bind(NCard card, CardType type, CardRarity frameRarity)
+	private CardFaceLayout? _layout;
+
+	internal void Bind(NCard card, CardType type, CardRarity frameRarity, CardFrameStyle style)
 	{
 		if (_frame == null)
 		{
@@ -147,7 +151,9 @@ internal partial class NArmourFrame : Node2D
 			container.AddChild(this);
 			container.MoveChild(this, _frame.GetIndex() + 1);
 		}
-		var face = Face(frameRarity);
+		// The two Ancient cards have full-height portraits with their own native mask.
+		if (frameRarity == CardRarity.Ancient) style = CardFrameStyle.Amethyst;
+		var face = Face(style, frameRarity);
 		if (_face != face)
 		{
 			Clear();
@@ -165,7 +171,7 @@ internal partial class NArmourFrame : Node2D
 			};
 			QueueRedraw();
 		}
-		var icon = Icon(type);
+		var icon = style == CardFrameStyle.Amethyst ? Icon(type) : null;
 		if (TypeIcon != icon)
 		{
 			TypeIcon = icon;
@@ -200,6 +206,11 @@ internal partial class NArmourFrame : Node2D
 				_description.Scale = Vector2.One * .94f;
 				_description.Position = new Vector2(-126, 49);
 			}
+			else if (style != CardFrameStyle.Amethyst)
+			{
+				_layout = new CardFaceLayout(card, style);
+				_shadow.Texture = face;
+			}
 			else
 			{
 				// The portrait pivots at its centre. Bleed past the 264-unit aperture.
@@ -210,6 +221,11 @@ internal partial class NArmourFrame : Node2D
 			_plaque.SelfModulate = Colors.Transparent;
 			TextureFilter = TextureFilterEnum.LinearWithMipmaps;
 			Show();
+		}
+		if (_layout != null)
+		{
+			if (_layout.Refresh(_portrait)) QueueRedraw();
+			return;
 		}
 		// Reload can supply a fresh icon without changing the frame.
 		if (_energy.Texture != _cup || _cup == null)
@@ -222,6 +238,8 @@ internal partial class NArmourFrame : Node2D
 	internal void Clear()
 	{
 		if (!Visible) return;
+		_layout?.Restore(_portrait);
+		_layout = null;
 		TypeIcon = null;
 		if (_ancient && _ancientTrim != null)
 		{
@@ -246,6 +264,7 @@ internal partial class NArmourFrame : Node2D
 		Rect2 rect = new(-150, -211, 300, 422);
 		if (_face == null) return;
 		DrawTextureRect(_face, rect, false);
+		_layout?.DrawType(this, TypeIconColor);
 		// Centre the glyph on the inset at (127, 31) relative to the top edge.
 		if (TypeIcon != null) DrawTextureRect(TypeIcon, new Rect2(107, -200, 40, 40), false, TypeIconColor);
 	}

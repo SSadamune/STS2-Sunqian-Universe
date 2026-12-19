@@ -18,9 +18,9 @@ internal partial class NCardInlay : Node2D
 {
 	private const string LayerName = "SquInlay";
 	private const string Group = "SquCardInlays";
-	private static bool? _simpleCardFrames;
-	internal static bool SimpleCardFrames => _simpleCardFrames ??=
-		ModDataStore.For(SquMod.ModId).Get<SquSettings>(SquSettings.DataKey).SimpleCardFrames;
+	private static CardFrameStyle? _style;
+	internal static CardFrameStyle Style => _style ??=
+		ModDataStore.For(SquMod.ModId).Get<SquSettings>(SquSettings.DataKey).SelectedFrame();
 
 	private bool _highlighted;
 	private Color? _originalHighlight;
@@ -29,22 +29,22 @@ internal partial class NCardInlay : Node2D
 	private TextureRect? _scriptFoil;
 	private NCard _owner = null!;
 
-	internal static void SetSimpleCardFrames(bool value)
+	internal static void SetStyle(CardFrameStyle value)
 	{
-		_simpleCardFrames = value;
+		if (_style == value) return;
+		_style = value;
 		if (NGame.Instance?.IsInsideTree() == true)
-			RefreshFoils(NGame.Instance.GetTree());
+			RefreshFoils(NGame.Instance.GetTree(), restyle: true);
 	}
 
-	internal static void RefreshFoils(SceneTree tree)
+	internal static void RefreshFoils(SceneTree tree, bool restyle = false)
 	{
 		foreach (var node in tree.GetNodesInGroup(Group))
 		{
 			if (node is not NCardInlay { Visible: true } layer) continue;
-			bool hadFrame = layer._frame?.Visible == true;
 			Refresh(layer._owner);
-			// Reapply native title colors without rebuilding the card's current preview.
-			if (layer._owner.Model != null && hadFrame != (layer._frame?.Visible == true))
+			// Layout changes refit the labels automatically. Reapply the native title colors.
+			if (restyle && layer._owner.Model is not (null or ScriptRecordCardTemplate))
 				layer._owner.Call(NCard.MethodName.UpdateTitleLabel);
 		}
 	}
@@ -134,8 +134,8 @@ internal partial class NCardInlay : Node2D
 			return;
 		}
 		layer._scriptFoil?.Hide();
-		if (!SimpleCardFrames && NArmourFrame.FrameRarity(model) is { } rarity)
-			(layer._frame ??= new NArmourFrame()).Bind(card, model.Type, rarity);
+		if (Style != CardFrameStyle.Default && NArmourFrame.FrameRarity(model) is { } rarity)
+			(layer._frame ??= new NArmourFrame()).Bind(card, model.Type, rarity, Style);
 		else
 			layer._frame?.Clear();
 		layer.Show();
@@ -144,7 +144,7 @@ internal partial class NCardInlay : Node2D
 			layer._foil = new NCardFoil();
 			layer.AddChild(layer._foil);
 		}
-		layer.SetHandGlow(!SimpleCardFrames && card.DisplayingPile == PileType.Hand);
+		layer.SetHandGlow(layer._frame?.Visible == true && card.DisplayingPile == PileType.Hand);
 		if (card.DisplayingPile != PileType.Hand) layer._highlighted = false;
 		layer._foil?.Bind(model, card.DisplayingPile, CardMotif.For(model), layer.Light());
 	}
@@ -218,9 +218,17 @@ internal static class ArmourTitlePatch
 	private static void Postfix(NCard __instance)
 	{
 		if (__instance.Visibility != ModelVisibility.Visible ||
-			__instance.Model is not { CurrentUpgradeLevel: 0 } model ||
-			!CardMotif.Owns(model) || NCardInlay.SimpleCardFrames || NArmourFrame.FrameRarity(model) == null) return;
+			__instance.Model is not { } model ||
+			!CardMotif.Owns(model) || NCardInlay.Style == CardFrameStyle.Default ||
+			NArmourFrame.FrameRarity(model) is not { } rarity) return;
 		var title = __instance.GetNode<Control>("%TitleLabel");
+		if (NCardInlay.Style == CardFrameStyle.Ink && rarity != CardRarity.Ancient)
+		{
+			title.AddThemeColorOverride("font_color", new Color(model.CurrentUpgradeLevel > 0 ? "176346" : "281934"));
+			title.AddThemeColorOverride("font_outline_color", Colors.Transparent);
+			return;
+		}
+		if (model.CurrentUpgradeLevel > 0) return;
 		title.AddThemeColorOverride("font_color", new Color("faf6ff"));
 		title.AddThemeColorOverride("font_outline_color", new Color("180d2b"));
 	}

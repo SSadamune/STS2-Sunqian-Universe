@@ -25,12 +25,14 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("card-frames");
 
     [Fact]
-    public void Simple_frames_toggle_restores_native_visuals_on_new_and_displayed_cards()
+    public void Frame_dropdown_restores_native_visuals_on_new_and_displayed_cards()
     {
-        Assert.True(new SquSettings().SimpleCardFrames);
-        var binding = SquSettingsPage.SimpleCardFramesBinding;
-        var defaults = Assert.IsAssignableFrom<IDefaultModSettingsValueBinding<bool>>(binding);
-        bool previous = binding.Read();
+        Assert.Equal(CardFrameStyle.Default, new SquSettings().SelectedFrame());
+        Assert.Equal(CardFrameStyle.Amethyst, new SquSettings { SimpleCardFrames = false }.SelectedFrame());
+        Assert.Equal(CardFrameStyle.Default, new SquSettings { CardFrame = (CardFrameStyle)999 }.SelectedFrame());
+        var binding = SquSettingsPage.CardFrameBinding;
+        var defaults = Assert.IsAssignableFrom<IDefaultModSettingsValueBinding<CardFrameStyle>>(binding);
+        var previous = binding.Read();
         var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
         NGame.Instance!.AddChild(node);
         try
@@ -66,16 +68,16 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             }
 
             binding.Write(defaults.CreateDefaultValue());
-            Assert.True(binding.Read());
+            Assert.Equal(CardFrameStyle.Default, binding.Read());
             Display(strike);
             CheckNativeStrike();
             Assert.Empty(frame.GetParent().GetChildren().OfType<NArmourFrame>());
-            binding.Write(false);
-            Assert.False(binding.Read());
+            binding.Write(CardFrameStyle.Amethyst);
+            Assert.Equal(CardFrameStyle.Amethyst, binding.Read());
             var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
             Assert.True(overlay.Visible);
             Assert.Equal(new Color("faf6ff"), title.GetThemeColor("font_color"));
-            binding.Write(true);
+            binding.Write(CardFrameStyle.Default);
             Assert.False(overlay.Visible);
             CheckNativeStrike();
 
@@ -84,14 +86,14 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Display(Combat.CreateCard<SunqianUniverse>(Player));
             var banner = node.GetNode<Control>("%AncientBanner");
             Assert.Equal(1, banner.SelfModulate.A);
-            binding.Write(false);
+            binding.Write(CardFrameStyle.Amethyst);
             Assert.Equal(0, banner.SelfModulate.A);
-            binding.Write(true);
+            binding.Write(CardFrameStyle.Default);
             Assert.Equal(1, banner.SelfModulate.A);
             Display(Combat.CreateCard<SunqianScriptRecord>(Player));
             Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Display(Combat.CreateCard<StrikeIronclad>(Player));
-            binding.Write(false);
+            binding.Write(CardFrameStyle.Amethyst);
             Assert.False(overlay.Visible);
         }
         finally
@@ -104,11 +106,11 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
     [Fact]
     public async Task Rarity_frames_switch_on_the_same_card_and_restore_the_original_layout()
     {
-        var binding = SquSettingsPage.SimpleCardFramesBinding;
-        bool previous = binding.Read();
+        var binding = SquSettingsPage.CardFrameBinding;
+        var previous = binding.Read();
         try
         {
-            binding.Write(false);
+            binding.Write(CardFrameStyle.Amethyst);
             await CheckRarityFrames();
         }
         finally { binding.Write(previous); }
@@ -298,6 +300,79 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         CardModel[] ancients = [Combat.CreateCard<SunqianUniverse>(Player), Combat.CreateCard<LinkToHeaven>(Player),
             Upgrade(Combat.CreateCard<SunqianUniverse>(Player)), Upgrade(Combat.CreateCard<LinkToHeaven>(Player))];
         await Capture([..ancients, ..ancients], System.IO.Path.ChangeExtension(path, "ancient.png"));
+    }
+
+    [Fact]
+    public async Task New_layouts_cover_four_rarities_and_restore_live_controls()
+    {
+        var binding = SquSettingsPage.CardFrameBinding;
+        var previous = binding.Read();
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            CardModel[] sample = [Combat.CreateCard<SunqianScript>(Player), Combat.CreateCard<StarryNightStrike>(Player),
+                Combat.CreateCard<OneManOneCity>(Player), Combat.CreateCard<BombardChibiScript>(Player),
+                Combat.CreateCard<StrikeLongtao>(Player), Upgrade(Combat.CreateCard<WorryWithoutWorry>(Player)),
+                Combat.CreateCard<Phasing>(Player), Combat.CreateCard<Metamorphosis>(Player)];
+            void Display(CardModel model)
+            {
+                node.Model = model;
+                node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            }
+            binding.Write(CardFrameStyle.Default);
+            Display(sample[1]);
+            var controls = new[] { "%TitleLabel", "%DescriptionLabel", "%EnergyIcon", "%TypeLabel", "%Portrait" }
+                .Select(path => node.GetNode<Control>(path))
+                .ToDictionary(part => part, part => (part.Position, part.Size, part.Scale, part.SelfModulate, part.Material));
+            var shadow = node.GetNode<TextureRect>("CardContainer/Shadow");
+            var original = shadow.Texture;
+            var energy = node.GetNode<TextureRect>("%EnergyIcon");
+            var title = node.GetNode<Label>("%TitleLabel");
+            var originalFont = title.GetThemeFont("font");
+            var rules = node.GetNode<RichTextLabel>("%DescriptionLabel");
+            var originalText = rules.Text;
+            var faces = new HashSet<Texture2D>();
+            var positions = new HashSet<Vector2>();
+            foreach (var style in new[] { CardFrameStyle.Refraction, CardFrameStyle.Ink, CardFrameStyle.Astrolabe })
+            {
+                binding.Write(style);
+                Assert.Equal(style, binding.Read());
+                Assert.Equal(originalText, rules.Text);
+                Assert.True(positions.Add(energy.Position));
+                Assert.Equal(0f, energy.SelfModulate.A);
+                Assert.True(node.GetNode<Control>("%EnergyLabel").IsVisibleInTree());
+                foreach (var item in sample.Take(4))
+                {
+                    Display(item);
+                    Assert.True(faces.Add(shadow.Texture));
+                    Assert.NotNull(node.GetNode<Control>("%Portrait").Material);
+                }
+                var path = System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW");
+                if (!string.IsNullOrEmpty(path) && DisplayServer.GetName() != "headless")
+                    await Capture(sample, System.IO.Path.ChangeExtension(path, style + ".png"));
+                Display(Combat.CreateCard<LinkToHeaven>(Player));
+                Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree());
+                Assert.Same(originalFont, title.GetThemeFont("font"));
+                Display(sample[1]);
+                Display(Combat.CreateCard<SunqianScriptRecord>(Player));
+                Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, shadow.Texture.ResourcePath);
+                Display(sample[1]);
+                Display(Combat.CreateCard<StrikeIronclad>(Player));
+                Assert.Same(original, shadow.Texture);
+                Display(sample[1]);
+            }
+            binding.Write(CardFrameStyle.Default);
+            Assert.Same(original, shadow.Texture);
+            Assert.Same(originalFont, title.GetThemeFont("font"));
+            foreach (var (part, expected) in controls)
+                Assert.Equal(expected, (part.Position, part.Size, part.Scale, part.SelfModulate, part.Material));
+        }
+        finally
+        {
+            binding.Write(previous);
+            node.QueueFree();
+        }
     }
 
     [Fact]
