@@ -135,7 +135,12 @@ function Refraction(t) {
             0.86,
         ) +
         grad('cupEdge', [white, light, cup, white, light], 0.86, 1) +
-        grad('cupGlass', [white + ':.21', '332348:.16', light + ':.13'], 0.92, 0.35) +
+        // Keep the highlights at the rim and a dark glass well behind the live numeral.
+        grad('cupGlass', [light + ':.34:0', '1a1330:.94:.3', '09071a:.98:.56', '201635:.92:.8', light + ':.28:1'], .92, .35) +
+        '<radialGradient id="cupShade"><stop stop-color="#09061a"/>' +
+        '<stop offset=".38" stop-color="#0c091e" stop-opacity=".91"/>' +
+        '<stop offset=".64" stop-color="#130e26" stop-opacity=".48"/>' +
+        '<stop offset="1" stop-color="#150e28" stop-opacity="0"/></radialGradient>' +
         '<radialGradient id="bloom"><stop stop-color="#' +
         white +
         '" stop-opacity=".9"/><stop offset=".26" stop-color="#' +
@@ -188,6 +193,7 @@ function Refraction(t) {
         l('M3 405Q8 458 31 490Q59 504 114 510', white, 1.1, 0.84) +
         glow(31, 490, 63, 45, blueGlass ? .42 : .59) +
         flare(31, 490, 8);
+    const cost = dot(41, 36, 55, 'url(#cupShade)') + glassCup(light, white);
     if (levels[t] === 'Ancient') {
         // No inner page on a full-art card. The native flame sits at (180, 0).
         const veil = grad('veil', ['100923:.94:0', '151032:.72:.075', '191031:0:.17',
@@ -207,15 +213,10 @@ function Refraction(t) {
             l('M5 147L13 252L5 323', edge, .85) + flare(13, 252, 5));
         return [defs + veil, box(0, 0, 360, 512, 'url(#veil)') +
             glow(0, 518, 207, 116, .22) + glow(360, 8, 157, 88, .18) +
-            upper + lower + head + rays + jewel + glassCup(light, white) + bevel + border, 34];
+            upper + lower + head + rays + jewel + cost + bevel + border, 34];
     }
     const accent = (t >= 2 ? star(315, 12, 3.3, white) : '') + (t === 3 ? star(64, 502, 3.8, white) : '');
-    // Ordinary portraits have no header veil to separate the glass from bright artwork.
-    const shade = '<radialGradient id="cupShade"><stop stop-color="#150e28" stop-opacity=".88"/>' +
-        '<stop offset=".5" stop-color="#150e28" stop-opacity=".62"/>' +
-        '<stop offset="1" stop-color="#150e28" stop-opacity="0"/></radialGradient>';
-    const cost = dot(41, 36, 54, 'url(#cupShade)') + glassCup(light, white);
-    return [defs + shade, base + upper + lower + accent + panel + label + cost + bevel + border, 34];
+    return [defs, base + upper + lower + accent + panel + label + cost + bevel + border, 34];
 }
 
 function roadsidePines(random, ink) {

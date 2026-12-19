@@ -114,7 +114,7 @@ internal sealed class CardFaceLayout
 			case CardFrameStyle.Ink:
 				// The last lines may extend over the shaded hills.
 				if (ancient) Place(34, 173, 327, 491, 266, .94f, 41, 38, .73f);
-				else Place(260, 173, 295, 478, 266, .98f, 40, 265, .78f);
+				else Place(260, 173, 295, 478, 266, .98f, 41, 38, .78f);
 				// Match the slant of inkTitle in violet-frames.cjs without skewing glyphs.
 				title.PivotOffset = title.Size * .5f;
 				title.RotationDegrees = -3.3f;
