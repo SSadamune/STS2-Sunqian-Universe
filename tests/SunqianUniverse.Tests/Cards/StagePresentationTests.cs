@@ -37,6 +37,44 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public void Script_halos_share_one_shader_until_returning_to_the_menu()
+    {
+        static Godot.ShaderMaterial MaterialFor(HaloLine line)
+        {
+            var parent = new Godot.Node2D();
+            try
+            {
+                _ = new ScriptHalo(parent, new(line, Godot.Colors.Aqua, Godot.Colors.White));
+                return (Godot.ShaderMaterial)parent.GetChild<Godot.Node2D>(0).Material;
+            }
+            finally
+            {
+                parent.Free();
+            }
+        }
+
+        try
+        {
+            using var first = MaterialFor(HaloLine.Orbit);
+            using var second = MaterialFor(HaloLine.Seal);
+            Assert.NotSame(first, second);
+            var shared = first.Shader;
+            Assert.True(Godot.GodotObject.IsInstanceValid(shared));
+            Assert.Same(shared, second.Shader);
+
+            StageWarmup.Release();
+            Assert.False(Godot.GodotObject.IsInstanceValid(shared));
+            using var next = MaterialFor(HaloLine.Orbit);
+            Assert.True(Godot.GodotObject.IsInstanceValid(next.Shader));
+            Assert.NotSame(shared, next.Shader);
+        }
+        finally
+        {
+            StageWarmup.Release();
+        }
+    }
+
+    [Fact]
     public void Script_halos_have_distinct_palettes_and_independent_motion()
     {
         var styles = ModelDb.AllPowers.OfType<ScriptPowerTemplate>().Select(StageAura.StyleFor).ToList();
