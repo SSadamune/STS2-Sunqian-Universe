@@ -116,10 +116,10 @@ internal sealed class SoldierStage
 	{
 		float back = SmoothStep(1.62f, 2.23f, Yaw(_body.Torso)) * (1 - _pose.FollowThrough);
 		bool rightNear = _body.RightShoulder.Z >= _body.LeftShoulder.Z;
-		bool farPole = _body.Grip.Z < -10 && _pose.Hold < .3f;
-		// The command points past the far shoulder. The cut crosses
-		// the chest first, then wraps around the far hip.
-		bool behindCape = farPole && (_pose.Order > 0 || _pose.Cut > 0);
+		// During the cut paint the far arm, shaft, gripping fingers, leading
+		// leg and breastplate in that order, even when the butt points at us.
+		bool farPole = _body.CutBehindBody || _body.Grip.Z < -10 && _pose.Hold < .3f;
+		bool behindCape = farPole && _pose.Order > 0;
 		bool hideButt = _pose.Pass > .54f;
 		if (behindCape) Pole();
 		if (back < 1) Cape(1 - back * back);
@@ -142,7 +142,7 @@ internal sealed class SoldierStage
 		if (!farPole && !hideButt) Pole();
 		bool leftFirst = _body.LeftHand.Z < _body.RightHand.Z;
 		if (!farHand && leftFirst) Hand(false);
-		Hand(true);
+		if (!_body.RightElbowInFront) Hand(true);
 		if (!farHand && !leftFirst) Hand(false);
 		_canvas.DrawSetTransform(Vector2.Zero);
 	}
@@ -399,18 +399,20 @@ internal sealed class SoldierStage
 	// The palm rotates about the actual haft. Its radial direction is
 	// determined before projection, including when we see past the fist
 	// straight down the forearm. Keep the thumb end fixed through guard.
-	internal enum Grasp { Palm, Back, AlongPalm, AlongBack, Knuckles, RearBack }
+	internal enum Grasp { Palm, Back, AlongPalm, AlongBack, Knuckles, RearBack, ThumbWeb }
 
-	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right, bool Thrust, bool Rear)
+	internal readonly record struct GripView(Vector2 Axis, Vector2 Arm, float Reach, float Facing, bool Right, bool Thrust, bool Rear, Grasp? CutGrip = null)
 	{
 		internal bool Lengthwise => Thrust || Reach > .77f && Arm.Dot(Axis) > .72f && Abs(Facing) > .22f;
-		internal Grasp Cel => Rear ? Grasp.RearBack : Thrust ? Grasp.AlongBack : Lengthwise
+		internal Grasp Cel => CutGrip ?? (Rear ? Grasp.RearBack : Thrust ? Grasp.AlongBack : Lengthwise
 			? (Facing >= 0 ? Grasp.AlongPalm : Grasp.AlongBack)
 			: Abs(Facing) < .51f || Abs(Arm.Cross(Axis)) < .44f ? Grasp.Knuckles
-			: Facing > 0 ? Grasp.Palm : Grasp.Back;
+			: Facing > 0 ? Grasp.Palm : Grasp.Back);
 		internal bool Mirror => Cel == Grasp.Palm ? !Right : Right;
 		internal Vector2 CuffOffset(float scale)
 		{
+			if (CutGrip != null)
+				return (Axis * -30 + Axis.Orthogonal() * 17).Slide(Arm) * scale;
 			if (Reach < .69f) return Vector2.Zero;
 			float side = (Right ? -1 : 1) * Clamp(Facing * 2.5f, -1, 1);
 			// Only the component across the wrist needs a correction.
@@ -428,7 +430,8 @@ internal sealed class SoldierStage
 		var axis = (Project(hand + body.Axis * 10) - pos).Normalized();
 		var forearm = (hand - elbow).Normalized();
 		float facing = body.GripNormal(right).Dot(TowardEye(hand));
-		return new(axis, arm, forearm.Dot(body.Axis), facing, right, right && body.ThrustGrip, !right && body.RearGrip);
+		Grasp? cutGrip = !right && body.CutAcross ? (body.CutThumbFirst ? Grasp.ThumbWeb : Grasp.AlongPalm) : null;
+		return new(axis, arm, forearm.Dot(body.Axis), facing, right, right && body.ThrustGrip, !right && body.RearGrip, cutGrip);
 	}
 
 	// Mirror *across* the pole. Flipping a world-space axis instead
@@ -446,12 +449,23 @@ internal sealed class SoldierStage
 		var shoulder = right ? _body.RightShoulder : _body.LeftShoulder;
 		var elbow = _body.Elbow(right);
 		float shade = shoulder.Z < 0 ? .86f : 1;
+		if (right && _body.RightElbowInFront)
+		{
+			// The elbow is nearest the viewer. Paint the returning forearm
+			// and fist first, so the upper sleeve covers the inside of the bend.
+			if (!front) return;
+			Limb(new(519, 12, 210, 403), elbow, hand, 96, 22, -6, shade);
+			Hand(true);
+			Limb(new(85, 15, 266, 396), shoulder, elbow, 126, 62, 44, shade);
+			return;
+		}
 		bool raised = right && _pose.Overhead > .29f;
 		if (front == raised)
 		{
 			Limb(new(85, 15, 266, 396), shoulder, elbow, 142, 68, 47, shade, -.21f * (1 - _pose.Overhead));
 		}
-		if (front == (hand.Z > 0 || elbow.Z > 0 || _pose.Sweep > .5f && hand.Z > -85))
+		bool nearForearm = hand.Z > 0 || elbow.Z > 0 || _pose.Sweep > .5f && hand.Z > -85;
+		if (front == (nearForearm && (right || !_body.CutBehindBody)))
 		{
 			Vector2 offset = default;
 			if (Holding(right, hand))
@@ -504,6 +518,38 @@ internal sealed class SoldierStage
 		_white[0] = Colors.White;
 	}
 
+	// Viewed along the thumb web, the index curls behind the shaft and
+	// the thumb crosses it. Keep the wrist on the same side as AlongPalm.
+	private static readonly Vector2[] WebOutline =
+	[
+		new(-40, -32), new(-24, -32), new(-16, -37), new(-7, -37),
+		new(-2, -35), new(7, -37), new(14, -36), new(19, -32),
+		new(25, -32), new(31, -29), new(36, -22), new(36, -15),
+		new(32, -11), new(25, -10), new(23, -6), new(25, 1),
+		new(30, 10), new(30, 20), new(27, 27), new(20, 30), new(11, 29),
+		new(3, 25), new(-12, 21), new(-23, 14), new(-31, 6), new(-40, 3), new(-40, -32)
+	];
+	private static readonly Vector2[] WebShadow =
+	[
+		new(-40, -10), new(-26, -5), new(-13, 8), new(6, 14), new(18, 22),
+		new(25, 21), new(30, 16), new(27, 27), new(20, 30), new(11, 29),
+		new(3, 25), new(-12, 21), new(-23, 14), new(-31, 6), new(-40, 3)
+	];
+	private static readonly Vector2[] ThumbCrease = [new(24, -5), new(19, -11), new(12, -14), new(5, -14)];
+
+	private void DrawThumbWeb()
+	{
+		// The curled fingertips just clear the bottom of the pole.
+		_canvas.DrawCircle(new(-5, 21), 11, new("241c19"));
+		_canvas.DrawCircle(new(-5, 21), 7, new("b47e5b"));
+		_canvas.DrawColoredPolygon(WebOutline, new("dfae87"));
+		_canvas.DrawColoredPolygon(WebShadow, new("b47e5b"));
+		_canvas.DrawLine(new(-4, -34), new(-6, -25), new("885236"), 3, true);
+		_canvas.DrawLine(new(18, -31), new(15, -24), new("885236"), 3, true);
+		_canvas.DrawPolyline(ThumbCrease, new("885236"), 3, true);
+		_canvas.DrawPolyline(WebOutline, new("241c19"), 4, true);
+	}
+
 	private void Hand(bool right)
 	{
 		var hand = right ? _body.RightHand : _body.LeftHand;
@@ -540,8 +586,9 @@ internal sealed class SoldierStage
 		if (planted < 1)
 		{
 			_canvas.DrawSetTransformMatrix(GraspFrame(pos, axis, scale, grip.Mirror));
-			_canvas.DrawTextureRectRegion(Art.Grasp, new Rect2(-48, -48, 96, 96),
-				new Rect2((int)grip.Cel * 384, 0, 384, 384), new Color(Colors.White, 1 - SmoothStep(.54f, 1, planted)));
+			if (grip.Cel == Grasp.ThumbWeb) DrawThumbWeb();
+			else _canvas.DrawTextureRectRegion(Art.Grasp, new Rect2(-48, -48, 96, 96),
+					new Rect2((int)grip.Cel * 384, 0, 384, 384), new Color(Colors.White, 1 - SmoothStep(.54f, 1, planted)));
 		}
 		if (planted > 0) OriginalHand(pos, wrist, scale, right, loose: false, SmoothStep(0, .8f, planted));
 

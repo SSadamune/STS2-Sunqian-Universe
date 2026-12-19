@@ -488,7 +488,7 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         var foot = new SoldierPose(At(SpearPose.CutPlant)).LeftAnkle;
         var previous = At(SpearPose.CutPlant).Tip;
         var velocity = Godot.Vector2.Zero;
-        for (int i = (int)MathF.Round(SpearPose.CutPlant * 1000) + 1; i <= 260; i++)
+        for (int i = (int)MathF.Round(SpearPose.CutPlant * 1000) + 1; i <= 290; i++)
         {
             var pose = At(i * .001f);
             var body = new SoldierPose(pose);
@@ -498,12 +498,75 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             var delta = tip - previous;
             // Screen Y increases downwards. Check the actual trail, including
             // the foreshortened frames as the blade passes the far hip.
-            Assert.True(delta.Y > 0 && delta.Length() > 6, $"Stalled cut at {i} ms");
+            if (i <= 260)
+                Assert.True(delta.Y > 0 && delta.Length() > 6, $"Stalled cut at {i} ms");
+            else
+                Assert.True(delta.Y < 0, $"Blade failed to level at {i} ms");
             if (i * .001f >= SpearPose.Contact) Assert.True(delta.X < 0);
             if (velocity != Godot.Vector2.Zero)
                 Assert.True(MathF.Abs(velocity.AngleTo(delta)) < .12f, $"Broken arc at {i} ms");
             previous = tip;
             velocity = delta;
+        }
+    }
+
+    [Fact]
+    public void Diagonal_cut_rolls_from_palm_to_thumb_without_sliding_or_hiding_the_haft()
+    {
+        var idle = SpearPose.Idle(0);
+        SoldierPose At(int ms) => new(SpearPose.Sample(Gesture.DiagonalCut, ms * .001f, idle, idle));
+        var upright = At(159);
+        float station = (upright.LeftHand - upright.Grip).Dot(upright.Axis);
+        Assert.Equal(SoldierStage.Grasp.Knuckles, SoldierStage.GripAt(upright, false).Cel);
+        for (int i = 98; i <= 290; i++)
+        {
+            var body = At(i);
+            Assert.True(body.LeftHand.DistanceTo(body.Shaft(station)) < .001f, $"Grip slipped at {i} ms");
+            if (i >= 159) Assert.True(body.CutBehindBody);
+            if (i < 175 || i > 205) continue;
+            var grip = SoldierStage.GripAt(body, false);
+            Assert.True(body.CutAcross);
+            Assert.False(grip.Mirror);
+            if (i <= 190) Assert.Equal(SoldierStage.Grasp.AlongPalm, grip.Cel);
+            if (i >= 195) Assert.Equal(SoldierStage.Grasp.ThumbWeb, grip.Cel);
+            Assert.True(grip.Arm.Cross(grip.Axis) < -.3f, $"Haft aligned with bracer at {i} ms");
+        }
+    }
+
+    [Fact]
+    public void Diagonal_cut_swings_the_free_arm_low_and_finishes_with_a_level_backhand_grip()
+    {
+        var idle = SpearPose.Idle(0);
+        for (int i = 98; i <= 320; i++)
+        {
+            var body = new SoldierPose(SpearPose.Sample(Gesture.DiagonalCut, i * .001f, idle, idle));
+            var shoulder = SoldierStage.Project(body.RightShoulder);
+            var elbow = SoldierStage.Project(body.Elbow(true));
+            var fist = SoldierStage.Project(body.RightHand);
+            Assert.True(fist.DistanceTo(elbow) > 105 && shoulder.DistanceTo(elbow) > 100);
+            Assert.True(body.Elbow(true).Z > body.RightHand.Z + 25);
+            Assert.True(body.RightElbowInFront);
+            Assert.InRange(body.Elbow(true).DistanceTo(body.RightHand), 132.99f, 133.01f);
+            Assert.True(fist.Y > shoulder.Y + 45);
+            // The hand trails the step and swings past the elbow below the belt.
+            if (i is >= 155 and <= 165)
+                Assert.True(fist.X < elbow.X - 25 && elbow.X < shoulder.X - 65);
+            if (i is >= 185 and <= 210)
+            {
+                Assert.True(fist.Y > elbow.Y + 85 && body.RightHand.Y < body.Hip.Y);
+                Assert.True(fist.DistanceTo(shoulder) > 225);
+            }
+            if (i < 285) continue;
+
+            // The elbow settles by the ribs, leaving the loose hand below chest height.
+            Assert.InRange(elbow.X - shoulder.X, 15f, 65f);
+            Assert.InRange(fist.Y, shoulder.Y + 40, elbow.Y - 30);
+            Assert.True(fist.X > elbow.X + 85);
+            var grip = SoldierStage.GripAt(body, false);
+            Assert.Equal(SoldierStage.Grasp.RearBack, grip.Cel);
+            Assert.False(grip.Mirror);
+            Assert.True(grip.Axis.X < -.99f && MathF.Abs(grip.Axis.Y) < .08f);
+            Assert.True(grip.Arm.X < 0 && grip.Arm.Y > .3f);
         }
     }
 
@@ -528,11 +591,12 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
         Assert.True(At(.125f).LeftAnkle.Y > 110);
         Assert.True(plant.LeftAnkle.X > 230 && plant.LeftAnkle.Y < 42 && plant.Axis.Y > 0);
         Assert.True(hit.Axis.Y < plant.Axis.Y && hit.Axis.X > .45f && hit.Axis.Z < -.6f && hit.Hip.X > 90);
-        Assert.True(finish.Axis.Y < -.28f && finish.Hip.Y < hit.Hip.Y);
+        Assert.True(MathF.Abs(finish.Axis.Y) < .08f && finish.Hip.Y < hit.Hip.Y);
         Assert.True(At(.22f).Axis.Z < -.97f);
         var blade = finish.Shaft(SpearPose.Blade);
-        Assert.True(blade.X < finish.Hip.X - 560 && blade.Z < -120 && blade.Y < finish.LeftHand.Y - 140);
-        Assert.True(finish.RightHand.X > finish.Hip.X + 100 && finish.RightHand.Y > finish.Hip.Y + 140);
+        Assert.True(blade.X < finish.Hip.X - 560 && blade.Z < -120);
+        Assert.True(finish.RightHand.X > finish.Hip.X + 100);
+        Assert.InRange(finish.RightHand.Y, finish.Hip.Y + 55, finish.RightShoulder.Y - 35);
         Assert.True(finish.Socket(true).DistanceTo(finish.RightAnkle) > 240);
         Assert.True(finish.LeftShoulder.X > finish.Elbow(false).X && finish.Elbow(false).X > finish.LeftHand.X);
         Assert.True(finish.LeftAnkle.X > finish.Hip.X + 150 && finish.LeftAnkle.Y == 41);
@@ -685,11 +749,11 @@ public sealed class StagePresentationTests : SunqianCombatTestSuite
             Assert.NotEqual(front.Cel, rear.Cel);
         }
 
-        // The thrust drives over the haft. The cut turns into depth, showing the knuckles.
+        // The thrust drives over the haft. The cut turns the thumb web toward the viewer.
         var right = Grip(Gesture.Thrust, true, SpearPose.Contact);
         var left = Grip(Gesture.DiagonalCut, false, SpearPose.Contact);
         Assert.False(left.Lengthwise);
-        Assert.Equal(SoldierStage.Grasp.Knuckles, left.Cel);
+        Assert.Equal(SoldierStage.Grasp.ThumbWeb, left.Cel);
         Assert.Equal(SoldierStage.Grasp.AlongBack, right.Cel);
         Assert.NotEqual(right.Mirror, left.Mirror);
     }
