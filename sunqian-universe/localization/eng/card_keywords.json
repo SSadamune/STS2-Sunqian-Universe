@@ -50,6 +50,6 @@
   "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.title": "Family",
   "SUNQIAN_UNIVERSE_KEYWORD_FAMILY.description": "Removing this card from your Deck strengthens the relic [gold]Let's Pretend I Never Had These![/gold].",
   "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.title": "Material Reuse",
-  "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.description": "If this Script is already in your [gold]Script Collection[/gold], playing its corresponding Script card again upgrades this Script.",
-  "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.cardHover": "If this Script is already in your [gold]Script Collection[/gold], playing [gold]{SourceCardName}[/gold] again [gold]upgrades[/gold] this Script."
+  "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.description": "If you've already activated this Script this combat, playing its corresponding Script card again [gold]upgrades[/gold] this Script.",
+  "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.cardHover": "If you've already activated [gold]{ScriptName}[/gold] this combat, playing [gold]{SourceCardName}[/gold] again [gold]upgrades[/gold] this Script."
 }
