@@ -26,7 +26,7 @@ public sealed class CloseFittingArmor : ModCardTemplate
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
-		new DexterityPlatingVar(BasePlating),
+		new ScaledPlatingVar(BasePlating),
 	];
 
 	public override IEnumerable<CardKeyword> CanonicalKeywords =>
@@ -38,6 +38,7 @@ public sealed class CloseFittingArmor : ModCardTemplate
 	[
 		HoverTipFactory.FromPower<PlatingPower>(),
 		HoverTipFactory.FromPower<DexterityPower>(),
+		HoverTipFactory.FromPower<StretchPower>(),
 	];
 
 	public override CardAssetProfile AssetProfile => new(
@@ -51,13 +52,18 @@ public sealed class CloseFittingArmor : ModCardTemplate
 	protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
 		SquSfx.Play(SquSfx.CloseFittingArmorEvent);
-		decimal plating = GetPlatingAmount(Owner.Creature, DynamicVars[nameof(PlatingPower)].BaseValue);
+		decimal plating = GetPlatingAmount(Owner.Creature, DynamicVars[nameof(PlatingPower)].BaseValue, out int stretch);
 		await PowerCmd.Apply<PlatingPower>(
 			choiceContext,
 			Owner.Creature,
 			plating,
 			Owner.Creature,
 			this);
+
+		if (stretch > 0 && Owner.Creature.GetPower<StretchPower>() is { } power)
+		{
+			await PowerCmd.ModifyAmount(choiceContext, power, -stretch, null, null);
+		}
 	}
 
 	protected override void OnUpgrade()
@@ -65,18 +71,18 @@ public sealed class CloseFittingArmor : ModCardTemplate
 		AddKeyword(CardKeyword.Retain);
 	}
 
-	private static decimal GetPlatingAmount(Creature owner, decimal baseAmount)
+	private static decimal GetPlatingAmount(Creature owner, decimal baseAmount, out int stretch)
 	{
-		decimal dexterity = owner.GetPower<DexterityPower>()?.Amount ?? 0m;
-		return Math.Max(0m, baseAmount + dexterity);
+		stretch = owner.GetPowerAmount<StretchPower>();
+		return Math.Max(0m, baseAmount + owner.GetPowerAmount<DexterityPower>() + stretch);
 	}
 
 	/// <summary>
-	/// 卡面显示当前敏捷加成后的覆甲；实际打出时会重新读取敏捷并将结果作为固定层数施加。
+	/// 预览计入敏捷和拉伸，打出时才消耗拉伸。
 	/// </summary>
-	private sealed class DexterityPlatingVar : PowerVar<PlatingPower>
+	private sealed class ScaledPlatingVar : PowerVar<PlatingPower>
 	{
-		public DexterityPlatingVar(decimal baseValue)
+		public ScaledPlatingVar(decimal baseValue)
 			: base(baseValue)
 		{
 		}
@@ -87,7 +93,7 @@ public sealed class CloseFittingArmor : ModCardTemplate
 			Creature? target,
 			bool runGlobalHooks)
 		{
-			decimal amount = GetPlatingAmount(card.Owner.Creature, BaseValue);
+			decimal amount = GetPlatingAmount(card.Owner.Creature, BaseValue, out _);
 			if (!runGlobalHooks || card.CombatState is not { } combatState)
 			{
 				PreviewValue = amount;

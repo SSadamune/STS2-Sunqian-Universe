@@ -179,7 +179,7 @@
   "SUNQIAN_UNIVERSE_CARD_BOWANG_PARADOX_SCRIPT.description": "Choose one of two [gold]{IfUpgraded:show:Scripts+|Scripts}[/gold] to activate. The other is also added to your Script Collection.",
   "SUNQIAN_UNIVERSE_CARD_BOWANG_PARADOX_SCRIPT.selectionScreenPrompt": "Choose a Bowang Paradox Script to activate",
   "SUNQIAN_UNIVERSE_CARD_CLOSE_FITTING_ARMOR.title": "Close-Fitting Armor",
-  "SUNQIAN_UNIVERSE_CARD_CLOSE_FITTING_ARMOR.description": "Gain {PlatingPower:diff()} [gold]Plating[/gold]. This amount is increased by your [gold]Dexterity[/gold].",
+  "SUNQIAN_UNIVERSE_CARD_CLOSE_FITTING_ARMOR.description": "Gain {PlatingPower:diff()} [gold]Plating[/gold]. This amount is increased by your [gold]Dexterity[/gold] and [gold]Stretch[/gold].",
   "SUNQIAN_UNIVERSE_CARD_LOYALTY_OVER_KIN.title": "Loyalty Over Kin",
   "SUNQIAN_UNIVERSE_CARD_LOYALTY_OVER_KIN.description": "Deal {Damage:diff()} damage.\nExhaust the 2 cards in your Draw Pile with the highest [gold]rarity?[/gold]: for each card Exhausted, gain {StrengthPower:diff()} [gold]Strength[/gold] and deal damage again.",
   "SUNQIAN_UNIVERSE_CARD_LOYALTY_OVER_KIN.exhaustPriority": "Exhaust priority: Quest > Ancient > Rare > Event > Uncommon > Common",
