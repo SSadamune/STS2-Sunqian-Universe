@@ -167,7 +167,7 @@
   "SUNQIAN_UNIVERSE_CARD_PORTAL.title": "Portal",
   "SUNQIAN_UNIVERSE_CARD_PORTAL.description": "[gold]Scry[/gold] {Scry:diff()}. Draw a card.\nIf it is an [gold]Attack[/gold], play it at a random target.",
   "SUNQIAN_UNIVERSE_CARD_LINK_TO_HEAVEN.title": "Link to Heaven",
-  "SUNQIAN_UNIVERSE_CARD_LINK_TO_HEAVEN.description": "At the start of each turn, [gold]Scry[/gold] [blue]3[/blue]. [gold]Exhaust[/gold] the selected cards instead of discarding them. Gain [blue]3[/blue] [gold]Vigor[/gold] per Attack, [blue]2[/blue] [gold]Stretch[/gold] per Skill, and {energyPrefix:energyIcons(1)} per Power.",
+  "SUNQIAN_UNIVERSE_CARD_LINK_TO_HEAVEN.description": "At the start of each turn, [gold]Scry[/gold] {Scry:diff()}. [gold]Exhaust[/gold] the selected cards instead of discarding them. Gain [blue]3[/blue] [gold]Vigor[/gold] per Attack, [blue]2[/blue] [gold]Stretch[/gold] per Skill, and {energyPrefix:energyIcons(1)} per Power.",
   "SUNQIAN_UNIVERSE_CARD_BLITZKRIEG.title": "Blitzkrieg",
   "SUNQIAN_UNIVERSE_CARD_BLITZKRIEG.description": "Deal {Damage:diff()} damage.\nPlay all [gold]Strike[/gold] and [gold]Blitzkrieg[/gold] from your [gold]Hand[/gold] and [gold]Draw Pile[/gold] targeting this enemy.",
   "SUNQIAN_UNIVERSE_CARD_KILLING_INTENT_PERCEPTION.title": "Killing Intent Perception",

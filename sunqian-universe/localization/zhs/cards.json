@@ -167,7 +167,7 @@
   "SUNQIAN_UNIVERSE_CARD_PORTAL.title": "传送门",
   "SUNQIAN_UNIVERSE_CARD_PORTAL.description": "[gold]预见[/gold]{Scry:diff()}。\n抽1张牌。\n如果抽到的是[gold]攻击[/gold]牌，对随机目标打出。",
   "SUNQIAN_UNIVERSE_CARD_LINK_TO_HEAVEN.title": "天意连接",
-  "SUNQIAN_UNIVERSE_CARD_LINK_TO_HEAVEN.description": "每回合开始时[gold]预见[/gold][blue]3[/blue]。选中的牌改为[gold]消耗[/gold]。每张被[gold]消耗[/gold]的[gold]攻击[/gold]/[gold]技能[/gold]/[gold]能力[/gold]牌给予[blue]3[/blue]点[gold]活力[/gold]/[blue]2[/blue]点[gold]拉伸[/gold]/{energyPrefix:energyIcons(1)}。",
+  "SUNQIAN_UNIVERSE_CARD_LINK_TO_HEAVEN.description": "每回合开始时[gold]预见[/gold]{Scry:diff()}。选中的牌改为[gold]消耗[/gold]。每张被[gold]消耗[/gold]的[gold]攻击[/gold]/[gold]技能[/gold]/[gold]能力[/gold]牌给予[blue]3[/blue]点[gold]活力[/gold]/[blue]2[/blue]点[gold]拉伸[/gold]/{energyPrefix:energyIcons(1)}。",
   "SUNQIAN_UNIVERSE_CARD_BLITZKRIEG.title": "闪电战",
   "SUNQIAN_UNIVERSE_CARD_BLITZKRIEG.description": "造成{Damage:diff()}点伤害。\n对该敌人打出[gold]手牌[/gold]和[gold]抽牌堆[/gold]中所有的[gold]打击[/gold]和[gold]闪电战[/gold]。",
   "SUNQIAN_UNIVERSE_CARD_KILLING_INTENT_PERCEPTION.title": "杀意感知",
