@@ -28,7 +28,6 @@ internal static class SunqianCharacterSelectBgmPatch
 		if (!charSelectButton.IsLocked && charSelectButton.Character is SunqianCharacter)
 		{
 			SunqianSelectBgm.Play();
-			Squ.Presentation.StageWarmup.Request();
 			return;
 		}
 
