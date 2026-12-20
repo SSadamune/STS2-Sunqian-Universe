@@ -56,10 +56,12 @@ internal partial class NArmourFrame : Node2D
 
 	private static readonly Dictionary<(CardFrameStyle, CardRarity), Texture2D> Faces = new();
 	private static readonly Dictionary<CardRarity, Texture2D> GlassCups = new();
+	private static readonly Dictionary<CardRarity, Texture2D> InkCups = new();
 	private static readonly Dictionary<CardType, Texture2D> Icons = new();
-	private static Texture2D? _cup, _inkCup;
+	private static Texture2D? _cup;
 	private static Texture2D? _attackSeal, _skillSeal, _powerSeal;
-	internal static Texture2D InkCup => _inkCup ??= LoadTexture("Ink.Cup");
+	internal static Texture2D InkCup(CardRarity rarity) =>
+		InkCups.TryGetValue(rarity, out var cup) ? cup : InkCups[rarity] = LoadTexture($"Ink.{rarity}.Cup");
 	internal static Texture2D? InkSeal(string caption) => caption switch
 	{
 		"攻击" or "攻擊" => _attackSeal ??= LoadTexture("Ink.AttackSeal"),
@@ -134,7 +136,7 @@ internal partial class NArmourFrame : Node2D
 	private Vector2 _portraitOrigin, _portraitScale;
 	private Texture2D? _face, _shadowTexture;
 	private TextureRect _energy = null!;
-	private Texture2D? _energyTexture;
+	private Texture2D? _energyTexture, _appliedCup;
 	private Texture2D? _glassCup;
 	internal Texture2D? VisibleGlassCup => _energy.Visible ? _glassCup : null;
 	private Color _plaqueColor;
@@ -147,6 +149,7 @@ internal partial class NArmourFrame : Node2D
 	private Vector2 _descriptionScale;
 
 	private CardFaceLayout? _layout;
+	internal void RefreshCostColor() => _layout?.RefreshCostColor();
 
 	internal void Bind(NCard card, CardType type, CardRarity frameRarity, CardFrameStyle style)
 	{
@@ -254,12 +257,13 @@ internal partial class NArmourFrame : Node2D
 			if (style != CardFrameStyle.Ink) return;
 		}
 		// Reload can supply a fresh icon without changing the frame.
-		var cup = style == CardFrameStyle.Ink ? InkCup : (_cup ??= LoadTexture("Cup"));
+		var cup = style == CardFrameStyle.Ink ? InkCup(frameRarity) : (_cup ??= LoadTexture("Cup"));
 		if (_energy.Texture != cup)
 		{
 			_energyTexture = _energy.Texture;
 			_energy.Texture = cup;
 		}
+		_appliedCup = cup;
 	}
 
 	internal void Clear()
@@ -290,8 +294,9 @@ internal partial class NArmourFrame : Node2D
 		_portrait.Scale = _portraitScale;
 		_plaque.SelfModulate = _plaqueColor;
 		_shadow.Texture = _shadowTexture;
-		if (_energy.Texture != null && (_energy.Texture == _cup || _energy.Texture == _inkCup))
+		if (_appliedCup != null && _energy.Texture == _appliedCup)
 			_energy.Texture = _energyTexture;
+		_appliedCup = null;
 		Hide();
 	}
 

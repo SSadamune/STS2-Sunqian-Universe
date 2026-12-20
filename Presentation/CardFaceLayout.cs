@@ -1,6 +1,7 @@
 #nullable enable
 using Godot;
 using MegaCrit.Sts2.addons.mega_text;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Settings;
 
@@ -32,6 +33,10 @@ internal sealed class CardFaceLayout
 	}
 	private static readonly ShaderMaterial GlassMask = Mask(Radius(CardFrameStyle.Refraction));
 	private static readonly ShaderMaterial PaperMask = Mask(Radius(CardFrameStyle.Ink));
+	private static readonly Color InkNormal = new("251b32");
+	private static readonly Color InkDiscount = new("005937");
+	private static readonly Color InkInsufficient = new("a30921");
+	private static readonly Color InkIncrease = new("1545a0");
 
 	private readonly record struct Placement(Control Node, Vector2 Position, Vector2 Size, Vector2 Scale)
 	{
@@ -63,6 +68,8 @@ internal sealed class CardFaceLayout
 	private readonly bool _clipTitle;
 	private readonly int _minTitleSize;
 	private readonly Color? _titleShadow;
+	private readonly Color? _costShadow;
+	private Color? _nativeCostColor, _nativeCostOutlineColor;
 	private readonly int? _titleOutline, _costOutline;
 	private readonly Control _cost;
 	private readonly Placement _title, _description, _energy;
@@ -99,7 +106,13 @@ internal sealed class CardFaceLayout
 			title.AddThemeFontOverride("font", font);
 		title.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
 		title.AddThemeConstantOverride("outline_size", 0);
-		_cost.AddThemeConstantOverride("outline_size", style == CardFrameStyle.Ink ? 8 : 1);
+		_cost.AddThemeConstantOverride("outline_size", style == CardFrameStyle.Ink ? 2 : 1);
+		if (style == CardFrameStyle.Ink)
+		{
+			_costShadow = _cost.HasThemeColorOverride("font_shadow_color") ? _cost.GetThemeColor("font_shadow_color") : null;
+			_cost.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
+			RefreshCostColor();
+		}
 		_energyColor = _energy.Node.SelfModulate;
 		// Ink supplies its cup on the live energy node. Other layouts draw it on the frame.
 		_type.SelfModulate = Colors.Transparent;
@@ -157,6 +170,23 @@ internal sealed class CardFaceLayout
 		return true;
 	}
 
+	// Use the game's resolved color so discounts, insufficient energy and play previews
+	// retain their priority without resolving modifiers or running combat hooks a second time.
+	internal void RefreshCostColor()
+	{
+		if (_style != CardFrameStyle.Ink) return;
+		var color = _cost.GetThemeColor("font_color");
+		_nativeCostColor = _cost.HasThemeColorOverride("font_color") ? color : null;
+		_nativeCostOutlineColor = _cost.HasThemeColorOverride("font_outline_color") ? _cost.GetThemeColor("font_outline_color") : null;
+		var ink = color == StsColors.green ? InkDiscount
+			: color == StsColors.red ? InkInsufficient
+			: color == StsColors.energyBlue ? InkIncrease
+			: InkNormal;
+		_cost.AddThemeColorOverride("font_color", ink);
+		// A thin matching stroke adds weight without changing font metrics or the icon scale.
+		_cost.AddThemeColorOverride("font_outline_color", ink);
+	}
+
 	internal void Restore(TextureRect portrait)
 	{
 		if (portrait.Material == _mask) portrait.Material = null;
@@ -170,6 +200,15 @@ internal sealed class CardFaceLayout
 		else title.RemoveThemeConstantOverride("outline_size");
 		if (_costOutline is { } costOutline) _cost.AddThemeConstantOverride("outline_size", costOutline);
 		else _cost.RemoveThemeConstantOverride("outline_size");
+		if (_style == CardFrameStyle.Ink)
+		{
+			if (_costShadow is { } costShadow) _cost.AddThemeColorOverride("font_shadow_color", costShadow);
+			else _cost.RemoveThemeColorOverride("font_shadow_color");
+			if (_nativeCostColor is { } color) _cost.AddThemeColorOverride("font_color", color);
+			else _cost.RemoveThemeColorOverride("font_color");
+			if (_nativeCostOutlineColor is { } edge) _cost.AddThemeColorOverride("font_outline_color", edge);
+			else _cost.RemoveThemeColorOverride("font_outline_color");
+		}
 		_title.Restore();
 		title.PivotOffset = _titlePivot;
 		title.Rotation = _titleRotation;

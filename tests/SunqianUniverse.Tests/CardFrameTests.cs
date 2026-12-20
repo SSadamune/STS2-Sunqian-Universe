@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
@@ -123,7 +124,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Assert.Equal(0f, icon.SelfModulate.A);
             binding.Write(CardFrameStyle.Ink);
             Assert.True(icon.Position.X < 0 && icon.Position.Y < 0);
-            Assert.Same(NArmourFrame.InkCup, icon.Texture);
+            Assert.Same(NArmourFrame.InkCup(CardRarity.Ancient), icon.Texture);
             Assert.Equal(1f, icon.SelfModulate.A);
             Assert.Equal(-3.3f, title.RotationDegrees, 3);
             Assert.Equal(art, (fullArt.Texture, fullArt.GetRect(), fullArt.Material));
@@ -412,7 +413,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                     Assert.Equal(style == CardFrameStyle.Ink ? i + 1f : 0f, material.GetShaderParameter("ink_rank").AsSingle());
                     if (style == CardFrameStyle.Ink)
                     {
-                        Assert.Same(NArmourFrame.InkCup, energy.Texture);
+                        Assert.Same(NArmourFrame.InkCup(item.Rarity), energy.Texture);
                         Assert.NotSame(item.EnergyIcon, energy.Texture);
                         Assert.Equal(-3.3f, title.RotationDegrees, 3);
                         Assert.Equal(title.Size * .5f, title.PivotOffset);
@@ -440,7 +441,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                     Assert.True(title.Position.Y < -140);
                     Assert.True(rules.Size.Y * rules.Scale.Y >= 135);
                     Assert.Equal(style == CardFrameStyle.Ink ? -3.3f : 0f, title.RotationDegrees, 3);
-                    Assert.Same(style == CardFrameStyle.Ink ? NArmourFrame.InkCup : link.EnergyIcon, energy.Texture);
+                    Assert.Same(style == CardFrameStyle.Ink ? NArmourFrame.InkCup(CardRarity.Ancient) : link.EnergyIcon, energy.Texture);
                     Assert.Equal(style == CardFrameStyle.Ink ? 1f : 0f, energy.SelfModulate.A);
                     if (!string.IsNullOrEmpty(path) && DisplayServer.GetName() != "headless")
                     {
@@ -499,12 +500,68 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                     Assert.Equal(show, energy.IsVisibleInTree());
                     var frame = Assert.Single(node.GetNode<Control>("%Frame").GetParent().GetChildren().OfType<NArmourFrame>());
                     Assert.Equal(show && style == CardFrameStyle.Refraction, frame.VisibleGlassCup != null);
-                    if (style == CardFrameStyle.Ink && show) Assert.Same(NArmourFrame.InkCup, energy.Texture);
+                    if (style == CardFrameStyle.Ink && show) Assert.Same(NArmourFrame.InkCup(card.Rarity), energy.Texture);
                 }
                 var path = System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW");
                 if (!string.IsNullOrEmpty(path) && DisplayServer.GetName() != "headless")
                     await Capture([stargazing, zero, x, paid, upgraded, zero, x, paid],
                         System.IO.Path.ChangeExtension(path, style + ".Costs.png"));
+            }
+        }
+        finally
+        {
+            NCardInlay.SetStyle(previous);
+            node.QueueFree();
+        }
+    }
+
+    [Fact]
+    public async Task Ink_costs_keep_native_states_readable_on_all_five_cups()
+    {
+        var previous = NCardInlay.Style;
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            var label = node.GetNode<Label>("%EnergyLabel");
+            var icon = node.GetNode<TextureRect>("%EnergyIcon");
+            var cards = new CardModel[] { await AddToHand<StrikeLongtao>(), await AddToHand<StarryNightStrike>(),
+                await AddToHand<Phasing>(), await AddToHand<Blitzkrieg>(), await AddToHand<LinkToHeaven>() };
+            var cups = new HashSet<Texture2D>();
+            NCardInlay.SetStyle(CardFrameStyle.Ink);
+            void Check(string hex)
+            {
+                node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+                var color = label.GetThemeColor("font_color");
+                Assert.Equal(new Color(hex), color);
+                Assert.Equal(color, label.GetThemeColor("font_outline_color"));
+                Assert.True(label.GetThemeConstant("outline_size") > 0);
+                using var image = icon.Texture.GetImage();
+                var fill = image.GetPixel(image.GetWidth() / 2, image.GetHeight() / 2);
+                float contrast = (fill.SrgbToLinear().Luminance + .05f) / (color.SrgbToLinear().Luminance + .05f);
+                Assert.True(contrast >= 4.5f, $"{node.Model!.Id}: {hex} on {fill.ToHtml()} = {contrast:F2}");
+            }
+            foreach (var card in cards)
+            {
+                await PlayerCmd.SetEnergy(10, Player);
+                node.Model = card;
+                Check("251b32");
+                Assert.True(cups.Add(icon.Texture));
+                card.EnergyCost.SetThisCombat(0);
+                Check("005937");
+                card.EnergyCost.SetThisCombat(card.EnergyCost.Canonical + 1);
+                Check("1545a0");
+                await PlayerCmd.SetEnergy(0, Player);
+                Check("a30921");
+                node.SetPretendCardCanBePlayed(true);
+                Assert.Equal(new Color("251b32"), label.GetThemeColor("font_color"));
+                node.SetPretendCardCanBePlayed(false);
+                Assert.Equal(new Color("a30921"), label.GetThemeColor("font_color"));
+                NCardInlay.SetStyle(CardFrameStyle.Default);
+                Assert.Equal(StsColors.red, label.GetThemeColor("font_color"));
+                Assert.NotEqual(new Color("a30921"), label.GetThemeColor("font_outline_color"));
+                NCardInlay.SetStyle(CardFrameStyle.Ink);
+                Assert.Equal(new Color("a30921"), label.GetThemeColor("font_color"));
             }
         }
         finally
@@ -593,10 +650,13 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                         if (style == CardFrameStyle.Default) nativeFrames.Add(card.Id, frame.Texture);
                         else Assert.Same(nativeFrames[card.Id], frame.Texture);
                     }
-                    else if (rarity == CardRarity.Ancient)
-                        Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree(), $"{style} {card.Id} full art");
                     else
-                        Assert.Same(reference[rarity!.Value], shadow.Texture);
+                    {
+                        if (style == CardFrameStyle.Ink) Assert.Same(NArmourFrame.InkCup(rarity!.Value), energy.Texture);
+                        if (rarity == CardRarity.Ancient)
+                            Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree(), $"{style} {card.Id} full art");
+                        else Assert.Same(reference[rarity!.Value], shadow.Texture);
+                    }
                 }
             }
             if (System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW") != null)

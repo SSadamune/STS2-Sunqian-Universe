@@ -41,37 +41,21 @@ async function inkSeals() {
     await stamp('Power', glyph(neng, 182, 142, 10), glyph(li, 170, 132, 166));
 }
 
-// Paint on the same 74 × 74 grid as the pool's live cost icon. Reuse its alpha,
-// including the gaps between the feet, without changing any inline energy symbols.
-async function inkCup() {
+// Keep the pool icon's silhouette, including the gaps between the feet.
+// The Ancient cup follows the gilded title instead of the narrow bronze underline.
+const inkPaper = ['e4d6ef', 'faf7ef', 'abe6df', 'ffd88c', 'ffe1a3'];
+async function inkCups() {
+    const width = 296, height = 296;
     const mask = await sharp(path.join(__dirname, '../images/character/EnergyIconBig.png'))
-        .resize(296, 296).png().toBuffer();
-    const ink = '26172b', gold = 'url(#brass)', ivory = 'fff1c4', random = rng(721);
-    const defs = grad('brass', ['a76237', 'f5c478', 'ffe6aa', 'ce8346', 'ffe7a9'], .91, .24) +
-        grad('lacquer', ['c14a32', '832337', '511d32', '28182d'], .15, 1);
-    const posts = at(30, 4, p('M-3 5L0 0L3 5Z M-2 8H2V19H-2Z', gold) +
-        l('M-3 6H3M-1 9V15', ivory, .81)) +
-        at(44, 7, p('M-3 5L0 0L3 5Z M-2 8H2V20H-2Z', gold) +
-            l('M-3 6H3M-1 9V17', ivory, .81));
-    const feet = p('M26 45L32 49L23 66Z M35 49H43L39 70Z M46 49L52 45L55 66Z', gold) +
-        p('M26 50L29 52L23 66Z M36 53H40L39 70Z M50 51L53 49L55 66Z', '77373a') +
-        l('M27 51L24 61M38 54L39 65M52 52L54 62', ivory, .7);
-    const body = p('M6 23Q8 8 21 14C32 19 48 31 67 8C64 24 53 24 53 42Q53 52 39 53Q25 52 24 43Q23 24 6 23Z',
-        'url(#lacquer)', ink, 1.6) +
-        p('M7 21Q11 10 21 15C36 23 49 32 66 9Q60 29 39 26C24 24 20 12 7 21Z', gold) +
-        p('M7 22C18 13 26 26 37 27Q26 29 19 23Q14 20 7 22Z', ivory) +
-        p('M22 35Q29 48 54 35L53 47Q37 58 25 47Z', ink, 'none', 0, .63) +
-        p('M23 40Q39 46 55 40L54 45Q39 51 24 45Z', gold, ink, .85) +
-        l('M24 42Q38 47 54 42M10 17Q14 12 22 16M47 25Q57 24 64 14', ivory, .83) +
-        p('M25 38Q23 27 16 24Q24 26 27 35Z M51 39Q51 27 61 23Q55 27 51 39Z', gold);
-    const grain = repeat(54, () => {
-        const x = 24 + random() * 28, y = 29 + random() * 18;
-        return at(x, y, p('M0 0L6 -.22L1 .35Z', random() < .5 ? ivory : ink), -11, .25 + random(), .28);
-    });
-    const svg = `<svg width="296" height="296" viewBox="0 0 74 74" xmlns="http://www.w3.org/2000/svg">
-        <defs>${defs}</defs>${box(0, 0, 74, 74, ink) + feet + posts + body + grain}</svg>`;
-    await sharp(Buffer.from(svg)).composite([{ input: mask, blend: 'dest-in' }])
-        .png().toFile(path.join(output, 'Ink.Cup.png'));
+        .resize(width, height).png().toBuffer();
+    const inset = await sharp(mask).extractChannel('alpha').dilate(8).raw().toBuffer();
+    const solid = color => sharp({ create: { width, height, channels: 3, background: '#' + color } });
+    for (const [tier, name] of levels.entries()) {
+        const face = await solid(inkPaper[tier]).joinChannel(inset, { raw: { width, height, channels: 1 } })
+            .png().toBuffer();
+        await solid('251b32').composite([{ input: face }, { input: mask, blend: 'dest-in' }])
+            .png().toFile(path.join(output, 'Ink.' + name + '.Cup.png'));
+    }
 }
 
 const levels = ['Basic', 'Common', 'Uncommon', 'Rare', 'Ancient'];
@@ -314,7 +298,7 @@ function postRoad() {
 function inkTitle(t) {
     const random = rng(2192);
     const ancient = levels[t] === 'Ancient';
-    const paper = ['e4d6ef', 'faf7ef', 'abe6df', 'ffd88c', 'url(#bronze)'][t];
+    const paper = ancient ? 'url(#bronze)' : inkPaper[t];
     return at(
         ancient ? 71 : -5,
         ancient ? 61 : 269,
@@ -456,7 +440,7 @@ function Astrolabe(t) {
 
 (async () => {
     if (process.argv.includes('--seal')) return inkSeals();
-    if (process.argv.includes('--cup')) return inkCup();
+    if (process.argv.includes('--cup')) return inkCups();
     for (const draw of [Refraction, Ink, Astrolabe]) {
         if (process.argv.includes('--active') && draw === Astrolabe) continue;
         for (const [tier, name] of levels.entries()) {

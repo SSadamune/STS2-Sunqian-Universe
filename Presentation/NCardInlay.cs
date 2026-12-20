@@ -109,6 +109,8 @@ internal partial class NCardInlay : Node2D
 	internal static NCardInlay? Find(NCard card) =>
 		card.IsNodeReady() ? card.Body.GetNodeOrNull<NCardInlay>(LayerName) : null;
 
+	internal void RefreshCostColor() => _frame?.RefreshCostColor();
+
 	internal static void Refresh(NCard card)
 	{
 		if (!card.IsNodeReady()) return;
@@ -209,6 +211,17 @@ internal static class CardInlayPatch
 {
 	[HarmonyPostfix]
 	private static void Postfix(NCard __instance) => NCardInlay.Refresh(__instance);
+}
+
+[HarmonyPatch(typeof(NCard), "UpdateEnergyCostColor")]
+internal static class InkCostColorPatch
+{
+	[HarmonyPostfix]
+	private static void Postfix(NCard __instance)
+	{
+		if (CardMotif.Owns(__instance.Model) && NCardInlay.Style == CardFrameStyle.Ink)
+			NCardInlay.Find(__instance)?.RefreshCostColor();
+	}
 }
 
 [HarmonyPatch(typeof(NCard), "UpdateTitleLabel")]
