@@ -7,6 +7,13 @@
 - Preserve user-provided wording and formatting exactly when specified; do not add unsolicited caveats or explanations.
 - Card changes implicitly last for the current combat. Omit that duration from player-facing text; explicitly label exceptions such as permanent or this-turn changes.
 
+## Card description line breaks
+
+- Put line breaks between fixed effects in the card description.
+- When an optional clause occupies its own line, include the separator in that clause so it disappears with the text. Prefixes such as `{SelfHarmText}` end with `\n`. Suffixes such as `{ChargeText}` and `{SlightRevisionText}` begin with `\n`.
+- Never repeat a separator supplied by a clause. For example, write `{SelfHarmText}{SummonText}` in both languages. Leave adjacent keyword merging to `RowKeywordsCardPatch`.
+- Check Chinese and English descriptions with each optional clause shown and hidden for leading, trailing, or doubled line breaks.
+
 ## Unreleased renames
 
 - Renames introduced on this branch have not shipped. Rename code and localization identifiers directly; do not add old-save compatibility aliases or migration patches for these renames.

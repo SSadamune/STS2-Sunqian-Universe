@@ -425,5 +425,5 @@
   "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.title": "目中无人",
   "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.description": "{SummonText}\n[gold]二弟[/gold]解锁[gold]逼王无视[/gold]。",
   "SUNQIAN_UNIVERSE_CARD_HUMANOID.title": "类人生物",
-  "SUNQIAN_UNIVERSE_CARD_HUMANOID.description": "{SelfHarmText}\n{SummonText}\n[gold]三弟[/gold]解锁[gold]精神污染[/gold]。"
+  "SUNQIAN_UNIVERSE_CARD_HUMANOID.description": "{SelfHarmText}{SummonText}\n[gold]三弟[/gold]解锁[gold]精神污染[/gold]。"
 }

@@ -425,5 +425,5 @@
   "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.title": "Haughty Gaze",
   "SUNQIAN_UNIVERSE_CARD_HAUGHTY_GAZE.description": "{SummonText}\n[gold]Second Brother[/gold] unlocks [gold]Swaggering Disregard[/gold].",
   "SUNQIAN_UNIVERSE_CARD_HUMANOID.title": "Humanoid",
-  "SUNQIAN_UNIVERSE_CARD_HUMANOID.description": "{SelfHarmText}\n{SummonText}\n[gold]Third Brother[/gold] unlocks [gold]Mental Pollution[/gold]."
+  "SUNQIAN_UNIVERSE_CARD_HUMANOID.description": "{SelfHarmText}{SummonText}\n[gold]Third Brother[/gold] unlocks [gold]Mental Pollution[/gold]."
 }

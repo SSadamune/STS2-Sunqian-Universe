@@ -37,9 +37,17 @@ public sealed class HumanoidTests : SunqianCombatTestSuite
         Assert.Equal(CardType.Skill, card.Type);
         Assert.Equal(CardRarity.Common, card.Rarity);
         Assert.Equal(4, card.SelfHarmAmount);
-        Assert.Contains("三弟", card.GetDescriptionForPile(PileType.Hand));
+        var lines = card.GetDescriptionForPile(PileType.Hand).Split('\n');
+        Assert.Equal(2, lines.Length);
+        Assert.Contains("自残", lines[0]);
+        Assert.Contains("召唤", lines[0]);
+        Assert.Contains("三弟", lines[0]);
+        Assert.Contains("精神污染", lines[1]);
         int before = Player.Creature.CurrentHp;
         await Play(card);
+        var after = card.GetDescriptionForPile(PileType.Discard);
+        Assert.DoesNotContain("自残", after);
+        Assert.StartsWith("[gold]召唤[/gold]", after);
         Assert.Equal(before - 4, Player.Creature.CurrentHp);
         Assert.Equal(hp, Third.MaxHp);
         Assert.True(Third.GetPower<MentalPollutionPower>()!.IsActive);
