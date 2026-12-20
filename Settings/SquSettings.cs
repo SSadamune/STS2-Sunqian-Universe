@@ -4,6 +4,8 @@ using STS2RitsuLib.Data;
 
 namespace Squ.Settings;
 
+public enum CardFrameStyle { Default, Amethyst, Refraction, Ink, Astrolabe }
+
 public enum StageDetail { Full, MotionOnly, Static }
 
 /// <summary>
@@ -17,7 +19,7 @@ public sealed class SquSettings
 	public const int MinSfxVolumePercent = 0;
 	public const int MaxSfxVolumePercent = 100;
 	public const int DefaultSfxVolumePercent = 50;
-	public const bool DefaultSimpleCardFrames = true;
+	public const CardFrameStyle DefaultCardFrame = CardFrameStyle.Refraction;
 
 	public const NeutralContentPermissionMode DefaultNeutralPotionModificationMode =
 		NeutralContentPermissionMode.WhenModCharacterPresent;
@@ -50,7 +52,14 @@ public sealed class SquSettings
 
 	public StageDetail Presentation { get; set; } = StageDetail.Full;
 
-	public bool SimpleCardFrames { get; set; } = DefaultSimpleCardFrames;
+	// A new key resets only this preference. Ignore the old CardFrame and SimpleCardFrames keys.
+	public CardFrameStyle CardTemplate { get; set; } = DefaultCardFrame;
+
+	internal CardFrameStyle SelectedFrame() => CardTemplate switch
+	{
+		CardFrameStyle.Default or CardFrameStyle.Refraction or CardFrameStyle.Ink => CardTemplate,
+		_ => DefaultCardFrame,
+	};
 
 	public string PreviewSfxId { get; set; } = SquSfxPreview.DefaultId;
 

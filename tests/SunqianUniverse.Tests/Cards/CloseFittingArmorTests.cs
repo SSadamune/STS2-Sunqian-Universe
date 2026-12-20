@@ -29,6 +29,24 @@ public sealed class CloseFittingArmorTests : SunqianCombatTestSuite
     }
 
     [Fact]
+    public async Task Preview_includes_both_bonuses_and_play_spends_only_stretch()
+    {
+        await ApplyPower<DexterityPower>(Player.Creature, 2);
+        await ApplyPower<StretchPower>(Player.Creature, 4);
+        var card = await AddToHand<CloseFittingArmor>();
+        var plating = card.DynamicVars[nameof(PlatingPower)];
+        plating.UpdateCardPreview(card, CardPreviewMode.Normal, Player.Creature, true);
+        Assert.Equal(9, plating.PreviewValue);
+        CardTestAssertions.AssertPowerAmount<StretchPower>(Player.Creature, 4);
+
+        await Play(card);
+
+        CardTestAssertions.AssertPowerAmount<PlatingPower>(Player.Creature, 9);
+        CardTestAssertions.AssertPowerAmount<DexterityPower>(Player.Creature, 2);
+        Assert.Null(Player.Creature.GetPower<StretchPower>());
+    }
+
+    [Fact]
     public async Task Negative_dexterity_cannot_make_plating_negative()
     {
         await ApplyPower<DexterityPower>(Player.Creature, 1);

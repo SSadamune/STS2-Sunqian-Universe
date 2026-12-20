@@ -27,24 +27,29 @@ public sealed class LinkToHeavenTests : SunqianCombatTestSuite
         var card = await AddToHand<LinkToHeaven>();
         if (upgraded) Upgrade(card);
         Assert.Equal(1, card.EnergyCost.GetResolved());
-        Assert.Equal(upgraded, card.Keywords.Contains(CardKeyword.Innate));
+        Assert.DoesNotContain(CardKeyword.Innate, card.Keywords);
+        int scry = upgraded ? 5 : 3;
         var description = card.GetDescriptionForPile(PileType.Hand);
+        Assert.Contains($"[gold]预见[/gold]{scry}。", description);
         Assert.Contains("[gold]活力[/gold]", description);
         Assert.Contains("[gold]拉伸[/gold]", description);
         await Play(card);
         var power = Assert.IsType<LinkToHeavenPower>(Player.Creature.GetPower<LinkToHeavenPower>());
-        Assert.Equal(3, power.Amount);
+        Assert.Equal(scry, power.Amount);
 
         await CardPileCmd.Add(PileType.Draw.GetPile(Player).Cards.ToArray(), PileType.Discard);
-        await AddCardToPile<StrikeIronclad>(PileType.Draw);
-        await AddCardToPile<DefendIronclad>(PileType.Draw);
-        await AddCardToPile<SunqianUniverse>(PileType.Draw);
+        for (int i = 0; i < 2; i++)
+        {
+            await AddToDrawPileTop<StrikeIronclad>();
+            await AddToDrawPileTop<DefendIronclad>();
+            await AddToDrawPileTop<SunqianUniverse>();
+        }
         var draw = PileType.Draw.GetPile(Player).Cards.ToArray();
-        var selected = draw.Single(c => c.Type == type);
+        var selected = draw.Take(scry).Last(c => c.Type == type);
         int before = Player.PlayerCombatState!.Energy;
         var selector = new ScriptedCardSelector().ThenSelect(options =>
         {
-            Assert.Equal(draw, options.ToArray());
+            Assert.Equal(draw.Take(scry), options.ToArray());
             return [selected];
         });
         using (UseCardSelector(selector))

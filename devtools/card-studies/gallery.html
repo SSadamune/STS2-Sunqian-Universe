@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>孙乾宇宙 · 卡面选集</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --warm: #edce9e;
+            --line: #41404a;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            background: #181920;
+            color: #ecebe8;
+            font:
+                15px/1.6 'Microsoft YaHei',
+                sans-serif;
+            margin: 0;
+        }
+        main {
+            max-width: 1520px;
+            margin: auto;
+            padding: 30px 4vw 60px;
+        }
+        header,
+        .tools,
+        nav,
+        footer,
+        .bar,
+        figcaption {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        h1,
+        h2,
+        p,
+        figure {
+            margin: 0;
+        }
+        h1 {
+            font:
+                normal clamp(28px, 3vw, 42px) STZhongsong,
+                serif;
+            letter-spacing: 0.08em;
+        }
+        h2 {
+            font:
+                normal 26px STZhongsong,
+                serif;
+        }
+        small,
+        .tag {
+            font:
+                13px Consolas,
+                monospace;
+            letter-spacing: 0.13em;
+            color: var(--warm);
+        }
+        header {
+            margin-bottom: 24px;
+        }
+        button,
+        select {
+            font: inherit;
+            color: inherit;
+            background: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+            padding: 7px 13px;
+            border-radius: 6px;
+        }
+        button:hover,
+        button:focus-visible,
+        select {
+            border-color: #686672;
+        }
+        [aria-pressed='true'] {
+            background: var(--warm);
+            color: #241f19;
+        }
+        select,
+        option {
+            background: #21222c;
+        }
+        .tools {
+            border-block: 1px solid var(--line);
+            padding: 14px 0;
+            margin-bottom: 22px;
+        }
+        nav {
+            gap: 5px;
+            justify-content: start;
+        }
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 32px 2vw;
+        }
+        #grid.trio {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            max-width: 1250px;
+            margin: auto;
+        }
+        figure button {
+            padding: 0;
+            width: 100%;
+            border: 0;
+            display: block;
+            transition: transform 0.17s;
+        }
+        figure button:hover {
+            transform: translateY(-4px);
+        }
+        figure img {
+            width: 100%;
+            display: block;
+            filter: drop-shadow(1px 9px 8px #06061260);
+        }
+        figcaption {
+            padding: 12px 6px 0;
+            gap: 4px;
+        }
+        figcaption button {
+            color: var(--warm);
+            width: auto;
+            display: inline;
+        }
+        #detail {
+            margin: 0 0 24px;
+        }
+        #detail p,
+        footer {
+            color: #bcbbc4;
+        }
+        #detail p {
+            margin-top: 12px;
+            max-width: 54em;
+        }
+        footer {
+            border-top: 1px solid var(--line);
+            margin-top: 32px;
+            padding-top: 14px;
+            font-size: 13px;
+        }
+        dialog {
+            background: #14151d;
+            color: inherit;
+            border: 1px solid #555563;
+            border-radius: 16px;
+            max-width: 96vw;
+            max-height: 98dvh;
+            padding: 13px;
+        }
+        dialog::backdrop {
+            background: #07070bcc;
+        }
+        dialog img {
+            height: min(78dvh, 116vw);
+            max-width: 88vw;
+            display: block;
+            object-fit: contain;
+            margin: auto;
+        }
+        #caption {
+            font-size: 14px;
+            text-align: center;
+        }
+        dialog button {
+            border-color: var(--line);
+        }
+        @media (max-width: 850px) {
+            #grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            #grid.trio {
+                grid-template-columns: 1fr;
+                max-width: 440px;
+            }
+            main {
+                padding: 22px 3vw;
+            }
+            button,
+            select {
+                padding: 6px 9px;
+                font-size: 14px;
+            }
+            figcaption {
+                font-size: 13px;
+            }
+            small {
+                font-size: 11px;
+            }
+        }
+    </style>
+    <main>
+        <header>
+            <h1>孙乾宇宙　卡面选集</h1>
+            <small>08 / 24　　ART DIRECTION STUDIES</small>
+        </header>
+        <section class="tools">
+            <nav aria-label="对照方式">
+                <button data-mode="0">八款入选</button><button data-mode="1">一组看三版</button
+                ><button data-mode="2">一版看四张</button>
+            </nav>
+            <nav>
+                <select id="group" aria-label="设计方向"></select
+                ><select id="version" aria-label="版本"></select
+                ><select id="card" aria-label="卡画"></select>
+            </nav>
+        </section>
+        <section id="detail" hidden>
+            <h2></h2>
+            <p></p>
+        </section>
+        <div id="grid"></div>
+        <footer>
+            <span>点卡面放大，左右键切换，Esc 关闭。◆ 为入选版。</span><span>使用模组原画的静态排版样稿</span>
+        </footer>
+    </main>
+    <dialog>
+        <img alt="" />
+        <div class="bar">
+            <button id="prev" aria-label="上一张">←</button><span id="caption"></span
+            ><button id="next" aria-label="下一张">→</button><button id="close">关闭</button>
+        </div>
+    </dialog>
+    <script type="application/octet-stream" id="payload">
+        GALLERY_PAYLOAD
+    </script>
+    <script>
+        const data = JSON.parse(document.querySelector('#payload').textContent);
+        const $ = (s) => document.querySelector(s);
+        const { picks, cards, pictures } = data;
+        const grid = $('#grid'),
+            group = $('#group'),
+            version = $('#version'),
+            card = $('#card'),
+            detail = $('#detail'),
+            modal = $('dialog');
+        let mode = 0,
+            entries = [],
+            active = 0;
+        function options(node, list) {
+            node.replaceChildren(...list.map((x, i) => new Option(x, i)));
+        }
+        options(
+            group,
+            picks.map(([name], i) => '0' + (i + 1) + '　' + name),
+        );
+        options(card, ['各组代表作', ...cards]);
+        function setGroup(i) {
+            group.value = i;
+            options(
+                version,
+                picks[i][3].map((name, k) => 'V' + (k + 1) + '　' + name + (picks[i][1] === k + 1 ? ' ◆' : '')),
+            );
+            version.value = picks[i][1] - 1;
+        }
+        setGroup(0);
+        const src = (i, v, j) => 'data:image/webp;base64,' + pictures[[i + 1, v, j].join('-')];
+        function paint() {
+            const i = +group.value,
+                j = +card.value - 1,
+                v = +version.value + 1;
+            document
+                .querySelectorAll('[data-mode]')
+                .forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mode === mode));
+            group.hidden = detail.hidden = mode === 0;
+            card.hidden = mode === 2;
+            version.hidden = mode !== 2;
+            if (mode === 1 && j === -1) card.value = 2;
+            card.options[0].disabled = mode === 1;
+            $('h2').textContent = '0' + (i + 1) + '　' + picks[i][0] + '　/　入选 V' + picks[i][1];
+            $('#detail p').textContent = picks[i][2];
+            entries =
+                mode === 0
+                    ? picks.map((p, k) => [k, p[1], j < 0 ? [0, 1, 0, 2, 1, 3, 1, 3][k] : j])
+                    : mode === 1
+                    ? [1, 2, 3].map((n) => [i, n, +card.value - 1])
+                    : cards.map((_, k) => [i, v, k]);
+            grid.classList.toggle('trio', mode === 1);
+            grid.replaceChildren(
+                ...entries.map(([k, n, a], idx) => {
+                    const figure = document.createElement('figure'),
+                        b = document.createElement('button'),
+                        img = new Image(),
+                        cap = document.createElement('figcaption');
+                    img.src = src(k, n, a);
+                    img.alt = picks[k][0] + ' V' + n + ' ' + cards[a];
+                    b.append(img);
+                    b.onclick = () => {
+                        zoom(idx);
+                        modal.showModal();
+                    };
+                    const label = document.createElement('span');
+                    label.textContent =
+                        mode === 0 ? '0' + (k + 1) + '　' + picks[k][0] : mode === 1 ? picks[k][3][n - 1] : cards[a];
+                    const link = document.createElement('button');
+                    link.textContent =
+                        mode === 0
+                            ? 'V' + n + '　对比 ›'
+                            : mode === 1
+                            ? 'V' + n + (n === picks[k][1] ? ' ◆' : '') + '　展开 ›'
+                            : '比较三版 ›';
+                    link.onclick = () => {
+                        setGroup(k);
+                        version.value = n - 1;
+                        card.value = a + 1;
+                        mode = mode === 1 ? 2 : 1;
+                        paint();
+                        window.scrollTo(0, 0);
+                    };
+                    cap.append(label, link);
+                    figure.append(b, cap);
+                    return figure;
+                }),
+            );
+        }
+        function zoom(n) {
+            active = (n + entries.length) % entries.length;
+            const [i, v, j] = entries[active];
+            $('dialog img').src = src(i, v, j);
+            $('#caption').textContent = picks[i][0] + ' V' + v + '　' + cards[j];
+        }
+        document.querySelectorAll('[data-mode]').forEach(
+            (b) =>
+                (b.onclick = () => {
+                    mode = +b.dataset.mode;
+                    paint();
+                }),
+        );
+        group.onchange = () => {
+            setGroup(+group.value);
+            paint();
+        };
+        version.onchange = card.onchange = paint;
+        $('#next').onclick = () => zoom(active + 1);
+        $('#prev').onclick = () => zoom(active - 1);
+        $('#close').onclick = () => modal.close();
+        modal.onkeydown = (e) => {
+            if (e.key === 'ArrowRight') zoom(active + 1);
+            if (e.key === 'ArrowLeft') zoom(active - 1);
+        };
+        paint();
+    </script>
+</html>

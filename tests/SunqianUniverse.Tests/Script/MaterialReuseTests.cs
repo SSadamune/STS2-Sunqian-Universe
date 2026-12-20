@@ -18,9 +18,10 @@ public sealed class MaterialReuseTests : SunqianCombatTestSuite
 
     [Theory]
     [InlineData(typeof(ExecutionCommanderScript), typeof(ExecutionCommanderScriptRecord), 50, 25)]
-    [InlineData(typeof(GuanDiForm), typeof(GuanYuCivilVer), 2, 2)]
-    [InlineData(typeof(GuanDiForm), typeof(GuanYuMartialVer), 2, 2)]
-    [InlineData(typeof(HeadsmanScript), typeof(HeadsmanScriptRecord), 3, 1)]
+    [InlineData(typeof(GuanDiForm), typeof(GuanYuCivilVer), 4, 2)]
+    [InlineData(typeof(GuanDiForm), typeof(GuanYuMartialVer), 4, 2)]
+    [InlineData(typeof(HeadsmanScript), typeof(HeadsmanScriptRecord), 3, 2)]
+    [InlineData(typeof(GruntScript), typeof(GruntScriptRecord), 3, 2)]
     [InlineData(typeof(BowangParadoxScript), typeof(BowangParadoxAdvanceScriptRecord), 7, 2)]
     [InlineData(typeof(BowangParadoxScript), typeof(BowangParadoxArsonScriptRecord), 7, 2)]
     public async Task Replays_upgrade_records_and_restore_their_values(Type sourceType, Type recordType, int initial, int step)
@@ -34,7 +35,7 @@ public sealed class MaterialReuseTests : SunqianCombatTestSuite
             if (source is BowangParadoxScript or GuanDiForm) selector.ThenSelectWhere(card => card.GetType() == recordType);
             using (UseCardSelector(selector))
             {
-                if (source is HeadsmanScript) await Play(source, EnemyAt(0));
+                if (source.TargetType == TargetType.AnyEnemy) await Play(source, EnemyAt(0));
                 else await Play(source);
             }
             AssertAllSelectionsConsumed(selector);

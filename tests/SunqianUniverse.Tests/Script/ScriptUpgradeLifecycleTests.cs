@@ -19,7 +19,6 @@ public sealed class ScriptUpgradeLifecycleTests : SunqianCombatTestSuite
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("script-upgrade-lifecycle");
 
     [Theory]
-    [InlineData(typeof(GruntScript))]
     [InlineData(typeof(ServantScript))]
     [InlineData(typeof(ChickenFootCheeseScript))]
     [InlineData(typeof(SunqianScript))]

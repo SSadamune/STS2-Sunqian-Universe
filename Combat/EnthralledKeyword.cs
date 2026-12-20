@@ -20,32 +20,22 @@ public static class EnthralledKeyword
 
 	public static bool AllowsPlay(CardModel listener, CardModel card, AutoPlayType autoPlayType)
 	{
-		if (card.Owner != listener.Owner)
+		// Keywords can invoke every combat listener again. Only a card in
+		// the acting player's hand can restrict a manual play.
+		if (autoPlayType != AutoPlayType.None || card == listener
+			|| !listener.IsMutable || !card.IsMutable || card.Owner != listener.Owner)
 		{
 			return true;
 		}
 
-		if (listener.Pile?.Type != PileType.Hand)
+		// CardModel.Pile searches every pile for non-hand listeners.
+		if (listener.Owner?.PlayerCombatState?.Hand.Cards.Contains(listener) != true
+			|| !listener.Keywords.Contains(SquKeywords.Enthralled))
 		{
 			return true;
 		}
 
-		if (autoPlayType != AutoPlayType.None)
-		{
-			return true;
-		}
-
-		if (IsFamily(card))
-		{
-			if (CountFamilyInHand(listener.Owner) > 1)
-			{
-				return true;
-			}
-
-			return card == listener;
-		}
-
-		return false;
+		return IsFamily(card) && CountFamilyInHand(listener.Owner) > 1;
 	}
 
 	private static int CountFamilyInHand(Player player) =>

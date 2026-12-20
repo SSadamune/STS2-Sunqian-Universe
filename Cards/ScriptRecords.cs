@@ -25,32 +25,20 @@ namespace Squ.Cards;
 
 [RegisterCard(typeof(TokenCardPool), StableEntryStem = "script_record_grunt")]
 public sealed class GruntScriptRecord
-	: ScriptRecordCardTemplate<ScriptGruntPower, GruntScript>
+	: MaterialReuseScriptRecordCardTemplate<ScriptGruntPower, GruntScript>
 {
-	public override bool CanUpgradeScript => true;
-
-	protected override IEnumerable<DynamicVar> CanonicalVars =>
-	[
-		new DynamicVar("BonusDamage", ScriptGruntPower.BaseBonusDamage),
-	];
+	protected override int InitialAmount => ScriptGruntPower.BaseBonusDamage;
+	protected override int AmountPerUpgrade => ScriptGruntPower.BonusDamagePerUpgrade;
+	protected override string AmountVarName => nameof(ScriptGruntPower.BonusDamage);
 
 	public override CardAssetProfile AssetProfile => new(
 		PortraitPath: "res://images/cards/GruntScript.png");
 
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
 	[
+		..base.AdditionalHoverTips,
 		HoverTipFactory.FromKeyword(SquKeywords.VariousStrikeCards),
 	];
-
-	protected override void SyncDisplayVars() =>
-		DynamicVars["BonusDamage"].BaseValue = SourceUpgraded
-			? ScriptGruntPower.UpgradedBonusDamage
-			: ScriptGruntPower.BaseBonusDamage;
-
-	protected override void OnUpgrade() =>
-		DynamicVars["BonusDamage"].UpgradeValueBy(
-			ScriptGruntPower.UpgradedBonusDamage
-			- ScriptGruntPower.BaseBonusDamage);
 }
 
 [RegisterCard(typeof(TokenCardPool), StableEntryStem = "script_record_neutral_ambush")]
@@ -176,7 +164,7 @@ public sealed class ExecutionCommanderScriptRecord : MaterialReuseScriptRecordCa
 public sealed class HeadsmanScriptRecord : MaterialReuseScriptRecordCardTemplate<ScriptHeadsmanPower, HeadsmanScript>
 {
 	protected override int InitialAmount => HeadsmanScript.BaseVigor;
-	protected override int AmountPerUpgrade => 1;
+	protected override int AmountPerUpgrade => HeadsmanScript.VigorPerUpgrade;
 	protected override string AmountVarName => nameof(VigorPower);
 	protected override IEnumerable<DynamicVar> CanonicalVars => [new PowerVar<VigorPower>(HeadsmanScript.BaseVigor)];
 	public override CardAssetProfile AssetProfile => new(PortraitPath: "res://images/cards/HeadsmanScript.png");

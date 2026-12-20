@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -193,6 +194,27 @@ public sealed class BurningPowerTests : SunqianCombatTestSuite
         Assert.Equal(0, first.Block);
         Assert.Equal(firstHpBefore - 5, first.CurrentHp);
         Assert.Equal(secondHpBefore - BurningAmount, second.CurrentHp);
+    }
+
+    [Fact]
+    public async Task Lethal_burning_copies_damage_without_overkill_once_per_iron_chain_stack()
+    {
+        Creature first = EnemyAt(0);
+        Creature second = EnemyAt(1);
+        int secondHpBefore = second.CurrentHp;
+        await CreatureCmd.SetCurrentHp(first, 3);
+        await ApplyPower<BurningPower>(first, 10);
+        await ApplyPower<IronChainPower>(first, 2);
+        var burning = Assert.IsType<BurningPower>(first.GetPower<BurningPower>());
+
+        await burning.AfterSideTurnStart(CombatSide.Enemy, [first, second], first.CombatState!);
+
+        Assert.True(first.IsDead);
+        Assert.Equal(secondHpBefore - 6, second.CurrentHp);
+        Assert.Equal(new[] { 3, 3 }, CombatManager.Instance.History.Entries
+            .OfType<DamageReceivedEntry>()
+            .Where(entry => entry.Receiver == second)
+            .Select(entry => entry.Result.UnblockedDamage));
     }
 
     private async Task<BurningPower> ApplyProtectedBurning(Creature target)

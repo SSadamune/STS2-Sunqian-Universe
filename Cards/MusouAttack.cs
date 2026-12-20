@@ -25,8 +25,7 @@ using STS2RitsuLib.Scaffolding.Content;
 namespace Squ.Cards;
 
 /// <summary>
-/// 无双乱舞：对所有敌人造成伤害，并按敏捷的 3（升级 4）倍增加该伤害。
-/// 卡面伤害预览包含敏捷加成，印面 BaseValue 不变以便 {Damage:diff()} 标绿。
+/// 无双乱舞：敏捷和拉伸分别提供 3（升级 4）倍伤害加成，打出后保留加成并消耗拉伸。
 /// </summary>
 [RegisterCard(typeof(SunqianCardPool), StableEntryStem = "musou_attack")]
 public sealed class MusouAttack : ModCardTemplate
@@ -43,19 +42,20 @@ public sealed class MusouAttack : ModCardTemplate
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
-		new DexterityScaledDamageVar(CanonicalDamage),
+		new MusouDamageVar(CanonicalDamage),
 		new DynamicVar(DexterityMultVarName, CanonicalDexterityMultiplier),
 	];
 
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
 	[
 		HoverTipFactory.FromPower<DexterityPower>(),
+		HoverTipFactory.FromPower<StretchPower>(),
 	];
 
 	public override CardAssetProfile AssetProfile => new(
 		PortraitPath: "res://images/cards/MusouAttack.png");
 
-	protected override bool ShouldGlowGoldInternal => GetDexterityBonus(this) != 0m;
+	protected override bool ShouldGlowGoldInternal => GetScaling(this).Bonus != 0m;
 
 	public MusouAttack()
 		: base(2, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
@@ -66,11 +66,10 @@ public sealed class MusouAttack : ModCardTemplate
 	{
 		ArgumentNullException.ThrowIfNull(CombatState, nameof(CombatState));
 
-		decimal dexterityBonus = GetDexterityBonus(this);
-		decimal dexterity = Owner.Creature.GetPower<DexterityPower>()?.Amount ?? 0m;
-		int thinSliceCount = GetThinSliceCount(dexterity);
+		DamageScaling scaling = GetScaling(this);
+		int thinSliceCount = GetThinSliceCount(scaling.Dexterity + scaling.Stretch);
 		SquSfx.Play(SquSfx.MusouAttackBraverThanLuBuEvent);
-		AttackCommand attack = DamageCmd.Attack(DynamicVars.Damage.BaseValue + dexterityBonus)
+		AttackCommand attack = DamageCmd.Attack(DynamicVars.Damage.BaseValue + scaling.Bonus)
 			.FromCard(this, cardPlay)
 			.TargetingAllOpponents(CombatState)
 			.WithHitFx("vfx/vfx_giant_horizontal_slash")
@@ -104,7 +103,12 @@ public sealed class MusouAttack : ModCardTemplate
 
 		await attack.Execute(choiceContext);
 
-		CardValueRetain.TryAddBaseDamage(this, dexterityBonus);
+		CardValueRetain.TryAddBaseDamage(this, scaling.RetainedBonus);
+		// 与格挡牌相同，只扣除本次打出时已有的拉伸。
+		if (scaling.Stretch > 0 && Owner.Creature.GetPower<StretchPower>() is { } stretch)
+		{
+			await PowerCmd.ModifyAmount(choiceContext, stretch, -scaling.Stretch, null, null);
+		}
 	}
 
 	protected override void OnUpgrade()
@@ -114,23 +118,25 @@ public sealed class MusouAttack : ModCardTemplate
 			.UpgradeValueBy(UpgradedDexterityMultiplier - CanonicalDexterityMultiplier);
 	}
 
-	internal static decimal GetDexterityBonus(CardModel card)
+	private readonly record struct DamageScaling(int Dexterity, int Stretch, decimal Multiplier)
+	{
+		public decimal Bonus => (Dexterity + Stretch) * Multiplier;
+
+		// 负敏捷仅影响本次伤害，不抵消应保留的拉伸加成。
+		public decimal RetainedBonus => (Math.Max(0, Dexterity) + Stretch) * Multiplier;
+	}
+
+	private static DamageScaling GetScaling(CardModel card)
 	{
 		if (card.Owner?.Creature is not Creature owner)
 		{
-			return 0m;
+			return default;
 		}
 
-		decimal dexterity = owner.GetPower<DexterityPower>()?.Amount ?? 0m;
-		if (dexterity == 0m)
-		{
-			return 0m;
-		}
-
-		decimal multiplier = card.DynamicVars.ContainsKey(DexterityMultVarName)
-			? card.DynamicVars[DexterityMultVarName].BaseValue
-			: CanonicalDexterityMultiplier;
-		return dexterity * multiplier;
+		return new DamageScaling(
+			owner.GetPowerAmount<DexterityPower>(),
+			owner.GetPowerAmount<StretchPower>(),
+			card.DynamicVars[DexterityMultVarName].BaseValue);
 	}
 
 	private static int GetThinSliceCount(decimal dexterity) =>
@@ -139,12 +145,12 @@ public sealed class MusouAttack : ModCardTemplate
 			: 0;
 
 	/// <summary>
-	/// 卡面伤害预览包含当前敏捷加成；<see cref="DynamicVar.BaseValue"/> 保持印面数值，
+	/// 卡面伤害预览包含当前敏捷和拉伸加成；<see cref="DynamicVar.BaseValue"/> 保持印面数值，
 	/// 这样 <c>{Damage:diff()}</c> 才能把加成后的数字标绿。
 	/// </summary>
-	private sealed class DexterityScaledDamageVar : DamageVar
+	private sealed class MusouDamageVar : DamageVar
 	{
-		public DexterityScaledDamageVar(decimal baseValue)
+		public MusouDamageVar(decimal baseValue)
 			: base(baseValue, ValueProp.Move | ValueProp.IsAoe)
 		{
 		}
@@ -158,7 +164,7 @@ public sealed class MusouAttack : ModCardTemplate
 			decimal amount = BaseValue;
 			if (card.Pile?.Type is PileType.Hand or PileType.Play)
 			{
-				amount += GetDexterityBonus(card);
+				amount += GetScaling(card).Bonus;
 			}
 			if (!runGlobalHooks || card.CombatState is not { } combatState)
 			{
