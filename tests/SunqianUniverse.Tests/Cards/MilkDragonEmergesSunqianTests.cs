@@ -45,14 +45,10 @@ public sealed class MilkDragonEmergesSunqianTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task Sunqian_milk_dragon_preview_is_a_token_with_sunqian_visuals()
+    public async Task Milk_dragon_keeps_its_prisoner_frame_and_has_no_script_preview_for_sunqian()
     {
         var milk = await AddToHand<MilkDragonEmerges>();
-        var preview = Assert.IsType<MilkDragonBowangScriptPreview>(
-            Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card);
-
-        Assert.Equal(CardRarity.Token, preview.Rarity);
-        Assert.Same(ModelDb.CardPool<SunqianCardPool>(), preview.VisualCardPool);
-        Assert.False(preview.ShouldShowInCardLibrary);
+        Assert.Same(ModelDb.CardPool<LiubeiCardPool>(), milk.VisualCardPool);
+        Assert.Empty(milk.HoverTips.OfType<CardHoverTip>());
     }
 }

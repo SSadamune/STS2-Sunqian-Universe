@@ -27,7 +27,7 @@ public sealed class LiubeiCharacterTests : SunqianCombatTestSuite
         [
             typeof(WatchFireFromShore), typeof(WorkLifeBalance), typeof(ThunderOnStillLake),
             typeof(KeepPlayingKeepDancing), typeof(BlockFirefighting), typeof(RuthlessStrike),
-            typeof(SelfDecapitationAscension), typeof(BurningLinkedCampsScript), typeof(MilkDragonEmerges),
+            typeof(SelfDecapitationAscension), typeof(BurningLinkedCampsScript),
         ];
         var constraint = multiplayer ? CardMultiplayerConstraint.MultiplayerOnly : CardMultiplayerConstraint.SingleplayerOnly;
         foreach (var pool in new CardPoolModel[] { ModelDb.CardPool<SunqianCardPool>(), ModelDb.CardPool<LiubeiCardPool>() })
@@ -42,6 +42,7 @@ public sealed class LiubeiCharacterTests : SunqianCombatTestSuite
     }
 
     [Theory]
+    [InlineData(typeof(MilkDragonEmerges))]
     [InlineData(typeof(LureAndRelease))]
     [InlineData(typeof(RevengeStrike))]
     [InlineData(typeof(WhenFloatOneCup))]

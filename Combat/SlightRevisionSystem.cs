@@ -123,10 +123,6 @@ public static class SlightRevisionSystem
 		CardModel target,
 		bool targetUpgraded)
 	{
-		if (source is Squ.Cards.MilkDragonEmerges && target is Squ.Cards.BowangParadoxScript)
-		{
-			target = ModelDb.Card<Squ.Cards.MilkDragonBowangScriptPreview>();
-		}
 		var preview = SquCardHoverTipFactory.CreatePreview(source, target, targetUpgraded);
 		NArmourFrame.InheritRevisionFrame(source, preview);
 		yield return new CardHoverTip(preview);

@@ -55,7 +55,7 @@ internal static class CardMotif
 
 	internal static Motif For(CardModel card) => card switch
 	{
-		ScriptRecordCardTemplate or ScriptCardTemplate or MilkDragonBowangScriptPreview => Motif.Scroll,
+		ScriptRecordCardTemplate or ScriptCardTemplate => Motif.Scroll,
 		ChargeCardTemplate => Motif.Bolt,
 		FamilyCardTemplate => Motif.Knot,
 		ISlightRevisionSource or SlightRevisionDerivedCardTemplate => Motif.Brush,

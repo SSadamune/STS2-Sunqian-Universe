@@ -31,7 +31,7 @@ public abstract class ScriptBowangParadoxPowerTemplate : ScriptPowerTemplate
         {
             return;
         }
-        await Squ.Combat.BowangParadoxEffects.Apply(ActivationChoiceContext, player, Amount, IsArson, cardSource);
+        await Squ.Combat.AdvanceOrArsonEffects.Apply(ActivationChoiceContext, player, Amount, IsArson, cardSource);
     }
 }
 

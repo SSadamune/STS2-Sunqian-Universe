@@ -53,7 +53,7 @@ public sealed class AllScriptCardsTests : SunqianCombatTestSuite
         Type[] expected = Cases.Select(testCase => testCase.CardType)
             .OrderBy(type => type.FullName)
             .ToArray();
-        // Shared scripts can display either character's frame. Include token transforms too.
+        // Shared scripts can display either character's frame.
         Type[] registered = ModelDb.AllCards
             .OfType<ScriptCardTemplate>()
             .Where(card => card.VisualCardPool is SunqianCardPool or LiubeiCardPool)
