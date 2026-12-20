@@ -184,8 +184,10 @@ public sealed class PartTimeGeneralScriptTests : SunqianCombatTestSuite
         AssertOnlyScript<ScriptServantPower>();
     }
 
-    [Fact]
-    public async Task Nested_strike_drawn_by_pommel_and_autoplayed_by_hellraiser_keeps_supreme_general_vigor()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Nested_strike_drawn_by_pommel_and_autoplayed_by_hellraiser_keeps_supreme_general_vigor(bool enchanted)
     {
         const int vigor = 5;
         await ApplyPower<VigorPower>(Player.Creature, vigor);
@@ -193,11 +195,19 @@ public sealed class PartTimeGeneralScriptTests : SunqianCombatTestSuite
         await CardPileCmd.Add(PileType.Draw.GetPile(Player).Cards.ToArray(), PileType.Discard);
         StrikeIronclad drawnStrike = await AddToDrawPileTop<StrikeIronclad>();
         await PlayerCmd.SetEnergy(1, Player);
+        var general = await AddToHand<PartTimeGeneralScript>();
+        int inherited = vigor;
+        if (enchanted)
+        {
+            CardCmd.Enchant<Vigorous>(general, 3);
+            await ApplyPower<CrossTheRiverPower>(Player.Creature, 1);
+            inherited = (vigor + 3) * 2;
+        }
         int hp = EnemyAt(0).CurrentHp;
         int expectedDamage = (int)(
             ModelDb.Card<PommelStrike>().DynamicVars.Damage.BaseValue
             + drawnStrike.DynamicVars.Damage.BaseValue
-            + vigor * 2);
+            + inherited * 2);
 
         MethodInfo chooseStrikes = AccessTools.DeclaredMethod(
                 typeof(PartTimeGeneralScript),
@@ -209,9 +219,7 @@ public sealed class PartTimeGeneralScriptTests : SunqianCombatTestSuite
             prefix: new HarmonyMethod(typeof(PartTimeGeneralScriptTests), nameof(ForcePommelStrike)));
         try
         {
-            await PlayAndActivateScript(
-                await AddToHand<PartTimeGeneralScript>(),
-                EnemyAt(0));
+            await PlayAndActivateScript(general, EnemyAt(0));
         }
         finally
         {

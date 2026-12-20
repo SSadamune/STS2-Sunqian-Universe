@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -13,8 +14,10 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using Squ.Cards;
 using Squ.Patches;
+using Squ.Presentation;
 using Squ.Powers;
 using Squ.Script;
+using Squ.Settings;
 using TestTheSpire;
 using Xunit;
 
@@ -30,10 +33,16 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
     [InlineData(true)]
     public async Task Exclusive_form_replaces_its_partner_before_the_older_regular_script(bool civilFirst)
     {
-        await Play(await AddToHand<GuanDiForm>());
+        var selector = new ScriptedCardSelector().ThenSelectWhere(
+            card => civilFirst ? card is GuanYuCivilVer : card is GuanYuMartialVer);
+        using (UseCardSelector(selector))
+            await Play(await AddToHand<GuanDiForm>());
+        AssertAllSelectionsConsumed(selector);
+
+        var records = ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards;
         CardModel older = Combat.CreateCard<ServantScriptRecord>(Player);
-        CardModel civil = Combat.CreateCard<GuanYuCivilVer>(Player);
-        CardModel martial = Combat.CreateCard<GuanYuMartialVer>(Player);
+        CardModel civil = Assert.Single(records.OfType<GuanYuCivilVer>());
+        CardModel martial = Assert.Single(records.OfType<GuanYuMartialVer>());
         CardModel first = civilFirst ? civil : martial;
         CardModel second = civilFirst ? martial : civil;
         var selected = new HashSet<CardModel>();
@@ -135,17 +144,24 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
     [Fact]
     public async Task Record_frame_is_applied_to_previews_and_restored_for_normal_cards()
     {
+        var binding = SquSettingsPage.SimpleCardFramesBinding;
+        bool previous = binding.Read();
         var record = Combat.CreateCard<GuanYuMartialVer>(Player);
         var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
         NGame.Instance!.AddChild(node);
         try
         {
+            binding.Write(false);
             var title = node.GetNode<Control>("%TitleLabel");
             var originalTitle = new Rect2(title.Position, title.Size);
             var portrait = node.GetNode<Control>("%Portrait");
             var originalPortrait = new Rect2(portrait.Position, portrait.Size);
             var plaque = node.GetNode<Control>("%TypePlaque");
             var originalPlaqueScale = plaque.Scale;
+            var originalPlaqueColor = plaque.SelfModulate;
+            var originalHighlight = node.CardHighlight.Visible;
+            var originalGlow = node.CardHighlight.SelfModulate;
+            var originalMaterial = title.Material;
             node.Model = record;
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             var frame = node.GetNode<TextureRect>("%Frame");
@@ -156,22 +172,63 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
             Assert.Equal(dividerCenterY, plaque.Position.Y + plaque.Size.Y * 0.5f, 3);
             Assert.Equal(130, node.GetNode<Control>("%DescriptionLabel").Size.Y);
             Assert.Equal(ScriptRecordCardFrame.TitleBandCenterY, title.Position.Y + title.Size.Y * 0.5f);
-            Assert.Equal((ScriptRecordCardFrame.PortraitWindowTopY + dividerCenterY) * 0.5f,
-                portrait.Position.Y + portrait.Size.Y * 0.5f, 3);
+            Assert.Equal(ScriptRecordCardFrame.PortraitTopY, portrait.Position.Y);
+            Assert.Same(ScriptRecordCardInk.Print, title.Material);
+            Assert.Equal(0f, plaque.SelfModulate.A);
+            Assert.False(node.CardHighlight.Visible);
             node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
             Assert.Equal(dividerCenterY, plaque.Position.Y + plaque.Size.Y * 0.5f, 3);
             Assert.Equal(ScriptRecordCardFrame.TitleBandCenterY, title.Position.Y + title.Size.Y * 0.5f);
             Assert.False(node.GetNode<TextureRect>("%TitleBanner").Visible);
             Assert.False(node.GetNode<TextureRect>("%PortraitBorder").Visible);
+            var inlay = Assert.IsType<NCardInlay>(NCardInlay.Find(node));
+            inlay.SetScriptFoil(frame, ScriptRecordCardInk.Foil(true));
+            var overlay = inlay.GetNode<TextureRect>("ScriptFoil");
+            Assert.True(overlay.IsVisibleInTree());
             node.Model = await AddToHand<SunqianScript>();
+            Assert.False(overlay.IsVisibleInTree());
             Assert.NotEqual(ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
             Assert.Equal(originalPlaqueScale, plaque.Scale);
+            Assert.Equal(0f, plaque.SelfModulate.A);
+            Assert.Equal(originalHighlight, node.CardHighlight.Visible);
+            Assert.Same(originalMaterial, title.Material);
             Assert.Equal(originalTitle, new Rect2(title.Position, title.Size));
-            Assert.Equal(originalPortrait, new Rect2(portrait.Position, portrait.Size));
+            var sourcePortrait = new Rect2(portrait.Position, portrait.Size);
+            Assert.Equal(0f, frame.SelfModulate.A);
             Assert.True(node.GetNode<TextureRect>("%TitleBanner").Visible);
             Assert.True(node.GetNode<TextureRect>("%PortraitBorder").Visible);
+
+            node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            var handGlow = node.CardHighlight.SelfModulate;
+            Assert.InRange(handGlow.A, originalGlow.A * .97f, originalGlow.A);
+            Assert.InRange(handGlow.G, originalGlow.G * .6f, originalGlow.G * .9f);
+            node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            Assert.Equal(handGlow, node.CardHighlight.SelfModulate);
+            node.Model = record;
+            node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(originalGlow, node.CardHighlight.SelfModulate);
+            Assert.Equal(1f, frame.SelfModulate.A);
+            Assert.Equal(ScriptRecordCardFrame.PortraitTopY, portrait.Position.Y);
+            Assert.Same(ScriptRecordCardInk.Print, title.Material);
+
+            node.Model = Combat.CreateCard<GruntScript>(Player);
+            node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(sourcePortrait, new Rect2(portrait.Position, portrait.Size));
+
+            node.Model = Combat.CreateCard<StrikeIronclad>(Player);
+            node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Equal(originalPortrait, new Rect2(portrait.Position, portrait.Size));
+            Assert.Equal(originalPlaqueColor, plaque.SelfModulate);
+            Assert.Equal(1f, frame.SelfModulate.A);
+            Assert.Equal(1f, node.GetNode<Control>("%TitleBanner").SelfModulate.A);
+            Assert.Equal(1f, node.GetNode<Control>("%PortraitBorder").SelfModulate.A);
+            Assert.Same(originalMaterial, title.Material);
         }
-        finally { node.QueueFree(); }
+        finally
+        {
+            binding.Write(previous);
+            node.QueueFree();
+        }
         string? previewPath = System.Environment.GetEnvironmentVariable("SUNQIAN_SCRIPT_FRAME_PREVIEW");
         if (!string.IsNullOrEmpty(previewPath) && DisplayServer.GetName() != "headless")
             await CaptureFramePreview(previewPath);
@@ -185,12 +242,10 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
         {
             var background = new ColorRect { Color = new Color("182329"), Size = new Vector2(1920, 1080), MouseFilter = Control.MouseFilterEnum.Ignore };
             layer.AddChild(background);
-            var form = await AddToHand<GuanDiForm>();
-            var grunt = await AddToHand<GruntScript>();
-            var bowang = await AddToHand<BowangParadoxScript>();
-            var neutral = await AddToHand<NeutralAmbushScript>();
-            CardModel[] models = [neutral, neutral.CreateScriptRecordPreviews().First(),
-                form.CreateScriptRecordPreviews().First()];
+            var source = await AddToHand<HeadsmanScript>();
+            await Play(source, EnemyAt(0));
+            var active = ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards.OfType<HeadsmanScriptRecord>().Single();
+            CardModel[] models = [source.CreateScriptRecordPreview(), active, source];
             for (int index = 0; index < models.Length; index++)
             {
                 var preview = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
@@ -199,6 +254,20 @@ public sealed class ScriptInteractionTests : SunqianCombatTestSuite
                 preview.Position = new Vector2(350 + index * 600, 530);
                 preview.Scale = new Vector2(1.5f, 1.5f);
                 preview.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+                var inlay = NCardInlay.Find(preview)!;
+                // The test runner disables gameplay animation. Sample the moving
+                // material and a mid-sweep normal card for the opt-in screenshot.
+                if (models[index] == active)
+                    inlay.GetNode<TextureRect>("ScriptFoil").Material = ScriptRecordCardInk.Foil(true);
+                if (index == 2)
+                {
+                    var foil = new NCardFoil();
+                    inlay.AddChild(foil);
+                    foil.Bind(source, PileType.Hand, CardMotif.For(source), new HandLight(HandSignal.Normal, 0));
+                    foil.Focus(true);
+                    foil.Show();
+                    ((ShaderMaterial)foil.Material).SetShaderParameter("sweep", .48f);
+                }
             }
             await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

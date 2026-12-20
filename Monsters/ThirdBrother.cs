@@ -19,7 +19,6 @@ public sealed class ThirdBrother : ModMonsterTemplate
     public override int MaxInitialHp => 1;
     public override string DeathSfx => "event:/sfx/characters/osty/osty_die";
     public override bool ShouldShowInCompendium => false;
-    public override bool IsHealthBarVisible => Creature.IsAlive;
     protected override string VisualsPath => SceneHelper.GetScenePath("creature_visuals/osty");
     public override CreatureAnimator GenerateAnimator(MegaSprite controller) =>
         ModelDb.Monster<Osty>().GenerateAnimator(controller);

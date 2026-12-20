@@ -160,4 +160,13 @@ public sealed class MilkDragonEmergesTests : SunqianCombatTestSuite
         AssertInPile(earlier, PileType.Discard);
         Assert.Single(Player.PlayerCombatState.Hand.Cards.OfType<EmperorsMarch>());
     }
+
+    [Fact]
+    public void Card_is_registered_in_both_character_pools_and_retains_its_dragon_tag()
+    {
+        var card = ModelDb.Card<MilkDragonEmerges>();
+        Assert.Same(ModelDb.CardPool<LiubeiCardPool>(), card.Pool);
+        Assert.Contains(card, ModelDb.CardPool<SunqianCardPool>().AllCards);
+        Assert.Contains(SquCardTags.Dragon, card.Tags);
+    }
 }

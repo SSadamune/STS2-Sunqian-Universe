@@ -24,13 +24,18 @@ namespace Squ.Combat;
 /// </summary>
 public static class SquRandomEnemyTargeting
 {
-	private static readonly Dictionary<CardModel, Stack<Creature>> RequiredTargets = [];
-	internal static IDisposable RequireTarget(CardModel card, Creature target)
+	private static readonly Dictionary<CardModel, Stack<(Creature Target, Creature Commander)>> RequiredTargets = [];
+	internal static IDisposable RequireTarget(CardModel card, Creature target, Creature commander)
 	{
 		if (!RequiredTargets.TryGetValue(card, out var targets)) RequiredTargets[card] = targets = new();
-		targets.Push(target);
+		targets.Push((target, commander));
 		return new RequiredTargetScope(card);
 	}
+
+	// A chosen ally can cancel or fail to play. Signal only when that exact card starts playing.
+	internal static Creature? CommanderFor(CardModel card) =>
+		RequiredTargets.TryGetValue(card, out var targets) ? targets.Peek().Commander : null;
+
 	private sealed class RequiredTargetScope(CardModel card) : IDisposable
 	{
 		public void Dispose()
@@ -51,7 +56,7 @@ public static class SquRandomEnemyTargeting
 		{
 			if (!__instance.IsRandomlyTargeted || __instance.ModelSource is not CardModel card
 				|| !RequiredTargets.TryGetValue(card, out var targets)) return;
-			Creature target = targets.Peek();
+			Creature target = targets.Peek().Target;
 			if (target.IsAlive && __result.Contains(target)
 				&& !__instance.Results.SelectMany(hit => hit).Any(result => result.Receiver == target))
 				__result = [target];

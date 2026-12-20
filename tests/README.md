@@ -3,6 +3,25 @@
 本目录使用 [TestTheSpire](https://github.com/shadowversebydmod/TestTheSpire)
 以 headless 模式启动 Slay the Spire 2，并在真实战斗中执行 xUnit 断言。
 
+## 0.115.0 定向验证
+
+本机使用游戏 0.115.0、RitsuLib 0.6.19 和 TestTheSpire 0.1.8。RitsuLib 的启动日志显示
+`Host=v0.115.0; runtime=0.114.0`。普通模式验证了穿透伤害、全体攻击预览、毒与灼烧
+的基础预览，以及从导出 PCK 加载剧本牌框和特效场景。
+
+DefenseAwareDebuffPreview v0.1.3 已适配 115 的六参生命损失钩子。本机安装该版本后，
+独立联动组 9 项全部通过，覆盖毒与灼烧的触发顺序、连续命中间共享防御、
+玩家和召唤物的预览时机，以及预览前后的战斗状态一致性。
+
+## 0.114 验证记录
+
+使用游戏 0.114.0 和 RitsuLib 0.6.16 验证了构建与 `-ListOnly` 启动，可发现
+601 个常规用例。孙乾宇宙初始化未报告 Harmony 补丁挂载失败。
+
+TestTheSpire 0.1.8 已适配 `RunState.CreateForTest` 的新签名。在 Windows 上使用
+`run-tests.ps1 -Filter FlameStrike` 运行了 3 个用例，全部通过。测试项目修复了
+.NET SDK 的 MSBuild 内联任务兼容问题，实测无关模组仍会在测试配置中禁用。
+
 ## 运行
 
 在仓库根目录执行：
@@ -33,7 +52,7 @@
 .\tests\run-tests.ps1 -DefenseAwareDebuffPreviewTests -Filter DefenseAwareDebuffPreview
 ```
 
-该模式要求游戏的 `mods/DefenseAwareDebuffPreview` 中已安装 v0.1.2，
+在游戏 0.115.0 上，该模式要求 `mods/DefenseAwareDebuffPreview` 中已安装适配版 v0.1.3，
 并通过 `Sts2RequiredModIds` 将它真正加入 TestTheSpire 载荷。普通模式不会加载它，
 因此两种模式分别覆盖可选模组缺失时的基础色块和存在时的防御感知色块。
 
@@ -68,7 +87,7 @@ Windows 下脚本会把 `APPDATA`、`LOCALAPPDATA` 和 `XDG_DATA_HOME` 同时重
   以及移除原持续双倍格挡和额外衰减效果。
 - `GuanDiFormTests`：覆盖文、武关羽加入剧本集后立即重选激活、激活上限增加与互斥，
   文关羽获得敏捷直到失效、回合开始失去格挡时对所有敌人造成等量伤害，武关羽获得力量直到失效并按攻击牌消耗的能量获得等量格挡，以及新回合不自动切换。
-- `ScriptInteractionTests`：覆盖关羽互斥优先于先入先出、取消后重新点选的顺序、确认页面返回顺序、激活效果与能力挂载及批量失效顺序、专用卷轴卡框和普通牌节点复用。
+- `ScriptInteractionTests`：覆盖关羽互斥优先于先入先出、取消后重新点选的顺序、确认页面返回顺序、激活效果与能力挂载及批量失效顺序、牛皮纸选项页、激活与选中染色叠加和普通牌节点复用。
 - `TextSynchronizationTests`：直接检查中英文资源中的展示牌名称、激活与蓄能文案、
   《千变万化》提示和《长厚似伪》动态数值；验证基础与升级后的卡牌、能力描述一致。
 - `ScriptSystemTests`：覆盖剧本集悬停说明、重选提示中的剩余次数、盒饭的2回合休眠与倒计时、

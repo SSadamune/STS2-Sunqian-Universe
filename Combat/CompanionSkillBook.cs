@@ -108,7 +108,8 @@ public static class CompanionSkillBook
                 .Where(card => CanActivate(player, card.CompanionId)).Cast<CardModel>().ToArray();
             if (options.Length == 0) return;
             IEnumerable<CardModel> selected;
-            if ((CardSelectCmd.Selector ?? CardSelectCmd.LocalSelector) is { } selector)
+            var selectorStack = RunManager.Instance.CardSelectorStack;
+            if ((selectorStack.GetSelector(player) ?? selectorStack.LocalSelector) is { } selector)
                 selected = await selector.GetSelectedCards(options, 0, 1);
             else
             {

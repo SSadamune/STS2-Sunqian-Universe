@@ -1,3 +1,7 @@
+# 剧本集选项页
+
+当前资源是按 300 × 422 逻辑尺寸三倍采样的牛皮纸页。撕口、纸纤维、朱砂版线和插画边缘都已烘入纹理。右下角保留连续的毛边和回纹，让选中与激活的染色完整环绕纸页。纸页着色与文字油墨由 ScriptRecordCardVisualPatch 提供，插画窗口的纵向范围为 −135 至 10。下文保留旧版卷轴的制作记录。
+
 # Script record frame — corrected upper curl shadows and slight title padding
 
 Current edit uses the built-in imagegen tool. The chosen restored paper-scroll asset is the base. Only upper shadow handedness and approximately 10–12% more title-band height were requested. The two upper end faces retain simple shadow masses without outlined paper layers. Runtime title placement uses TitleBandCenterY and TitleLabelHeight to center names.

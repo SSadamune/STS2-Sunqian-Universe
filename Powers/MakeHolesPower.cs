@@ -27,13 +27,11 @@ public sealed class MakeHolesPower : CompanionSkillPower
     private static readonly ConditionalWeakTable<AttackCommand, object> ExtraAttacks = new();
     private readonly ConditionalWeakTable<CardPlay, Choice> _choices = new();
     private readonly List<AttackCommand> _running = [];
-    private static readonly AccessTools.FieldRef<AttackCommand, Creature?> SingleTarget =
-        AccessTools.FieldRefAccess<AttackCommand, Creature?>("_singleTarget");
     public override PowerAssetProfile AssetProfile => new(IconPath: "res://images/powers/ActuallyNotClosePower.png",
         BigIconPath: "res://images/powers/ActuallyNotClosePowerBig.png");
 
-    private IReadOnlyList<Creature> Targets(AttackCommand command) => command.IsSingleTargeted
-        ? [SingleTarget(command)!] : CombatState.HittableEnemies.ToArray();
+    private IReadOnlyList<Creature> Targets(AttackCommand command) => command.SingleTarget is { } target
+        ? [target] : CombatState.HittableEnemies.ToArray();
     internal IReadOnlyList<Effect> GetEligibleEffects(AttackCommand command)
     {
         var targets = Targets(command).Where(target => target.IsAlive).ToArray();

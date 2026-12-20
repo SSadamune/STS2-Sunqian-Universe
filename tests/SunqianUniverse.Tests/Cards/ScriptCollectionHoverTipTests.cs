@@ -16,28 +16,41 @@ public sealed class ScriptCollectionHoverTipTests : SunqianCombatTestSuite
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("script-collection-hover-tips");
 
     [Theory]
-    [InlineData(typeof(GuanDiForm))]
-    [InlineData(typeof(BowangParadoxScript))]
-    [InlineData(typeof(ExecutionCommanderScriptRecord))]
-    public void Cards_mentioning_the_collection_directly_or_in_keyword_text_include_one_collection_tip(Type type)
+    [InlineData(typeof(GuanDiForm), "文关羽 / 武关羽")]
+    [InlineData(typeof(BowangParadoxScript), "博望悖论・进军 / 博望悖论・放火")]
+    public void Dual_script_cards_keep_their_collection_tip_and_name_both_scripts_once(Type type, string names)
     {
         var card = ModelDb.GetById<CardModel>(ModelDb.GetId(type));
         string expectedId = HoverTipFactory.FromKeyword(SquKeywords.ScriptCollectionId.GetModCardKeyword()).Id;
         Assert.Single(card.HoverTips, tip => tip.Id == expectedId);
+        var reuse = Assert.Single(card.HoverTips.OfType<HoverTip>(), tip => tip.Title == "素材复用");
+        Assert.Contains(names, reuse.Description);
+    }
+
+    [Fact]
+    public void Night_raid_shows_material_reuse_without_a_collection_tip()
+    {
+        var tips = ModelDb.Card<NightRaidWuchaoScript>().HoverTips.OfType<HoverTip>().ToArray();
+        Assert.DoesNotContain(tips, tip => tip.Title == "剧本集");
+        var reuse = Assert.Single(tips, tip => tip.Title == "素材复用");
+        Assert.Equal("如果你本场战斗已激活过[gold]夜袭乌巢[/gold]，当你再次打出[gold]夜袭乌巢剧本[/gold]时，会将此剧本[gold]升级[/gold]。", reuse.Description);
     }
 
     [Theory]
     [InlineData(typeof(GuanYuCivilVer), typeof(GuanDiForm))]
     [InlineData(typeof(GuanYuMartialVer), typeof(GuanDiForm))]
     [InlineData(typeof(HeadsmanScriptRecord), typeof(HeadsmanScript))]
+    [InlineData(typeof(ExecutionCommanderScriptRecord), typeof(ExecutionCommanderScript))]
     [InlineData(typeof(BowangParadoxAdvanceScriptRecord), typeof(BowangParadoxScript))]
-    public void Material_reuse_hover_names_the_unupgraded_source_card(Type recordType, Type sourceType)
+    public void Material_reuse_hover_names_the_unupgraded_script_and_source_card(Type recordType, Type sourceType)
     {
         var record = (ScriptRecordCardTemplate)ModelDb.GetById<CardModel>(ModelDb.GetId(recordType)).ToMutable();
+        string scriptName = record.Title;
         Upgrade(record);
         string sourceName = ModelDb.GetById<CardModel>(ModelDb.GetId(sourceType)).Title;
         var tip = Assert.Single(record.HoverTips.OfType<HoverTip>(), tip => tip.Title == "素材复用");
-        Assert.Equal($"如果[gold]剧本集[/gold]中已有此剧本，当你再次打出[gold]{sourceName}[/gold]时，会将此剧本[gold]升级[/gold]。", tip.Description);
+        Assert.Equal($"如果你本场战斗已激活过[gold]{scriptName}[/gold]，当你再次打出[gold]{sourceName}[/gold]时，会将此剧本[gold]升级[/gold]。", tip.Description);
+        Assert.DoesNotContain(record.HoverTips.OfType<HoverTip>(), tip => tip.Title == "剧本集");
     }
 
     [Theory]
@@ -84,6 +97,7 @@ public sealed class ScriptCollectionHoverTipTests : SunqianCombatTestSuite
         Assert.DoesNotContain(ModelDb.Card<GuanYuCivilVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "活力");
         Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "力量");
         Assert.Contains(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "格挡");
+        Assert.Single(ModelDb.Card<GuanYuMartialVer>().HoverTips.OfType<HoverTip>(), tip => tip.Title == "能量");
     }
 
     private static void AssertTipsHidden<TCard>(params string[] titles) where TCard : CardModel

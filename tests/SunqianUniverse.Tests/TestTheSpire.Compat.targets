@@ -1,0 +1,58 @@
+<Project>
+    <!-- TestTheSpire 0.1.8's inline task needs a System.Runtime reference for the
+         SDK's Newtonsoft.Json assembly. The .NET SDK's Windows task host can use
+         the platform JSON reader and serializer with its default references. -->
+    <UsingTask TaskName="GetDisabledSts2ModSettings"
+               TaskFactory="RoslynCodeTaskFactory"
+               AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll"
+               Override="true">
+        <ParameterGroup>
+            <ManifestPaths ParameterType="Microsoft.Build.Framework.ITaskItem[]" />
+            <EnabledIds ParameterType="System.String[]" />
+            <SettingsLines ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.Collections.Generic" />
+            <Using Namespace="System.IO" />
+            <Using Namespace="System.Linq" />
+            <Using Namespace="System.Runtime.Serialization.Json" />
+            <Using Namespace="System.Text" />
+            <Using Namespace="System.Xml" />
+            <Using Namespace="System.Xml.Linq" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+var seen = new HashSet<string>(EnabledIds ?? Array.Empty<string>(), StringComparer.Ordinal);
+var lines = new List<ITaskItem>();
+var serializer = new DataContractJsonSerializer(typeof(string));
+foreach (var manifest in ManifestPaths ?? Array.Empty<ITaskItem>())
+{
+    try
+    {
+        var json = Encoding.UTF8.GetBytes(File.ReadAllText(manifest.ItemSpec));
+        using (var reader = JsonReaderWriterFactory.CreateJsonReader(json, XmlDictionaryReaderQuotas.Max))
+        {
+            var root = XDocument.Load(reader).Root;
+            var idElement = root?.Elements("id").LastOrDefault();
+            var id = (string)root?.Attribute("type") == "object" && (string)idElement?.Attribute("type") == "string"
+                ? idElement.Value
+                : null;
+            if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+                continue;
+
+            using (var stream = new MemoryStream())
+            {
+                serializer.WriteObject(stream, id);
+                var encodedId = Encoding.UTF8.GetString(stream.ToArray());
+                lines.Add(new TaskItem("{\"id\":" + encodedId + ",\"source\":\"mods_directory\",\"is_enabled\":false},"));
+            }
+        }
+    }
+    catch (Exception ex) when (ex is XmlException || ex is IOException || ex is UnauthorizedAccessException)
+    {
+        Log.LogMessage(MessageImportance.Low, "Skipping mod manifest {0}: {1}", manifest.ItemSpec, ex.Message);
+    }
+}
+SettingsLines = lines.ToArray();
+            ]]></Code>
+        </Task>
+    </UsingTask>
+</Project>

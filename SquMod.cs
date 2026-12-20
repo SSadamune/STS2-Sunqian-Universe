@@ -11,6 +11,7 @@ using Squ.Character;
 using Squ.Combat;
 using Squ.Interop;
 using Squ.Powers;
+using Squ.Presentation;
 using Squ.Relics;
 using Squ.RunData;
 using Squ.Script;
@@ -117,7 +118,6 @@ public static class SquMod
 			.TouchOfOrobasRefinement<BoxLunchRelic, AbundantBoxLunchRelic>()
 			.Apply();
 
-		CardDrawPlayRateTracker.Initialize();
 		CardResolutionTracker.Initialize();
 		HeadsmanRewardTracker.Initialize();
 		AllInResolutionTracker.Initialize();
@@ -133,6 +133,9 @@ public static class SquMod
 		SlightRevisionSystem.Initialize();
 		ChickenFootCheeseStrikeSystem.Initialize();
 		RitsuLibFramework.SubscribeLifecycle<CombatEndedEvent>(_ => WarFeedsWarResolutionTracker.ClearCombat());
+		RitsuLibFramework.SubscribeLifecycle<RunStartedEvent>(evt => StageWarmup.Request(evt.RunState));
+		RitsuLibFramework.SubscribeLifecycle<RunLoadedEvent>(evt => StageWarmup.Request(evt.RunState));
+		RitsuLibFramework.SubscribeLifecycle<MainMenuReadyEvent>(_ => StageWarmup.Release());
 
 		var harmony = new Harmony($"{ModId}.patches");
 		PatchAllResilient(harmony, assembly);

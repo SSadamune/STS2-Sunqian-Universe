@@ -105,7 +105,7 @@
   "SUNQIAN_UNIVERSE_POWER_BENEVOLENCE_RIGHTEOUSNESS_DUAL_SWORDS_POWER.description": "你的[gold]各种打击牌[/gold]额外打出[blue]{Amount}[/blue]次。",
   "SUNQIAN_UNIVERSE_POWER_BENEVOLENCE_RIGHTEOUSNESS_DUAL_SWORDS_POWER.smartDescription": "你的[gold]各种打击牌[/gold]额外打出[blue]{Amount}[/blue]次。",
   "SUNQIAN_UNIVERSE_POWER_LINK_TO_HEAVEN_POWER.title": "天意连接",
-  "SUNQIAN_UNIVERSE_POWER_LINK_TO_HEAVEN_POWER.description": "每回合开始时[gold]预见[/gold][blue]{Amount}[/blue]。未被保留的牌将被[gold]消耗[/gold]，因此消耗[gold]攻击[/gold]/[gold]技能[/gold]/[gold]能力[/gold]牌后，本回合获得[blue]3[/blue]点[gold]力量[/gold]/[blue]2[/blue]点[gold]敏捷[/gold]/{energyPrefix:energyIcons(1)}。",
+  "SUNQIAN_UNIVERSE_POWER_LINK_TO_HEAVEN_POWER.description": "每回合开始时[gold]预见[/gold][blue]{Amount}[/blue]。选中的牌改为[gold]消耗[/gold]。每张被[gold]消耗[/gold]的[gold]攻击[/gold]/[gold]技能[/gold]/[gold]能力[/gold]牌给予[blue]3[/blue]点[gold]活力[/gold]/[blue]2[/blue]点[gold]拉伸[/gold]/{energyPrefix:energyIcons(1)}。",
   "SUNQIAN_UNIVERSE_POWER_SCRIPT_BOWANG_PARADOX_ADVANCE_POWER.title": "剧本：博望悖论・进军",
   "SUNQIAN_UNIVERSE_POWER_SCRIPT_BOWANG_PARADOX_ADVANCE_POWER.smartDescription": "[gold]激活[/gold]时，获得[blue]{Amount}[/blue]点[gold]活力[/gold]，丢弃所有非[gold]保留[/gold]的[gold]攻击[/gold]牌。",
   "SUNQIAN_UNIVERSE_POWER_SCRIPT_BOWANG_PARADOX_ARSON_POWER.title": "剧本：博望悖论・放火",
@@ -197,5 +197,8 @@
   "SUNQIAN_UNIVERSE_POWER_SWAGGERING_DISREGARD_POWER.title": "逼王无视",
   "SUNQIAN_UNIVERSE_POWER_SWAGGERING_DISREGARD_POWER.description": "[gold]召唤物技能[/gold]：你受到攻击后，若[gold]二弟[/gold]仍然存活，其[gold]力量[/gold]+1。",
   "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.title": "精神污染",
-  "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.description": "[gold]召唤物技能[/gold]，三弟造成伤害或给予灼烧后，该敌人失去1点力量，敌方回合结束时恢复。"
+  "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.description": "[gold]召唤物技能[/gold]，三弟造成伤害或给予灼烧后，该敌人失去1点力量，敌方回合结束时恢复。",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.title": "闻丧贺喜",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.description": "本回合你每有一张牌被消耗，获得[blue]{Amount}[/blue]张[gold]悲伤[/gold]。\n本回合结束后，把所有角色的[gold]悲伤[/gold]变化为[gold]喜悦[/gold]。",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.smartDescription": "本回合你每有一张牌被消耗，获得[blue]{Amount}[/blue]张[gold]悲伤[/gold]。\n本回合结束后，把所有角色的[gold]悲伤[/gold]变化为[gold]喜悦[/gold]。"
 }

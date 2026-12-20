@@ -4,6 +4,8 @@ using STS2RitsuLib.Data;
 
 namespace Squ.Settings;
 
+public enum StageDetail { Full, MotionOnly, Static }
+
 /// <summary>
 /// 模组设置的持久化模型。滑条按分贝二次曲线（指数振幅）映射，叠在游戏音效滑条之上。
 /// </summary>
@@ -15,6 +17,7 @@ public sealed class SquSettings
 	public const int MinSfxVolumePercent = 0;
 	public const int MaxSfxVolumePercent = 100;
 	public const int DefaultSfxVolumePercent = 50;
+	public const bool DefaultSimpleCardFrames = true;
 
 	public const NeutralContentPermissionMode DefaultNeutralPotionModificationMode =
 		NeutralContentPermissionMode.WhenModCharacterPresent;
@@ -44,6 +47,10 @@ public sealed class SquSettings
 	public const float MaxBoostDb = 10f;
 
 	public int SfxVolumePercent { get; set; } = DefaultSfxVolumePercent;
+
+	public StageDetail Presentation { get; set; } = StageDetail.Full;
+
+	public bool SimpleCardFrames { get; set; } = DefaultSimpleCardFrames;
 
 	public string PreviewSfxId { get; set; } = SquSfxPreview.DefaultId;
 

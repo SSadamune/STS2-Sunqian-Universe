@@ -306,7 +306,7 @@ public sealed class NewPrisonerCardsTests : SunqianCombatTestSuite
         await Play(await TakeWineFromDraw());
         Assert.Equal(1, Player.Creature.GetPowerAmount<CannotGetDrunkPower>());
 
-        await ApplyPower<AmbergrisPower>(Player.Creature, 1);
+        await ApplyPower<ExtraTurnPower>(Player.Creature, 1);
         int turn = Player.PlayerCombatState!.TurnNumber;
         PlayerCmd.EndTurn(Player, false, () => Task.CompletedTask);
         await WaitFor(

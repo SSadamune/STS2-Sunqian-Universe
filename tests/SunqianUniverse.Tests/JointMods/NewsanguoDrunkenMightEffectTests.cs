@@ -1,10 +1,16 @@
 using System.Reflection;
+using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Models.Monsters;
+using TestTheSpire;
 using Xunit;
 
 namespace Squ.Tests.JointMods;
 
-public sealed class NewsanguoDrunkenMightEffectJointModTests
+public sealed class NewsanguoDrunkenMightEffectJointModTests : SunqianCombatTestSuite
 {
+	protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
+		battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("drunken-might-presentation");
+
 	[Theory]
 	[InlineData(false, false, false, false, "None")]
 	[InlineData(false, true, true, true, "None")]

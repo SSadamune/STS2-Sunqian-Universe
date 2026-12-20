@@ -1,26 +1,33 @@
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
+using Squ.Presentation;
 
 #nullable enable
 
 namespace Squ.Patches;
 
-/// <summary>All script records share a scroll-bound folio frame, including hover previews.</summary>
+/// <summary>All script records share a deckle-edged kraft sheet, including hover previews.</summary>
 internal static class ScriptRecordCardFrame
 {
-    internal const string TexturePath = "res://images/ui/script_record_frame.png";
-    internal const float TitleBandCenterY = -159f;
-    internal const float TitleLabelHeight = 36f;
-    internal const float ScriptPlaqueScale = 1.08f;
-    internal const float PortraitDividerFraction = 808f / 1490f;
-    internal const float PortraitWindowTopY = -138f;
+    private const string TextureName = "images/ui/script_record_frame.png";
+    internal const string TexturePath = "res://" + SquMod.ModId + "/" + TextureName;
+    internal const float TitleBandCenterY = -161f;
+    internal const float TitleLabelHeight = 40f;
+    internal const float ScriptPlaqueScale = 1f;
+    internal const float PortraitDividerFraction = 237f / 422f;
+    // Keep the upper edge of the original illustration (hats and eyes) in view.
+    internal const float PortraitTopY = -140f;
     private sealed class Layout
     {
         public bool Applied;
+        public bool HighlightVisible;
+        public Color PlaqueColor;
+        public Material? TitleInk, CaptionInk, DescriptionInk;
         public Rect2 DescriptionRect;
         public Rect2 TitleRect;
         public Rect2 PortraitRect;
@@ -41,6 +48,7 @@ internal static class ScriptRecordCardFrame
         var shadow = card.GetNode<TextureRect>("CardContainer/Shadow");
         var title = card.GetNode<Control>("%TitleLabel");
         var portrait = card.GetNode<Control>("%Portrait");
+        var caption = card.GetNode<Control>("%TypeLabel");
         var plaque = card.GetNode<Control>("%TypePlaque");
         var layout = Layouts.GetValue(card, _ => new Layout());
         if (card.Model is not ScriptRecordCardTemplate)
@@ -48,6 +56,7 @@ internal static class ScriptRecordCardFrame
             // NCard nodes can be reused; vanilla restores the texture/material.
             if (layout.Applied)
             {
+                ScriptRecordCardHighlight.SetGlow(frame, false);
                 banner.Visible = card.Model?.Rarity != CardRarity.Ancient;
                 border.Visible = card.Model?.Rarity != CardRarity.Ancient;
                 description.Position = layout.DescriptionRect.Position;
@@ -60,12 +69,19 @@ internal static class ScriptRecordCardFrame
                 plaque.Position = new Vector2(plaque.Position.X, layout.PlaquePosition.Y);
                 plaque.Scale = layout.PlaqueScale;
                 plaque.PivotOffset = layout.PlaquePivot;
+                plaque.SelfModulate = layout.PlaqueColor;
+                card.CardHighlight.Visible = layout.HighlightVisible;
+                title.Material = layout.TitleInk;
+                description.Material = layout.DescriptionInk;
+                caption.Material = layout.CaptionInk;
                 layout.Applied = false;
             }
             return;
         }
         if (!layout.Applied)
         {
+            // Restore the portrait's scale and position before saving the paper layout.
+            NCardInlay.Find(card)?.Clear();
             layout.DescriptionRect = new Rect2(description.Position, description.Size);
             layout.ShadowTexture = shadow.Texture;
             layout.TitleRect = new Rect2(title.Position, title.Size);
@@ -73,24 +89,31 @@ internal static class ScriptRecordCardFrame
             layout.PlaquePosition = plaque.Position;
             layout.PlaqueScale = plaque.Scale;
             layout.PlaquePivot = plaque.PivotOffset;
+            layout.HighlightVisible = card.CardHighlight.Visible;
+            layout.PlaqueColor = plaque.SelfModulate;
+            layout.TitleInk = title.Material;
+            layout.DescriptionInk = description.Material;
+            layout.CaptionInk = caption.Material;
             layout.Applied = true;
         }
-        _texture ??= ResourceLoader.Load<Texture2D>(TexturePath);
+        _texture ??= ModStorage.For(SquMod.ModId).Load<Texture2D>(TextureName);
         frame.Texture = _texture;
-        frame.Material = null;
+        ScriptRecordCardHighlight.Refresh(card);
+        card.CardHighlight.Visible = false;
+        plaque.SelfModulate = Colors.Transparent;
+        title.Material = description.Material = ScriptRecordCardInk.Print;
+        caption.Material = ScriptRecordCardInk.Caption;
         shadow.Texture = _texture;
         // Use moderate title padding and give the freed space back to the art.
         title.Position = new Vector2(layout.TitleRect.Position.X, TitleBandCenterY - TitleLabelHeight * 0.5f);
         title.Size = new Vector2(layout.TitleRect.Size.X, TitleLabelHeight);
         float dividerCenterY = frame.Position.Y + frame.Size.Y * PortraitDividerFraction;
-        // Center the full portrait behind the shorter visible opening in the frame.
-        portrait.Position = new Vector2(layout.PortraitRect.Position.X,
-            (PortraitWindowTopY + dividerCenterY - portrait.Size.Y) * 0.5f);
+        portrait.Position = new Vector2(layout.PortraitRect.Position.X, PortraitTopY);
         plaque.Position = new Vector2(plaque.Position.X, dividerCenterY - plaque.Size.Y * 0.5f);
         plaque.PivotOffset = plaque.Size * 0.5f;
         plaque.Scale = layout.PlaqueScale * ScriptPlaqueScale;
         // Keep long rules inside the narrower bound manuscript panel.
-        description.Position = new Vector2(-112, 37);
+        description.Position = new Vector2(-112, 42);
         description.Size = new Vector2(224, 130);
         banner.Visible = false;
         border.Visible = false;
@@ -101,11 +124,12 @@ internal static class ScriptRecordCardFrame
 internal static class ScriptRecordCardPortraitFramePatch
 {
     [HarmonyPostfix]
+    [HarmonyPriority(Priority.First)]
     private static void Postfix(NCard __instance) => ScriptRecordCardFrame.Apply(__instance);
 }
 
 // Reload assigns the pool's frame shader after UpdatePortrait; clear it again so
-// the artwork's teal leather and brass are not recolored like a normal skill.
+// the paper retains its own color and activation foil.
 [HarmonyPatch(typeof(NCard), "Reload")]
 internal static class ScriptRecordCardReloadFramePatch
 {

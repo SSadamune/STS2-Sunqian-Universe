@@ -43,8 +43,16 @@ public abstract class ScriptCardTemplate : ModCardTemplate, IRowKeywordsCard
 		get
 		{
 			IEnumerable<IHoverTip> tips = AdditionalScriptHoverTips;
-			foreach (var record in CreateScriptRecordPreviews())
+			var records = CreateScriptRecordPreviews().ToArray();
+			// 同名关键词只显示一次，双剧本牌的提示需要同时列出两个剧本。
+			string? reuseNames = records.Length > 1
+				? string.Join(" / ", records.Where(r => r.UsesMaterialReuse).Select(r => r.TitleLocString.GetFormattedText()))
+				: null;
+			foreach (var record in records)
+			{
+				record.MaterialReusePreviewNames = reuseNames;
 				tips = tips.Append(new CardHoverTip(record)).Concat(record.NestedHoverTips);
+			}
 			return IHoverTip.RemoveDupes(tips);
 		}
 	}

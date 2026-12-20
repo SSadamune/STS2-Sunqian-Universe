@@ -105,7 +105,7 @@
   "SUNQIAN_UNIVERSE_POWER_BENEVOLENCE_RIGHTEOUSNESS_DUAL_SWORDS_POWER.description": "Your [gold]Strike Cards[/gold] are played an additional [blue]{Amount}[/blue] {Amount:plural:time|times}.",
   "SUNQIAN_UNIVERSE_POWER_BENEVOLENCE_RIGHTEOUSNESS_DUAL_SWORDS_POWER.smartDescription": "Your [gold]Strike Cards[/gold] are played an additional [blue]{Amount}[/blue] {Amount:plural:time|times}.",
   "SUNQIAN_UNIVERSE_POWER_LINK_TO_HEAVEN_POWER.title": "Link to Heaven",
-  "SUNQIAN_UNIVERSE_POWER_LINK_TO_HEAVEN_POWER.description": "At the start of each turn, [gold]Scry[/gold] [blue]{Amount}[/blue]. Cards not kept are [gold]Exhausted[/gold] instead. For each Attack/Skill/Power exhausted this way, gain [blue]3[/blue] [gold]Strength[/gold]/[blue]2[/blue] [gold]Dexterity[/gold]/{energyPrefix:energyIcons(1)} this turn.",
+  "SUNQIAN_UNIVERSE_POWER_LINK_TO_HEAVEN_POWER.description": "At the start of each turn, [gold]Scry[/gold] [blue]{Amount}[/blue]. [gold]Exhaust[/gold] the selected cards instead of discarding them. Gain [blue]3[/blue] [gold]Vigor[/gold] per Attack, [blue]2[/blue] [gold]Stretch[/gold] per Skill, and {energyPrefix:energyIcons(1)} per Power.",
   "SUNQIAN_UNIVERSE_POWER_SCRIPT_BOWANG_PARADOX_ADVANCE_POWER.title": "Script: Bowang Paradox · Advance",
   "SUNQIAN_UNIVERSE_POWER_SCRIPT_BOWANG_PARADOX_ADVANCE_POWER.smartDescription": "When [gold]activated[/gold], gain [blue]{Amount}[/blue] [gold]Vigor[/gold] and discard all [gold]Attack[/gold] cards without [gold]Retain[/gold].",
   "SUNQIAN_UNIVERSE_POWER_SCRIPT_BOWANG_PARADOX_ARSON_POWER.title": "Script: Bowang Paradox · Fire",
@@ -197,5 +197,8 @@
   "SUNQIAN_UNIVERSE_POWER_SWAGGERING_DISREGARD_POWER.title": "Swaggering Disregard",
   "SUNQIAN_UNIVERSE_POWER_SWAGGERING_DISREGARD_POWER.description": "[gold]Companion Skill[/gold]: After you are attacked, if [gold]Second Brother[/gold] is still alive, it gains 1 [gold]Strength[/gold].",
   "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.title": "Mental Pollution",
-  "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.description": "[gold]Companion Skill[/gold]: After Third Brother deals damage or applies Burning, that enemy loses 1 Strength until the end of the enemy turn."
+  "SUNQIAN_UNIVERSE_POWER_MENTAL_POLLUTION_POWER.description": "[gold]Companion Skill[/gold]: After Third Brother deals damage or applies Burning, that enemy loses 1 Strength until the end of the enemy turn.",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.title": "Celebrate Mourning",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.description": "Whenever one of your cards is Exhausted this turn, gain [blue]{Amount}[/blue] [gold]Sadness[/gold].\nAfter this turn ends, transform every player's [gold]Sadness[/gold] into [gold]Joy[/gold].",
+  "SUNQIAN_UNIVERSE_POWER_CELEBRATE_MOURNING_POWER.smartDescription": "Whenever one of your cards is Exhausted this turn, gain [blue]{Amount}[/blue] [gold]Sadness[/gold].\nAfter this turn ends, transform every player's [gold]Sadness[/gold] into [gold]Joy[/gold]."
 }

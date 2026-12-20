@@ -133,7 +133,7 @@ public sealed class HeroesSympathyTests : SunqianCombatTestSuite
     {
         await PlayerCmd.GainEnergy(10, Player);
         await Play(await AddToHand<HeroesSympathy>());
-        await ApplyPower<AmbergrisPower>(Player.Creature, 1);
+        await ApplyPower<ExtraTurnPower>(Player.Creature, 1);
         int turn = Player.PlayerCombatState!.TurnNumber;
         PlayerCmd.EndTurn(Player, false, () => Task.CompletedTask);
         await WaitFor(

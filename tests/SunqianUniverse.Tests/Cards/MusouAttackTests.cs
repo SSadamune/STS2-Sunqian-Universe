@@ -1,7 +1,9 @@
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Cards;
+using Squ.Combat;
 using TestTheSpire;
 using Xunit;
 
@@ -23,6 +25,35 @@ public sealed class MusouAttackTests : SunqianCombatTestSuite
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<Ironclad>().AddEnemy<BigDummy>().AddEnemy<BigDummy>()
             .WithSeed("musou-attack");
+
+    [Fact]
+    public void Finale_scenes_load_from_the_installed_mod_pack()
+    {
+        Assert.NotNull(ModSceneCache.Get(SquHitVfx.FinaleAnticipationScenePath));
+        Assert.NotNull(ModSceneCache.Get(NPartTimeGeneralFinaleVfx.SceneName));
+    }
+
+    [Fact]
+    public async Task Hovering_a_vulnerable_enemy_keeps_the_area_damage_preview_target_independent()
+    {
+        var enemy = EnemyAt(0);
+        await ApplyPower<VulnerablePower>(enemy, 1);
+        await ApplyPower<DexterityPower>(Player.Creature, 2);
+        var musou = await AddToHand<MusouAttack>();
+        var thunder = await AddToHand<ThunderOnStillLake>();
+        var poet = await AddToHand<TwoWordPoetScript>();
+        var expectedMusou = MusouAttack.CanonicalDamage + 2 * MusouAttack.CanonicalDexterityMultiplier;
+
+        musou.DynamicVars.Damage.UpdateCardPreview(musou, CardPreviewMode.Normal, enemy, true);
+        thunder.DynamicVars.Damage.UpdateCardPreview(thunder, CardPreviewMode.Normal, enemy, true);
+        poet.DynamicVars.Damage.UpdateCardPreview(poet, CardPreviewMode.Normal, enemy, true);
+        Assert.Equal(expectedMusou, musou.DynamicVars.Damage.PreviewValue);
+        Assert.Equal(thunder.DynamicVars.Damage.BaseValue, thunder.DynamicVars.Damage.PreviewValue);
+        Assert.True(poet.DynamicVars.Damage.PreviewValue > TwoWordPoetScript.CanonicalDamage);
+        Upgrade(poet);
+        poet.DynamicVars.Damage.UpdateCardPreview(poet, CardPreviewMode.Normal, enemy, true);
+        Assert.Equal(TwoWordPoetScript.CanonicalDamage, poet.DynamicVars.Damage.PreviewValue);
+    }
 
     [Fact]
     public async Task Upgrade_adds_four_times_dexterity_to_all_enemy_damage_and_retains_the_bonus()

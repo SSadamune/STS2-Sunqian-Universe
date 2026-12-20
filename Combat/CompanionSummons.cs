@@ -202,8 +202,8 @@ public static class CompanionSummons
 		if (id is SecondBrotherId or ThirdBrotherId)
 		{
 			var node = NCombatRoom.Instance?.GetCreatureNode(pet);
-			node?.OstyScaleToSize(pet.MaxHp, 0.75);
-			node?.ToggleIsInteractable(pet.IsAlive);
+			node?.ScaleAndPositionOsty(pet.MaxHp, 0.75);
+			node?.SetIsInteractable(pet.IsAlive, changeVisibilityImmediately: false);
 		}
 		await CompanionSkills.ApplyUnlocks(context, player, id, pet);
 		CombatManager.Instance.History.Summoned(combat, (int)amount, player);

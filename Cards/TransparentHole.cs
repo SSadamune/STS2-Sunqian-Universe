@@ -30,8 +30,6 @@ public sealed class TransparentHole : ModCardTemplate, IRandomEnemyTargetCount, 
 {
 	public const int BaseDamage = 7;
 
-	private const float RepeatAttackDelaySeconds = 0.3f;
-
 	public const decimal CascadeDamageMultiplier = 0.25m;
 
 	private const string CascadeDamageMultiplierVarName = "CascadeDamageMultiplier";
@@ -127,11 +125,11 @@ public sealed class TransparentHole : ModCardTemplate, IRandomEnemyTargetCount, 
 		return Task.CompletedTask;
 	}
 
-	public async Task AfterAttackHit(AttackHitContext context)
+	public Task AfterAttackHit(AttackHitContext context)
 	{
 		if (context.Attack != _cascadeAttack)
 		{
-			return;
+			return Task.CompletedTask;
 		}
 
 		int previousTargetCount = _cascadeInitialCount - context.HitIndex;
@@ -140,7 +138,7 @@ public sealed class TransparentHole : ModCardTemplate, IRandomEnemyTargetCount, 
 		if (nextTargetCount <= 0 || aliveEnemyCount >= previousTargetCount)
 		{
 			context.Attack.TargetingFiltered([]);
-			return;
+			return Task.CompletedTask;
 		}
 
 		_cascadeDamage = decimal.Floor(_cascadeDamage * (1m + CascadeDamageMultiplier));
@@ -149,7 +147,7 @@ public sealed class TransparentHole : ModCardTemplate, IRandomEnemyTargetCount, 
 				this,
 				nextTargetCount,
 				_requiredTarget));
-		await Cmd.Wait(RepeatAttackDelaySeconds);
+		return Task.CompletedTask;
 	}
 
 	private static NStabVfx? CreateStab(Creature target, int wave)

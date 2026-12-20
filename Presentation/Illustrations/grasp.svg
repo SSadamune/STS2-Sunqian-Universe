@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2304" height="768" viewBox="0 0 576 192">
+<!-- Each cel has the blade to the right. The pole passes through (48,48).
+     Palm, back and the narrower grip seen along an outstretched arm. -->
+<defs>
+  <linearGradient id="skin" x2="0.35" y2="1">
+    <stop stop-color="#edc09a"/><stop offset=".6" stop-color="#d8a581"/><stop offset="1" stop-color="#ae7859"/>
+  </linearGradient>
+</defs>
+<g fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M16 56 Q17 79 39 83 Q63 88 76 70 L82 58 L68 51 L34 52Z"/>
+  <path fill="#905f45" stroke="none" d="M19 57 Q38 61 53 56 L70 61 Q43 63 46 82 Q25 79 19 57"/>
+  <path d="M33 28 Q24 20 18 29 Q14 34 17 44 L19 51 Q24 56 31 51 Q35 43 33 28Z"/>
+  <path d="M47 22 Q41 13 34 20 Q28 24 31 46 Q32 56 40 55 Q51 55 47 22Z"/>
+  <path d="M64 21 Q61 11 50 16 Q43 19 46 45 Q46 53 55 53 Q65 54 64 21Z"/>
+  <path d="M79 37 Q82 21 70 19 Q59 17 62 41 Q62 51 71 50 Q82 50 79 37Z"/>
+  <path d="M45 68 Q49 57 60 54 L48 47 Q42 43 45 36 Q49 30 58 33 L74 39 Q87 45 81 61 Q78 71 68 77"/>
+  <path fill="#b47c58" stroke="none" d="M45 74 Q49 58 64 54 L48 44 Q58 47 71 53 Q59 57 57 66Z"/>
+</g>
+<g transform="translate(96)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M49 55 L82 51 Q86 64 72 70 L53 70Z"/>
+  <path d="M18 65 Q12 45 15 34 Q17 25 29 25 Q35 17 45 20 Q54 14 63 19 Q80 18 81 36 L80 54 Q75 78 59 81 Q24 86 18 65Z"/>
+  <path fill="#a46d50" stroke="none" d="M18 31 Q23 36 30 30 Q37 34 46 27 Q54 31 63 25 Q73 30 78 25 L79 31 Q71 35 63 31 Q56 36 46 33 Q38 40 30 36 Q24 41 17 37Z"/>
+  <path fill="#875738" stroke="none" d="M19 51 Q30 75 70 69 Q58 86 31 77 Q22 73 19 51Z"/>
+  <path fill="none" stroke="#754832" stroke-width="3" d="M29 25 L30 32 M45 20 L46 29 M63 19 L63 26"/>
+</g>
+<!-- Longitudinal grips. Both are LEFT hands. The palm shows the thumb
+     above the shaft; the back shows its tip underneath. -->
+<g transform="translate(192)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 35 Q21 45 30 53 L71 57 Q84 46 74 32 Q56 20 18 26Z" fill="#966343"/>
+  <path d="M77 43 Q81 61 71 67 Q66 73 61 66 L57 52 Q50 46 57 38 Q61 34 69 38Z"/>
+  <path d="M63 56 Q65 77 53 77 Q47 77 44 67 L41 51 Q44 40 56 42 Q62 44 63 56Z"/>
+  <path d="M48 61 Q48 74 40 74 Q31 75 28 63 L26 52 Q26 44 35 44 Q45 44 48 61Z"/>
+  <path d="M32 60 Q35 71 27 70 Q18 71 15 58 Q12 48 19 47 Q28 45 32 60Z"/>
+  <path d="M9 20 Q19 19 32 17 Q51 14 64 21 Q80 26 87 39 Q91 48 80 49 Q75 49 66 40 L55 40 Q33 49 11 45Z"/>
+  <path fill="#b6835e" stroke="none" d="M12 34 Q31 45 55 32 L68 35 Q79 46 85 42 Q83 54 67 38 L54 38 Q31 47 13 43Z"/>
+  <path fill="none" stroke="#72482f" stroke-width="2.6" d="M64 38 L62 32"/>
+</g>
+<g transform="translate(288)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M40 67 Q55 52 67 56 L79 51 Q90 49 86 59 Q78 73 54 73Z"/>
+  <path d="M9 42 Q14 39 19 35 Q25 22 35 24 Q41 15 52 19 Q60 13 68 20 Q81 16 82 35 L78 50 Q73 56 67 66 Q58 75 39 74 L10 77Z"/>
+  <path fill="#ad7752" stroke="none" d="M12 62 Q49 71 64 54 Q74 50 80 33 L76 49 Q66 59 65 65 Q52 75 12 75Z"/>
+  <path fill="#bd8660" stroke="none" d="M23 34 Q34 39 38 30 Q43 36 55 28 Q61 35 69 28 L76 33 Q66 39 57 35 Q48 44 39 39 Q31 44 23 34Z"/>
+  <path fill="none" stroke="#68412e" stroke-width="3.4" d="M35 24 Q34 35 38 42 M52 19 Q51 32 54 40 M68 20 Q67 32 69 38"/>
+</g>
+<!-- Looking into a closed grip. The palm heel and thumb are behind
+     the shaft. Soft seams stop before the near knuckle ridge. -->
+<g transform="translate(384)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M15 37 Q16 23 29 25 Q34 16 44 20 Q53 12 62 19 Q78 16 82 34 Q86 47 79 60 Q74 73 60 72 Q51 79 43 74 Q33 78 26 70 Q13 67 14 53Z"/>
+  <path fill="#ac7452" stroke="none" d="M17 43 Q21 60 31 57 Q41 64 46 59 Q52 62 62 56 Q76 56 81 41 Q81 65 60 70 Q49 78 43 72 Q32 76 27 68 Q14 65 17 43"/>
+  <path d="M29 26 Q26 34 29 49 M45 21 Q41 33 45 48 M62 20 Q58 31 62 46" fill="none" stroke="#87573b" stroke-width="3.5"/>
+  <path d="M26 68 L25 63 M43 72 L43 66 M60 70 L61 63" fill="none" stroke="#66402b" stroke-width="3"/>
+</g>
+<!-- Far left hand in the palm strike. The bracer meets the broad
+     back of the hand. Only the outside knuckle line faces the viewer. -->
+<g transform="translate(480)" fill="url(#skin)" stroke="#241b19" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M23 70 Q13 60 15 37 Q14 24 28 24 Q34 17 44 19 Q54 14 63 19 Q78 17 80 32 Q85 45 77 60 L70 78 L35 81Z"/>
+  <path fill="#ab7350" stroke="none" d="M17 43 Q24 60 39 61 L53 67 L73 63 L68 76 L36 79 L24 68 Q18 62 17 43Z"/>
+  <path fill="#f3cda6" stroke="none" d="M24 31 Q42 22 65 22 L73 26 Q46 27 31 36Z"/>
+  <path fill="none" stroke="#784832" stroke-width="3.5" d="M29 25 L30 34 M45 20 L46 31 M63 20 L64 28"/>
+</g>
+<!-- Right hand seen edge on. The thumb stays folded on the far side.
+     Keep the heel at (26,112) and open the fingers as one silhouette. -->
+<g transform="translate(160 96) rotate(90)" fill="url(#skin)" stroke="#241b19" stroke-width="4.3" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M9 94 Q20 91 23 81 Q27 65 41 61 Q55 54 64 61 Q71 66 66 77 Q62 83 63 88 Q73 106 67 120 Q61 133 40 132 L10 130Z"/>
+  <path fill="#ac7352" stroke="none" d="M12 116 Q50 127 56 103 Q63 110 67 106 Q69 131 42 130 L12 128Z"/>
+  <path fill="none" stroke="#875239" stroke-width="3.6" d="M64 80 Q56 84 51 79"/>
+</g>
+<g transform="translate(320 96) rotate(90)" fill="url(#skin)" stroke="#241b19" stroke-width="4.3" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M9 94 Q22 91 25 77 L34 54 Q38 45 47 45 Q51 39 60 41 Q72 41 70 54 L63 80 Q66 90 69 106 Q73 133 43 132 L10 130Z"/>
+  <path fill="#ac7352" stroke="none" d="M12 116 Q42 126 51 106 L65 93 Q79 131 42 130 L12 128Z"/>
+  <path fill="none" stroke="#905c3c" stroke-width="3.2" d="M46 46 L43 54 M31 77 Q30 86 37 88"/>
+</g>
+<g transform="translate(480 96) rotate(90)" fill="url(#skin)" stroke="#241b19" stroke-width="4.3" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M9 94 Q21 92 25 78 L22 51 Q20 38 30 38 Q33 29 41 30 Q55 24 58 40 L62 73 Q67 90 69 107 Q72 132 43 132 L10 130Z"/>
+  <path fill="#ac7352" stroke="none" d="M12 116 Q41 126 51 105 L64 92 Q78 131 42 130 L12 128Z"/>
+  <path fill="#f7cc9f" stroke="none" d="M50 33 Q55 35 56 49 L60 76 L55 72Z"/>
+  <path fill="none" stroke="#945e40" stroke-width="3" d="M30 39 L32 53 M25 76 Q29 86 37 88"/>
+</g>
+</svg>

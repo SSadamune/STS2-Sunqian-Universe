@@ -21,7 +21,8 @@ namespace Squ.Combat;
 /// </summary>
 public partial class NPartTimeGeneralFinaleVfx : Node2D
 {
-	public const string ScenePath = "res://scenes/vfx/vfx_part_time_general_finale.tscn";
+	internal const string SceneName = "scenes/vfx/vfx_part_time_general_finale.tscn";
+	public const string ScenePath = "res://" + SquMod.ModId + "/" + SceneName;
 
 	private const float DarkenSeconds = 0.7f;
 	private const float HoldAfterDarkenSeconds = 0.25f;
@@ -57,7 +58,7 @@ public partial class NPartTimeGeneralFinaleVfx : Node2D
 
 		NCreature? creatureNode = NCombatRoom.Instance?.GetCreatureNode(owner);
 		Node? container = NCombatRoom.Instance?.CombatVfxContainer;
-		PackedScene? packed = ModSceneCache.Get(ScenePath);
+		PackedScene? packed = ModSceneCache.Get(SceneName);
 		if (creatureNode == null || container == null || packed == null)
 		{
 			return null;

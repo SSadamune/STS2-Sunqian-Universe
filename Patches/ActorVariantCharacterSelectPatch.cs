@@ -41,9 +41,6 @@ internal static class ActorVariantCharacterSelectPatch
 	private const float ArrowHorizontalGap = 99f;
 	private const int DuplicateWithoutSignals = 2 | 4 | 8;
 
-	[ThreadStatic]
-	private static CharacterModel? _pendingPreferredVariant;
-
 	private sealed class UiState(
 		Control root,
 		NCharacterSelectButton anchor,
@@ -67,36 +64,14 @@ internal static class ActorVariantCharacterSelectPatch
 	/// 进入“龙套演员”标签时先让原版加载孙乾背景；若上次使用刘备，则在原版流程结束后
 	/// 只替换角色资料与大厅角色，不再次触碰背景节点。
 	/// </summary>
-	[HarmonyPrefix]
-	[HarmonyPriority(Priority.First)]
-	private static void SelectPreferredVariant(
-		NCharacterSelectButton charSelectButton,
-		CharacterModel characterModel)
-	{
-		_pendingPreferredVariant = null;
-
-		if (charSelectButton.Character is SunqianCharacter && characterModel is SunqianCharacter)
-		{
-			CharacterModel preferred = GetPreferredCharacter();
-			if (preferred is LiubeiCharacter)
-			{
-				_pendingPreferredVariant = preferred;
-			}
-		}
-	}
-
 	[HarmonyPostfix]
 	private static void RefreshVariantSelector(
 		NCharacterSelectScreen __instance,
-		NCharacterSelectButton charSelectButton,
-		CharacterModel characterModel)
+		NCharacterSelectButton charSelectButton)
 	{
-		CharacterModel selectedCharacter = characterModel;
-		if (_pendingPreferredVariant is LiubeiCharacter pending
-			&& charSelectButton.Character is SunqianCharacter
-			&& characterModel is SunqianCharacter)
+		CharacterModel selectedCharacter = charSelectButton.Character;
+		if (selectedCharacter is SunqianCharacter && GetPreferredCharacter() is LiubeiCharacter pending)
 		{
-			_pendingPreferredVariant = null;
 			ApplyVariantWithoutChangingBackground(__instance, pending);
 			selectedCharacter = pending;
 		}

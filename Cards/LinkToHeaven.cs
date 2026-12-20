@@ -30,13 +30,13 @@ public sealed class LinkToHeaven : ModCardTemplate
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
 	[
 		HoverTipFactory.FromKeyword(CardKeyword.Exhaust),
-		HoverTipFactory.FromPower<StrengthPower>(),
-		HoverTipFactory.FromPower<DexterityPower>(),
+		HoverTipFactory.FromPower<VigorPower>(),
+		HoverTipFactory.FromPower<StretchPower>(),
 		HoverTipFactory.ForEnergy(this),
 	];
 
 	public LinkToHeaven()
-		: base(2, CardType.Power, CardRarity.Ancient, TargetType.Self)
+		: base(1, CardType.Power, CardRarity.Ancient, TargetType.Self)
 	{
 	}
 
@@ -52,6 +52,6 @@ public sealed class LinkToHeaven : ModCardTemplate
 
 	protected override void OnUpgrade()
 	{
-		EnergyCost.UpgradeBy(-1);
+		AddKeyword(CardKeyword.Innate);
 	}
 }

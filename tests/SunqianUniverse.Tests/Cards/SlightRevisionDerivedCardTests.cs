@@ -15,6 +15,7 @@ public sealed class SlightRevisionDerivedCardTests : SunqianCombatTestSuite
     [
         typeof(BowangParadoxScript),
         typeof(BurnCity),
+        typeof(BowangParadoxScript),
         typeof(FarmingGeneral),
         typeof(FireMeteorShower),
         typeof(LensPreShoot),

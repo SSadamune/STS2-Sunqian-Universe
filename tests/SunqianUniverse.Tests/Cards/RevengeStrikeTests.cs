@@ -110,7 +110,7 @@ public sealed class RevengeStrikeTests : SunqianCombatTestSuite
     public async Task Extra_turn_window_excludes_the_previous_turn_without_an_enemy_turn()
     {
         ResetPlayerHp();
-        await ApplyPower<AmbergrisPower>(Player.Creature, 1);
+        await ApplyPower<ExtraTurnPower>(Player.Creature, 1);
         await DamagePlayer(5, ValueProp.Unblockable | ValueProp.Unpowered, Player.Creature);
         int hpBeforeEnd = Player.Creature.CurrentHp;
         await EndTurnIncludingExtraTurns();
@@ -139,7 +139,7 @@ public sealed class RevengeStrikeTests : SunqianCombatTestSuite
     public async Task Consecutive_extra_turns_advance_the_upgrade_window_without_enemy_damage()
     {
         ResetPlayerHp();
-        await ApplyPower<AmbergrisPower>(Player.Creature, 2);
+        await ApplyPower<ExtraTurnPower>(Player.Creature, 2);
         await DamagePlayer(4, ValueProp.Unblockable | ValueProp.Unpowered, Player.Creature);
         int hpBeforeFirstEnd = Player.Creature.CurrentHp;
         await EndTurnIncludingExtraTurns();
@@ -186,7 +186,7 @@ public sealed class RevengeStrikeTests : SunqianCombatTestSuite
         Assert.Equal(5, RevengeStrikeTrackerPower.GetLostHp(Player, 2));
 
         await DamagePlayer(3, ValueProp.Unblockable | ValueProp.Unpowered, Player.Creature);
-        await ApplyPower<AmbergrisPower>(Player.Creature, 1);
+        await ApplyPower<ExtraTurnPower>(Player.Creature, 1);
         int hpBeforeExtra = Player.Creature.CurrentHp;
         await EndTurnIncludingExtraTurns();
 

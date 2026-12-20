@@ -145,9 +145,10 @@ public static class SquKeywords
 
 	public static readonly CardKeyword SupremeGeneral = SupremeGeneralId.GetModCardKeyword();
 
-	public static IHoverTip CreateMaterialReuseHoverTip(string sourceCardTitle)
+	public static IHoverTip CreateMaterialReuseHoverTip(string scriptName, string sourceCardTitle)
 	{
 		LocString description = new("card_keywords", "SUNQIAN_UNIVERSE_KEYWORD_MATERIAL_REUSE.cardHover");
+		description.Add("ScriptName", scriptName);
 		description.Add("SourceCardName", sourceCardTitle);
 		return new HoverTip(ModKeywordRegistry.GetTitle(MaterialReuseId), description, icon: null);
 	}
@@ -172,11 +173,11 @@ public static class SquKeywords
 			"SUNQIAN_UNIVERSE_KEYWORD_EUNUCH_MESSAGE.cardHover");
 		description.Add("DisplayedKeyword", displayedKeywordTip.Title ?? string.Empty);
 
+		// 0.113 derives the read-only ID from the title and cardHover localization keys.
 		HoverTip result = new(
 			ModKeywordRegistry.GetTitle(EunuchMessageId),
 			description,
 			icon: null);
-		result.Id = HoverTipFactory.FromKeyword(EunuchMessage).Id;
 		return result;
 	}
 

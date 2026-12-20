@@ -81,9 +81,10 @@ public sealed class DefenseAwareDebuffPreviewInteropTests : SunqianCombatTestSui
         await ApplyPower<AccelerantPower>(Player.Creature, 1);
         int hpBefore = enemy.CurrentHp;
 
-        Assert.Equal(5, poison.CalculateTotalDamageNextTurn());
+        // The vanilla 115 preview checks Buffer independently for each hit.
+        Assert.Equal(0, poison.CalculateTotalDamageNextTurn());
         Assert.Equal(2, CalculatePoisonUiPreview(poison));
-        Assert.Equal(5, poison.CalculateTotalDamageNextTurn());
+        Assert.Equal(0, poison.CalculateTotalDamageNextTurn());
         Assert.Equal(hpBefore, enemy.CurrentHp);
         Assert.Equal(1, enemy.GetPower<BufferPower>()?.Amount);
         Assert.Equal(3, poison.Amount);
@@ -209,9 +210,9 @@ public sealed class DefenseAwareDebuffPreviewInteropTests : SunqianCombatTestSui
         PoisonPower poison = await ApplyAndGet<PoisonPower>(enemy, 10);
         await ApplyPower<BufferPower>(enemy, 1);
 
-        Assert.Equal(10, poison.CalculateTotalDamageNextTurn());
+        Assert.Equal(0, poison.CalculateTotalDamageNextTurn());
         Assert.Equal(0, CalculatePoisonUiPreview(poison));
-        Assert.Equal(10, poison.CalculateTotalDamageNextTurn());
+        Assert.Equal(0, poison.CalculateTotalDamageNextTurn());
         Assert.Equal(1, enemy.GetPower<BufferPower>()?.Amount);
     }
 

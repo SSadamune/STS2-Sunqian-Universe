@@ -102,7 +102,9 @@ public sealed class FingerSnapStrike : ChargeCardTemplate, IRowKeywordsCard
 		}
 
 		EnergyCost.SetThisCombat(cost);
-		NCard.FindOnTable(this)?.PlayRandomizeCostAnim();
+		var card = NCard.FindOnTable(this);
+		card?.PlayRandomizeCostAnim();
+		Squ.Presentation.NCardInlay.Foil(card)?.Flash();
 		return Task.CompletedTask;
 	}
 

@@ -115,9 +115,11 @@ public sealed class YjcmTinderPartyJointModTests : YjcmTinderJointModTestSuite
 		[
 			Combat.CreateCard<BelovedPartner>(Player),
 			Combat.CreateCard<BowangParadoxScript>(Player),
+			Combat.CreateCard<BowangParadoxArsonScriptRecord>(Player),
 			Combat.CreateCard<BurnAfterReading>(Player),
-			Combat.CreateCard<BurningLinkedCampsScript>(Player),
 			Combat.CreateCard<DigRaid>(Player),
+			Combat.CreateCard<MilkDragonEmerges>(Player),
+			Combat.CreateCard<MilkDragonArson>(Player),
 			Combat.CreateCard<RelocateCapital>(Player),
 		];
 
@@ -127,6 +129,8 @@ public sealed class YjcmTinderPartyJointModTests : YjcmTinderJointModTestSuite
 				card.HoverTips.OfType<HoverTip>(),
 				tip => tip.Description == linkDescription);
 		}
+		Assert.DoesNotContain(Combat.CreateCard<BurningLinkedCampsScript>(Player).HoverTips.OfType<HoverTip>(),
+			tip => tip.Description == linkDescription);
 	}
 
 	[Fact]

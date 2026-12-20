@@ -1,0 +1,341 @@
+using Godot;
+using MegaCrit.Sts2.Core.Assets;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models;
+using StrikeIronclad = MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad;
+using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Models.Monsters;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using Squ.Cards;
+using Squ.Combat;
+using Squ.Presentation;
+using Squ.Settings;
+using STS2RitsuLib.Settings;
+using TestTheSpire;
+using Xunit;
+
+namespace Squ.Tests;
+
+public sealed class CardFrameTests : SunqianCombatTestSuite
+{
+    protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
+        battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("card-frames");
+
+    [Fact]
+    public void Simple_frames_toggle_restores_native_visuals_on_new_and_displayed_cards()
+    {
+        Assert.True(new SquSettings().SimpleCardFrames);
+        var binding = SquSettingsPage.SimpleCardFramesBinding;
+        var defaults = Assert.IsAssignableFrom<IDefaultModSettingsValueBinding<bool>>(binding);
+        bool previous = binding.Read();
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            var frame = node.GetNode<TextureRect>("%Frame");
+            var title = node.GetNode<Control>("%TitleLabel");
+            var portrait = node.GetNode<Control>("%Portrait");
+            var icon = node.GetNode<TextureRect>("%EnergyIcon");
+            var plaque = node.GetNode<Control>("%TypePlaque");
+            var shadow = node.GetNode<TextureRect>("CardContainer/Shadow");
+            var originalShadow = shadow.Texture;
+            var originalGlow = node.CardHighlight.SelfModulate;
+            var origin = portrait.Position;
+            var scale = portrait.Scale;
+            var strike = Combat.CreateCard<StrikeLongtao>(Player);
+            void Display(CardModel model)
+            {
+                node.Model = model;
+                node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            }
+            void CheckNativeStrike()
+            {
+                Assert.Same(strike.Frame, frame.Texture);
+                Assert.Same(strike.FrameMaterial, frame.Material);
+                Assert.Equal(1, frame.SelfModulate.A);
+                Assert.Equal(1, plaque.SelfModulate.A);
+                Assert.Equal(origin, portrait.Position);
+                Assert.Equal(scale, portrait.Scale);
+                Assert.Same(originalShadow, shadow.Texture);
+                Assert.Same(strike.EnergyIcon, icon.Texture);
+                Assert.Equal(originalGlow, node.CardHighlight.SelfModulate);
+                Assert.Equal(StsColors.cream, title.GetThemeColor("font_color"));
+            }
+
+            binding.Write(defaults.CreateDefaultValue());
+            Assert.True(binding.Read());
+            Display(strike);
+            CheckNativeStrike();
+            Assert.Empty(frame.GetParent().GetChildren().OfType<NArmourFrame>());
+            binding.Write(false);
+            Assert.False(binding.Read());
+            var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
+            Assert.True(overlay.Visible);
+            Assert.Equal(new Color("faf6ff"), title.GetThemeColor("font_color"));
+            binding.Write(true);
+            Assert.False(overlay.Visible);
+            CheckNativeStrike();
+
+            Display(Combat.CreateCard<FireMeteorShower>(Player));
+            Assert.False(overlay.Visible);
+            Display(Combat.CreateCard<SunqianUniverse>(Player));
+            var banner = node.GetNode<Control>("%AncientBanner");
+            Assert.Equal(1, banner.SelfModulate.A);
+            binding.Write(false);
+            Assert.Equal(0, banner.SelfModulate.A);
+            binding.Write(true);
+            Assert.Equal(1, banner.SelfModulate.A);
+            Display(Combat.CreateCard<SunqianScriptRecord>(Player));
+            Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
+            Display(Combat.CreateCard<StrikeIronclad>(Player));
+            binding.Write(false);
+            Assert.False(overlay.Visible);
+        }
+        finally
+        {
+            binding.Write(previous);
+            node.QueueFree();
+        }
+    }
+
+    [Fact]
+    public async Task Rarity_frames_switch_on_the_same_card_and_restore_the_original_layout()
+    {
+        var binding = SquSettingsPage.SimpleCardFramesBinding;
+        bool previous = binding.Read();
+        try
+        {
+            binding.Write(false);
+            await CheckRarityFrames();
+        }
+        finally { binding.Write(previous); }
+    }
+
+    private async Task CheckRarityFrames()
+    {
+        var scene = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn");
+        var node = scene.Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        CardModel[] models = [Combat.CreateCard<StrikeLongtao>(Player), Combat.CreateCard<StarryNightStrike>(Player),
+            Combat.CreateCard<Phasing>(Player), Combat.CreateCard<Metamorphosis>(Player)];
+        CardModel[] sources = [Combat.CreateCard<SunqianScript>(Player), Combat.CreateCard<ChickenFootCheeseScript>(Player),
+            Combat.CreateCard<OneManOneCity>(Player), Combat.CreateCard<BombardChibiScript>(Player)];
+        CardModel[] tokens = [Combat.CreateCard<SalvoStrike>(Player), Combat.CreateCard<ThrowHimOut>(Player),
+            Combat.CreateCard<ExactlyWhatToEat>(Player), Combat.CreateCard<ShangfangguSigh>(Player),
+            Combat.CreateCard<MilkDragonAdvance>(Player), Combat.CreateCard<MilkDragonArson>(Player)];
+        CardModel[] revisions = [Combat.CreateCard<FireMeteorShower>(Player), Combat.CreateCard<BowangParadoxScript>(Player),
+            Combat.CreateCard<FarmingGeneral>(Player), Combat.CreateCard<BurnCity>(Player),
+            Combat.CreateCard<LensPreShoot>(Player), Combat.CreateCard<SaidNotAfraidOfAcid>(Player)];
+        try
+        {
+            var frame = node.GetNode<TextureRect>("%Frame");
+            var plaque = node.GetNode<Control>("%TypePlaque");
+            var portrait = node.GetNode<Control>("%Portrait");
+            var shadow = node.GetNode<TextureRect>("CardContainer/Shadow");
+            var icon = node.GetNode<TextureRect>("%EnergyIcon");
+            var scale = portrait.Scale;
+            var origin = portrait.Position;
+            var original = shadow.Texture;
+            var textures = new Dictionary<CardRarity, Texture2D>();
+            void Display(CardModel model)
+            {
+                node.Model = model;
+                node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            }
+
+            foreach (var model in models)
+            {
+                Display(model);
+                textures.Add(model.Rarity, shadow.Texture);
+                Assert.Equal(0, frame.SelfModulate.A);
+                Assert.Equal(0, plaque.SelfModulate.A);
+                Assert.Equal(scale * 1.08f, portrait.Scale);
+                Assert.NotSame(model.EnergyIcon, icon.Texture);
+            }
+            Assert.Equal(4, textures.Values.Distinct().Count());
+            var overlay = Assert.Single(frame.GetParent().GetChildren().OfType<NArmourFrame>());
+            var shield = Assert.IsType<ImageTexture>(overlay.TypeIcon);
+            var gold = overlay.TypeIconColor;
+            var rareFrame = shadow.Texture;
+            Display(Combat.CreateCard<Blitzkrieg>(Player));
+            Assert.Same(rareFrame, shadow.Texture);
+            Assert.Equal(gold, overlay.TypeIconColor);
+            var sword = Assert.IsType<ImageTexture>(overlay.TypeIcon);
+            Assert.NotSame(shield, sword);
+            Display(models[0]);
+            Assert.Same(sword, overlay.TypeIcon);
+            var purple = overlay.TypeIconColor;
+            Display(models[1]);
+            Assert.Same(sword, overlay.TypeIcon);
+            var silver = overlay.TypeIconColor;
+            Display(models[2]);
+            var blue = overlay.TypeIconColor;
+            Assert.Equal(4, new HashSet<Color> { purple, silver, blue, gold }.Count);
+            var arrow = Assert.IsType<ImageTexture>(overlay.TypeIcon);
+            Assert.NotSame(sword, arrow);
+            Assert.NotSame(shield, arrow);
+            Display(Combat.CreateCard<Stargazing>(Player));
+            Assert.Same(shield, overlay.TypeIcon);
+            Assert.Equal(blue, overlay.TypeIconColor);
+            Display(Combat.CreateCard<GuanYuMartialVer>(Player));
+            Assert.Null(overlay.TypeIcon);
+            Assert.Equal(scale, portrait.Scale);
+            Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
+            Display(models[1]);
+            Assert.Equal(origin + new Vector2(0, 13), portrait.Position);
+            var cup = icon.Texture;
+            foreach (var source in sources.Append(Combat.CreateCard<ExecutionCommanderScript>(Player))
+                         .Append(Combat.CreateCard<GruntScript>(Player)))
+            {
+                Display(source);
+                Assert.Same(textures[source.Rarity], shadow.Texture);
+                Assert.Same(source.Type switch { CardType.Attack => sword, CardType.Power => arrow, _ => shield },
+                    overlay.TypeIcon);
+                Assert.Same(cup, icon.Texture);
+                Assert.Equal(scale * 1.08f, portrait.Scale);
+                Assert.Equal(0, frame.SelfModulate.A);
+                Assert.Equal(0, plaque.SelfModulate.A);
+            }
+            void CheckToken(CardModel token, CardRarity expected, Color color)
+            {
+                Display(token);
+                Assert.Equal(CardRarity.Token, token.Rarity);
+                Assert.Same(textures[expected], shadow.Texture);
+                Assert.Equal(color, overlay.TypeIconColor);
+                Assert.Same(token.Type switch { CardType.Attack => sword, CardType.Power => arrow, _ => shield },
+                    overlay.TypeIcon);
+                Assert.Same(cup, icon.Texture);
+            }
+            foreach (var token in tokens) CheckToken(token, CardRarity.Basic, purple);
+            CheckToken(revisions[0], CardRarity.Common, silver);
+            CheckToken(revisions[2], CardRarity.Rare, gold);
+            foreach (var index in new[] { 1, 3, 4, 5 }) CheckToken(revisions[index], CardRarity.Uncommon, blue);
+            var milk = Combat.CreateCard<MilkDragonEmerges>(Player);
+            CheckToken(Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card, CardRarity.Uncommon, blue);
+            var trim = new[] { "%AncientBorder", "%AncientBanner", "%AncientBorderGlassOverlay", "%AncientTextBg" }
+                .Select(name => node.GetNodeOrNull<Control>(name)).OfType<Control>()
+                .ToDictionary(part => part, part => part.SelfModulate);
+            Assert.Contains(node.GetNode<Control>("%AncientBanner"), trim.Keys);
+            var description = node.GetNode<Control>("%DescriptionLabel");
+            var rulesBounds = description.GetRect();
+            var rulesScale = description.Scale;
+            var plaqueY = plaque.Position.Y;
+            var caption = node.GetNode<Control>("%TypeLabel");
+            var originalCaption = caption.SelfModulate;
+            var fullArt = node.GetNode<TextureRect>("%AncientPortrait");
+            var artBounds = fullArt.GetRect();
+            foreach (var ancient in new CardModel[] { Combat.CreateCard<LinkToHeaven>(Player),
+                         Combat.CreateCard<SunqianUniverse>(Player) })
+            {
+                Display(ancient);
+                Display(ancient);
+                Assert.True(overlay.IsVisibleInTree());
+                Assert.True(fullArt.IsVisibleInTree());
+                Assert.Equal(0, plaque.SelfModulate.A);
+                Assert.Equal(0, caption.SelfModulate.A);
+                Assert.Equal(artBounds, fullArt.GetRect());
+                Assert.NotNull(fullArt.Texture);
+                Assert.Same(cup, icon.Texture);
+                Assert.Same(arrow, overlay.TypeIcon);
+                Assert.DoesNotContain(overlay.TypeIconColor, new[] { purple, silver, blue, gold });
+                Assert.All(trim.Keys, part => Assert.Equal(0, part.SelfModulate.A));
+                Assert.True(node.GetNode<AnimatedSprite2D>("%AncientBanner/Fire").IsVisibleInTree());
+                Display(models[0]);
+                Assert.All(trim, entry => Assert.Equal(entry.Value, entry.Key.SelfModulate));
+                Assert.Equal(rulesBounds, description.GetRect());
+                Assert.Equal(rulesScale, description.Scale);
+                Assert.Equal(plaqueY, plaque.Position.Y);
+                Assert.Equal(originalCaption, caption.SelfModulate);
+                Assert.Same(textures[CardRarity.Basic], shadow.Texture);
+                Assert.Same(sword, overlay.TypeIcon);
+            }
+            Display(Combat.CreateCard<SunqianUniverse>(Player));
+            Display(Combat.CreateCard<SunqianScriptRecord>(Player));
+            Assert.False(overlay.Visible);
+            Assert.Equal(originalCaption, caption.SelfModulate);
+            Assert.Equal(Squ.Patches.ScriptRecordCardFrame.TexturePath, frame.Texture.ResourcePath);
+            Display(Combat.CreateCard<LinkToHeaven>(Player));
+            Assert.True(overlay.IsVisibleInTree());
+            Assert.Equal(0, caption.SelfModulate.A);
+            Display(Combat.CreateCard<StrikeIronclad>(Player));
+            Assert.Equal(originalCaption, caption.SelfModulate);
+            Assert.All(trim, entry => Assert.Equal(entry.Value, entry.Key.SelfModulate));
+            Assert.Equal(rulesBounds, description.GetRect());
+            Assert.Equal(rulesScale, description.Scale);
+            Assert.Equal(plaqueY, plaque.Position.Y);
+            foreach (var model in new CardModel[] { Combat.CreateCard<CutePet>(Player),
+                         Combat.CreateCard<NormalThinking>(Player), Combat.CreateCard<StrikeIronclad>(Player),
+                         Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Wound>(Player),
+                         Combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Shiv>(Player) })
+            {
+                Display(sources[0]);
+                Assert.Same(textures[CardRarity.Basic], shadow.Texture);
+                Display(model);
+                Assert.Null(overlay.TypeIcon);
+                Assert.Equal(1, frame.SelfModulate.A);
+                Assert.Equal(1, plaque.SelfModulate.A);
+                Assert.Equal(scale, portrait.Scale);
+                Assert.Equal(origin, portrait.Position);
+                Assert.Same(original, shadow.Texture);
+                Assert.Same(model.EnergyIcon, icon.Texture);
+            }
+        }
+        finally { node.QueueFree(); }
+        string? path = System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW");
+        if (string.IsNullOrEmpty(path) || DisplayServer.GetName() == "headless") return;
+        CardModel[] sample = [..models, Combat.CreateCard<WrapUp>(Player), Combat.CreateCard<WorryWithoutWorry>(Player),
+            Combat.CreateCard<DigRaid>(Player), Combat.CreateCard<Blitzkrieg>(Player)];
+        sample[5].UpgradeInternal();
+        await Capture(sample, path);
+        await Capture([..sources, Combat.CreateCard<ExecutionCommanderScript>(Player),
+            Combat.CreateCard<SunqianScriptRecord>(Player), Combat.CreateCard<SunqianUniverse>(Player),
+            Combat.CreateCard<LinkToHeaven>(Player)], System.IO.Path.ChangeExtension(path, "scripts.png"));
+        await Capture([tokens[0], revisions[0], revisions[1], revisions[2], tokens[3], ..revisions.Skip(3)],
+            System.IO.Path.ChangeExtension(path, "tokens.png"));
+        CardModel[] ancients = [Combat.CreateCard<SunqianUniverse>(Player), Combat.CreateCard<LinkToHeaven>(Player),
+            Upgrade(Combat.CreateCard<SunqianUniverse>(Player)), Upgrade(Combat.CreateCard<LinkToHeaven>(Player))];
+        await Capture([..ancients, ..ancients], System.IO.Path.ChangeExtension(path, "ancient.png"));
+    }
+
+    [Fact]
+    public async Task Granted_revision_uses_the_actual_source_only_for_its_preview_and_result()
+    {
+        var source = await AddToHand<Blitzkrieg>();
+        var target = ModelDb.Card<FireMeteorShower>();
+        SlightRevisionSystem.Set(source, target, targetUpgraded: true);
+        var preview = source.HoverTips.OfType<CardHoverTip>().Single(tip => tip.Card is FireMeteorShower).Card;
+        Assert.Equal(CardRarity.Rare, NArmourFrame.FrameRarity(preview));
+        await SlightRevisionSystem.TransformAsync(source, target, targetUpgraded: true);
+        var result = Assert.Single(Player.PlayerCombatState!.Hand.Cards.OfType<FireMeteorShower>());
+        Assert.Equal(CardRarity.Token, result.Rarity);
+        Assert.Equal(CardRarity.Rare, NArmourFrame.FrameRarity(result));
+        Assert.Equal(CardRarity.Common, NArmourFrame.FrameRarity(target));
+    }
+
+    private static async Task Capture(CardModel[] sample, string path)
+    {
+        var scene = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn");
+        var layer = new CanvasLayer { Layer = 100 };
+        NGame.Instance!.AddChild(layer);
+        try
+        {
+            layer.AddChild(new ColorRect { Color = new Color("1a1927"), Size = new Vector2(1920, 1080) });
+            for (int i = 0; i < sample.Length; ++i)
+            {
+                var card = scene.Instantiate<NCard>();
+                layer.AddChild(card);
+                card.Model = sample[i];
+                card.Position = new Vector2(255 + 475 * (i % 4), i < 4 ? 365 : 894);
+                card.Scale = Vector2.One * (i < 4 ? 1.43f : .72f);
+                card.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            }
+            for (int i = 0; i < 4; ++i)
+                await NGame.Instance.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            Assert.Equal(Error.Ok, NGame.Instance.GetViewport().GetTexture().GetImage().SavePng(path));
+        }
+        finally { layer.QueueFree(); }
+    }
+}

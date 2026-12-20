@@ -53,9 +53,10 @@ public sealed class AllScriptCardsTests : SunqianCombatTestSuite
         Type[] expected = Cases.Select(testCase => testCase.CardType)
             .OrderBy(type => type.FullName)
             .ToArray();
-        Type[] registered = ModelDb.CardPool<SunqianCardPool>().AllCards
-            .Concat(ModelDb.CardPool<TokenCardPool>().AllCards)
+        // Include token transforms such as BowangParadoxScript, but not hover-only previews.
+        Type[] registered = ModelDb.AllCards
             .OfType<ScriptCardTemplate>()
+            .Where(card => card.VisualCardPool == ModelDb.CardPool<SunqianCardPool>())
             .Select(card => card.GetType())
             .Distinct()
             .OrderBy(type => type.FullName)

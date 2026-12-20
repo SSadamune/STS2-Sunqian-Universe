@@ -35,8 +35,8 @@ TEXT_SCENES = (
     "scenes/sunqian_character_rest_site.tscn",
     "scenes/sunqian_energy_counter.tscn",
     "scenes/sunqian_icon.tscn",
-    "scenes/vfx/vfx_part_time_general_finale.tscn",
-    "scenes/vfx/vfx_grand_finale_anticipation.tscn",
+    "sunqian-universe/scenes/vfx/vfx_part_time_general_finale.tscn",
+    "sunqian-universe/scenes/vfx/vfx_grand_finale_anticipation.tscn",
 )
 
 

@@ -14,6 +14,7 @@ using Squ;
 using Squ.Audio;
 using Squ.Character;
 using Squ.Interop;
+using Squ.Presentation;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -48,7 +49,7 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 	[
 		new ChargedDamageVar(
 			CanonicalDamage,
-			ValueProp.Move,
+			ValueProp.Move | ValueProp.IsAoe,
 			card => card.IsUpgraded ? UpgradedDamage : CanonicalDamage),
 		new RepeatVar(CanonicalHits),
 	];
@@ -71,7 +72,8 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 
 	protected override ChargeHooks Charge => new(
 		OnRetained: null,
-		OnPowerAmountChanged: GainDamageFromSpentVigor,
+		OnPowerAmountChanged: null,
+		OnVigorSpent: GainDamageFromSpentVigor,
 		Clear: ResetDamageUntilPlayed,
 		OnAttacked: ReduceCostUntilPlayed);
 
@@ -90,6 +92,7 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 		PlayOnPlaySfx();
 		await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
 			.FromCard(this, cardPlay)
+			.WithAttackerAnim("Attack", StagePlayback.HeavyDelay(Owner.Character))
 			.TargetingAllOpponents(CombatState)
 			.WithHitCount(DynamicVars.Repeat.IntValue)
 			.WithHitFx("vfx/vfx_attack_lightning")
@@ -127,22 +130,11 @@ public sealed class ThunderOnStillLake : ChargeCardTemplate, IRowKeywordsCard
 		return Task.CompletedTask;
 	}
 
-	private Task GainDamageFromSpentVigor(
-		PlayerChoiceContext choiceContext,
-		PowerModel power,
-		decimal amount,
-		Creature? applier,
-		CardModel? cardSource)
+	private void GainDamageFromSpentVigor(decimal amount)
 	{
-		if (!NewsanguoDrunkenMightEffect.IsEffectResource(power, Owner.Creature) || amount >= 0m)
-		{
-			return Task.CompletedTask;
-		}
-
-		DynamicVars.Damage.BaseValue += -amount;
+		DynamicVars.Damage.BaseValue += amount;
 		SquSfx.Play(SquSfx.ThunderOnStillLakeVigorChargeEvent);
 		RefreshCardVisuals();
-		return Task.CompletedTask;
 	}
 
 	private void ResetDamageUntilPlayed()
