@@ -95,7 +95,7 @@ public sealed class PortalTests : SunqianCombatTestSuite
         else
         {
             var power = Assert.IsType<ScriptGruntPower>(active);
-            Assert.Equal(upgraded ? 4 : 3, power.BonusDamage);
+            Assert.Equal(upgraded ? 5 : 3, power.BonusDamage);
             Assert.Single(records.OfType<GruntScriptRecord>());
         }
     }

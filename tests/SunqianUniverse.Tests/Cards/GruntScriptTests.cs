@@ -99,7 +99,7 @@ public sealed class GruntScriptTests : SunqianCombatTestSuite
     public async Task Upgraded_card_deals_eleven_and_activates_the_upgraded_script()
     {
         Assert.Equal(11, GruntScript.UpgradedDamageAmount);
-        Assert.Equal(4, ScriptGruntPower.UpgradedBonusDamage);
+        Assert.Equal(5, ScriptGruntPower.UpgradedBonusDamage);
         var enemy = EnemyAt(0);
         int hpBefore = enemy.CurrentHp;
         var card = Upgrade(await AddToHand<GruntScript>());
@@ -114,6 +114,26 @@ public sealed class GruntScriptTests : SunqianCombatTestSuite
         var record = Assert.IsType<GruntScriptRecord>(
             Assert.Single(ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards));
         Assert.True(record.SourceUpgraded);
-        Assert.EndsWith("+", record.Title);
+        Assert.Equal(1, record.CurrentUpgradeLevel);
+    }
+
+    [Fact]
+    public async Task Repeated_grunt_scripts_increase_the_displayed_bonus_and_actual_strike_damage()
+    {
+        await PlayerCmd.SetEnergy(10, Player);
+        var enemy = EnemyAt(0);
+        await Play(await AddToHand<GruntScript>(), enemy);
+        await Play(await AddToHand<GruntScript>(), enemy);
+        await Play(Upgrade(await AddToHand<GruntScript>()), enemy);
+
+        var record = Assert.Single(ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards.OfType<GruntScriptRecord>());
+        Assert.Equal(3, record.CurrentUpgradeLevel);
+        Assert.Equal(9, record.DynamicVars[nameof(ScriptGruntPower.BonusDamage)].BaseValue);
+        var power = Assert.IsType<ScriptGruntPower>(Player.Creature.GetPower<ScriptGruntPower>());
+        Assert.Contains("+9", power.Description.GetFormattedText());
+
+        int hp = enemy.CurrentHp;
+        await Play(await AddToHand<StrikeIronclad>(), enemy);
+        Assert.Equal(hp - 6 - 9, enemy.CurrentHp);
     }
 }

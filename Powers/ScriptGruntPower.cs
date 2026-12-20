@@ -8,7 +8,6 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Audio;
-using Squ.Cards;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -19,15 +18,11 @@ namespace Squ.Powers;
 [RegisterPower]
 public sealed class ScriptGruntPower : ScriptPowerTemplate
 {
-	private sealed class Data
-	{
-		public int BonusDamage = BaseBonusDamage;
-	}
-
 	public const int BaseBonusDamage = 3;
-	public const int UpgradedBonusDamage = 4;
+	public const int BonusDamagePerUpgrade = 2;
+	public const int UpgradedBonusDamage = BaseBonusDamage + BonusDamagePerUpgrade;
 
-	public int BonusDamage => GetInternalData<Data>().BonusDamage;
+	public int BonusDamage => Amount;
 
 	public override PowerAssetProfile AssetProfile => new(
 		IconPath: "res://images/powers/ScriptSentryPower.png",
@@ -48,14 +43,9 @@ public sealed class ScriptGruntPower : ScriptPowerTemplate
 		}
 	}
 
-	protected override object InitInternalData() => new Data();
-
 	protected override Task OnScriptApplied(Creature? applier, CardModel? cardSource)
 	{
 		SquSfx.Play(SquSfx.GruntScriptActivatedEvent);
-		GetInternalData<Data>().BonusDamage = cardSource is GruntScript { IsUpgraded: true }
-			? UpgradedBonusDamage
-			: BaseBonusDamage;
 		return Task.CompletedTask;
 	}
 
