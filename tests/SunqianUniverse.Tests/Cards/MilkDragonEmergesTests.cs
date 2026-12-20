@@ -2,6 +2,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Cards;
@@ -23,7 +24,7 @@ public sealed class MilkDragonEmergesTests : SunqianCombatTestSuite
     [InlineData(false, true, 7)]
     [InlineData(true, false, 9)]
     [InlineData(true, true, 9)]
-    public async Task Immediate_options_match_the_two_scripts_without_unlocking_or_activating_scripts(bool upgraded, bool arson, int amount)
+    public async Task Immediate_options_apply_without_unlocking_or_activating_scripts(bool upgraded, bool arson, int amount)
     {
         foreach (var existing in Player.PlayerCombatState!.Hand.Cards.ToArray())
             await CardPileCmd.Add(existing, PileType.Discard);
@@ -39,7 +40,11 @@ public sealed class MilkDragonEmergesTests : SunqianCombatTestSuite
         Assert.Equal(1, card.EnergyCost.GetResolved());
         Assert.Contains("牌；或获得", card.GetDescriptionForPile(PileType.Hand));
         Assert.Equal(CardType.Skill, card.Type);
-        Assert.Equal(CardRarity.Uncommon, card.Rarity);
+        Assert.Equal(CardRarity.Token, card.Rarity);
+        Assert.False(SlightRevisionSystem.TryGetRevision(card, out _, out _));
+        Assert.DoesNotContain(SquKeywords.SlightRevision, card.Keywords);
+        Assert.DoesNotContain("稍作修改", card.GetDescriptionForPile(PileType.Hand));
+        Assert.Empty(card.HoverTips.OfType<CardHoverTip>());
         Assert.Contains(SquCardTags.Dragon, card.Tags);
         var selector = new ScriptedCardSelector().ThenSelect(options =>
         {
@@ -61,66 +66,38 @@ public sealed class MilkDragonEmergesTests : SunqianCombatTestSuite
         Assert.Empty(Player.Creature.Powers.OfType<ScriptPowerTemplate>());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Slight_revision_creates_the_matching_bowang_script_which_still_unlocks_both_records(bool upgraded)
-    {
-        var card = await AddToHand<MilkDragonEmerges>();
-        if (upgraded) Upgrade(card);
-        Assert.True(SlightRevisionSystem.TryGetRevision(card, out var target, out bool targetUpgraded));
-        Assert.IsType<BowangParadoxScript>(target);
-        Assert.Equal(upgraded, targetUpgraded);
-        Assert.Contains("稍作修改", card.GetDescriptionForPile(PileType.Hand));
-        await SlightRevisionSystem.TransformAsync(card, target, targetUpgraded);
-        var script = Assert.Single(Player.PlayerCombatState!.Hand.Cards.OfType<BowangParadoxScript>());
-        Assert.Equal(upgraded, script.IsUpgraded);
-        Assert.Equal(CardRarity.Token, script.Rarity);
-        Assert.Same(ModelDb.CardPool<SunqianCardPool>(), script.VisualCardPool);
-        Assert.Contains(script.HoverTips.OfType<CardHoverTip>(), tip => tip.Card is BowangParadoxAdvanceScriptRecord);
-        Assert.Contains(script.HoverTips.OfType<CardHoverTip>(), tip => tip.Card is BowangParadoxArsonScriptRecord);
-        var selector = new ScriptedCardSelector().ThenSelectWhere(option => option is BowangParadoxAdvanceScriptRecord);
-        using (UseCardSelector(selector)) await Play(script);
-        AssertAllSelectionsConsumed(selector);
-        Assert.Equal(2, ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards.Count);
-        Assert.NotNull(Player.Creature.GetPower<ScriptBowangParadoxAdvancePower>());
-        Assert.Null(Player.Creature.GetPower<ScriptBowangParadoxArsonPower>());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Only_milk_dragons_bowang_hover_omits_nested_script_cards(bool upgraded)
-    {
-        var milk = await AddToHand<MilkDragonEmerges>();
-        if (upgraded) Upgrade(milk);
-        var preview = Assert.IsType<MilkDragonBowangScriptPreview>(Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card);
-        Assert.Equal(upgraded, preview.IsUpgraded);
-        Assert.Equal(CardRarity.Token, preview.Rarity);
-        Assert.Same(ModelDb.CardPool<SunqianCardPool>(), preview.VisualCardPool);
-        Assert.Equal("博望悖论剧本" + (upgraded ? "+" : ""), preview.Title);
-        Assert.False(preview.ShouldShowInCardLibrary);
-        Assert.Contains("将[gold]奶龙出山[/gold]的两个选项转化为剧本，并激活其中之一。", preview.GetDescriptionForPile(PileType.Deck));
-        Assert.DoesNotContain(milk.HoverTips.OfType<CardHoverTip>(), tip => tip.Card is ScriptRecordCardTemplate);
-        Assert.DoesNotContain(preview.HoverTips.OfType<CardHoverTip>(), tip => tip.Card is ScriptRecordCardTemplate);
-        var actual = await AddToHand<BowangParadoxScript>();
-        Assert.Equal(2, actual.HoverTips.OfType<CardHoverTip>().Count(tip => tip.Card is ScriptRecordCardTemplate));
-        Assert.Contains("从两种[gold]剧本[/gold]中选择一种激活，另一种也会加入剧本集。", actual.GetDescriptionForPile(PileType.Hand));
-        Assert.DoesNotContain("奶龙出山", actual.GetDescriptionForPile(PileType.Hand));
-        Assert.Equal(2, ModelDb.Card<BowangParadoxScript>().HoverTips.OfType<CardHoverTip>().Count(tip => tip.Card is ScriptRecordCardTemplate));
-        var other = await AddToHand<DefendLongtao>();
-        SlightRevisionSystem.Set(other, ModelDb.Card<BowangParadoxScript>(), upgraded);
-        Assert.Equal(2, other.HoverTips.OfType<CardHoverTip>().Count(tip => tip.Card is ScriptRecordCardTemplate));
-        SlightRevisionSystem.Set(milk, ModelDb.Card<BowangParadoxScript>(), upgraded);
-        Assert.IsType<MilkDragonBowangScriptPreview>(Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card);
-        Assert.DoesNotContain(milk.HoverTips.OfType<CardHoverTip>(), tip => tip.Card is ScriptRecordCardTemplate);
-    }
-
     [Fact]
-    public void Card_is_registered_in_the_sunqian_pool_and_retains_its_dragon_tag()
+    public void Only_bowang_is_in_the_reward_pool_and_both_cards_use_the_same_art()
     {
-        var card = ModelDb.Card<MilkDragonEmerges>();
-        Assert.Same(ModelDb.CardPool<SunqianCardPool>(), card.Pool);
-        Assert.Contains(SquCardTags.Dragon, card.Tags);
+        var milk = ModelDb.Card<MilkDragonEmerges>();
+        var script = ModelDb.Card<BowangParadoxScript>();
+        var pool = ModelDb.CardPool<SunqianCardPool>();
+        var rewards = pool.GetUnlockedCards(Player.UnlockState, Player.RunState.CardMultiplayerConstraint)
+            .Select(card => card.Id).ToHashSet();
+
+        Assert.Same(ModelDb.CardPool<TokenCardPool>(), milk.Pool);
+        Assert.Same(pool, milk.VisualCardPool);
+        Assert.DoesNotContain(milk.Id, rewards);
+        Assert.Same(pool, script.Pool);
+        Assert.Equal(CardRarity.Uncommon, script.Rarity);
+        Assert.Contains(script.Id, rewards);
+        Assert.NotEqual(milk.Id, script.Id);
+        Assert.Equal("res://images/cards/BowangParadoxScript.png", script.AssetProfile.PortraitPath);
+        Assert.Equal(script.AssetProfile.PortraitPath, milk.AssetProfile.PortraitPath);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Bowang_directly_previews_both_scripts_without_a_revision(bool upgraded)
+    {
+        var script = await AddToHand<BowangParadoxScript>();
+        if (upgraded) Upgrade(script);
+        Assert.False(SlightRevisionSystem.TryGetRevision(script, out _, out _));
+        Assert.DoesNotContain("奶龙出山", script.GetDescriptionForPile(PileType.Hand));
+        var previews = script.HoverTips.OfType<CardHoverTip>().Select(tip => tip.Card).ToArray();
+        Assert.Contains(previews, card => card is BowangParadoxAdvanceScriptRecord);
+        Assert.Contains(previews, card => card is BowangParadoxArsonScriptRecord);
+        Assert.DoesNotContain(previews, card => card is MilkDragonEmerges);
     }
 }

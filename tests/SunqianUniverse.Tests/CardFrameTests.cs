@@ -174,8 +174,8 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Combat.CreateCard<OneManOneCity>(Player), Combat.CreateCard<BombardChibiScript>(Player)];
         CardModel[] tokens = [Combat.CreateCard<SalvoStrike>(Player), Combat.CreateCard<ThrowHimOut>(Player),
             Combat.CreateCard<ExactlyWhatToEat>(Player), Combat.CreateCard<ShangfangguSigh>(Player),
-            Combat.CreateCard<MilkDragonAdvance>(Player), Combat.CreateCard<MilkDragonArson>(Player)];
-        CardModel[] revisions = [Combat.CreateCard<FireMeteorShower>(Player), Combat.CreateCard<BowangParadoxScript>(Player),
+            Combat.CreateCard<MilkDragonEmerges>(Player), Combat.CreateCard<MilkDragonAdvance>(Player), Combat.CreateCard<MilkDragonArson>(Player)];
+        CardModel[] revisions = [Combat.CreateCard<FireMeteorShower>(Player),
             Combat.CreateCard<FarmingGeneral>(Player), Combat.CreateCard<BurnCity>(Player),
             Combat.CreateCard<LensPreShoot>(Player), Combat.CreateCard<SaidNotAfraidOfAcid>(Player)];
         try
@@ -236,7 +236,8 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             Display(models[1]);
             Assert.Equal(origin + new Vector2(0, 13), portrait.Position);
             var cup = icon.Texture;
-            foreach (var source in sources.Append(Combat.CreateCard<ExecutionCommanderScript>(Player))
+            foreach (var source in sources.Append(Combat.CreateCard<BowangParadoxScript>(Player))
+                         .Append(Combat.CreateCard<ExecutionCommanderScript>(Player))
                          .Append(Combat.CreateCard<GruntScript>(Player)))
             {
                 Display(source);
@@ -260,10 +261,8 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             }
             foreach (var token in tokens) CheckToken(token, CardRarity.Basic, purple);
             CheckToken(revisions[0], CardRarity.Common, silver);
-            CheckToken(revisions[2], CardRarity.Rare, gold);
-            foreach (var index in new[] { 1, 3, 4, 5 }) CheckToken(revisions[index], CardRarity.Uncommon, blue);
-            var milk = Combat.CreateCard<MilkDragonEmerges>(Player);
-            CheckToken(Assert.Single(milk.HoverTips.OfType<CardHoverTip>()).Card, CardRarity.Uncommon, blue);
+            CheckToken(revisions[1], CardRarity.Rare, gold);
+            foreach (var revision in revisions.Skip(2)) CheckToken(revision, CardRarity.Uncommon, blue);
             var trim = new[] { "%AncientBorder", "%AncientBanner", "%AncientBorderGlassOverlay", "%AncientTextBg" }
                 .Select(name => node.GetNodeOrNull<Control>(name)).OfType<Control>()
                 .ToDictionary(part => part, part => part.SelfModulate);
@@ -342,7 +341,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         await Capture([..sources, Combat.CreateCard<ExecutionCommanderScript>(Player),
             Combat.CreateCard<SunqianScriptRecord>(Player), Combat.CreateCard<SunqianUniverse>(Player),
             Combat.CreateCard<LinkToHeaven>(Player)], System.IO.Path.ChangeExtension(path, "scripts.png"));
-        await Capture([tokens[0], revisions[0], revisions[1], revisions[2], tokens[3], ..revisions.Skip(3)],
+        await Capture([tokens[0], revisions[0], tokens[4], revisions[1], tokens[3], ..revisions.Skip(2)],
             System.IO.Path.ChangeExtension(path, "tokens.png"));
         CardModel[] ancients = [Combat.CreateCard<SunqianUniverse>(Player), Combat.CreateCard<LinkToHeaven>(Player),
             Upgrade(Combat.CreateCard<SunqianUniverse>(Player)), Upgrade(Combat.CreateCard<LinkToHeaven>(Player))];
@@ -578,12 +577,11 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         ChickenFootCheeseScriptStrikePreview => ModelDb.Card<StrikeLongtao>().Rarity,
         NightRaidWuchaoScriptStarryNightStrikePreview => ModelDb.Card<StarryNightStrike>().Rarity,
         FireMeteorShower => ModelDb.Card<FireNova>().Rarity,
-        BowangParadoxScript or MilkDragonBowangScriptPreview => ModelDb.Card<MilkDragonEmerges>().Rarity,
         FarmingGeneral => ModelDb.Card<IronChainBoats>().Rarity,
         BurnCity => ModelDb.Card<RelocateCapital>().Rarity,
         LensPreShoot => ModelDb.Card<LensReshoot>().Rarity,
         SaidNotAfraidOfAcid => ModelDb.Card<NotAfraidOfAcid>().Rarity,
-        SalvoStrike or ThrowHimOut or ExactlyWhatToEat or ShangfangguSigh or MilkDragonOption => CardRarity.Basic,
+        SalvoStrike or ThrowHimOut or ExactlyWhatToEat or ShangfangguSigh or MilkDragonEmerges or MilkDragonOption => CardRarity.Basic,
         { Rarity: CardRarity.Token } => throw new InvalidOperationException($"Check new token {card.Id}"),
         _ => card.Rarity,
     };
