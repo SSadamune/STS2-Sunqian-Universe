@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Powers;
@@ -39,7 +40,12 @@ public sealed class IronChainPower : ModPowerTemplate
 		HoverTipFactory.FromPower<BurningPower>(),
 	];
 
-	public async Task AfterBurningDamage(int damageDealt)
+	public Task AfterBurningDamage(int damageDealt) =>
+		Owner.CombatState is { } combatState
+			? AfterBurningDamage(combatState, damageDealt)
+			: Task.CompletedTask;
+
+	internal async Task AfterBurningDamage(ICombatState combatState, int damageDealt)
 	{
 		if (Amount <= 0 || damageDealt <= 0)
 		{
@@ -48,7 +54,7 @@ public sealed class IronChainPower : ModPowerTemplate
 
 		Flash();
 		SquSfx.Play(SquSfx.IronChainBoatsTriggerEvent);
-		List<Creature> allEnemies = Owner.CombatState!.HittableEnemies
+		List<Creature> allEnemies = combatState.HittableEnemies
 			.Where(enemy => enemy.IsAlive)
 			.ToList();
 		if (allEnemies.Count > 0)

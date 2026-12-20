@@ -55,20 +55,31 @@ public sealed class MusouAttackTests : SunqianCombatTestSuite
         Assert.Equal(TwoWordPoetScript.CanonicalDamage, poet.DynamicVars.Damage.PreviewValue);
     }
 
-    [Fact]
-    public async Task Upgrade_adds_four_times_dexterity_to_all_enemy_damage_and_retains_the_bonus()
+    [Theory]
+    [InlineData(false, 0, 3, 24, 24)]
+    [InlineData(false, 2, 3, 30, 30)]
+    [InlineData(true, 2, 3, 37, 37)]
+    [InlineData(true, -2, 3, 21, 29)]
+    public async Task Stretch_scales_like_dexterity_and_is_spent_after_hitting_all_enemies(
+        bool upgraded, int dexterity, int stretch, int damage, int retainedDamage)
     {
-        await ApplyPower<DexterityPower>(Player.Creature, 2);
-        var card = Upgrade(await AddToHand<MusouAttack>());
+        if (dexterity != 0) await ApplyPower<DexterityPower>(Player.Creature, dexterity);
+        await ApplyPower<StretchPower>(Player.Creature, stretch);
+        var card = await AddToHand<MusouAttack>();
+        if (upgraded) Upgrade(card);
+        card.DynamicVars.Damage.UpdateCardPreview(card, CardPreviewMode.Normal, null, true);
+        Assert.Equal(damage, card.DynamicVars.Damage.PreviewValue);
+        CardTestAssertions.AssertPowerAmount<StretchPower>(Player.Creature, stretch);
         int firstHp = EnemyAt(0).CurrentHp;
         int secondHp = EnemyAt(1).CurrentHp;
 
         await Play(card);
 
-        int expectedDamage = MusouAttack.UpgradedDamage + 2 * MusouAttack.UpgradedDexterityMultiplier;
-        Assert.Equal(firstHp - expectedDamage, EnemyAt(0).CurrentHp);
-        Assert.Equal(secondHp - expectedDamage, EnemyAt(1).CurrentHp);
-        Assert.Equal(expectedDamage, card.DynamicVars.Damage.IntValue);
+        Assert.Equal(firstHp - damage, EnemyAt(0).CurrentHp);
+        Assert.Equal(secondHp - damage, EnemyAt(1).CurrentHp);
+        Assert.Equal(retainedDamage, card.DynamicVars.Damage.IntValue);
+        Assert.Null(Player.Creature.GetPower<StretchPower>());
+        Assert.Equal(dexterity, Player.Creature.GetPowerAmount<DexterityPower>());
     }
 
     [Fact]

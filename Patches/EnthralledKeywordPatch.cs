@@ -22,11 +22,6 @@ internal static class EnthralledKeywordShouldPlayPatch
 			return;
 		}
 
-		if (!listener.Keywords.Contains(SquKeywords.Enthralled))
-		{
-			return;
-		}
-
 		__result = EnthralledKeyword.AllowsPlay(listener, card, autoPlayType);
 	}
 }
@@ -56,12 +51,8 @@ internal static class EnthralledKeywordGlowPatch
 {
 	private static void Postfix(CardModel __instance, ref bool __result)
 	{
-		if (__result || !__instance.Keywords.Contains(SquKeywords.Enthralled))
-		{
-			return;
-		}
-
-		if (__instance.Pile?.Type == PileType.Hand)
+		if (!__result && __instance.Pile?.Type == PileType.Hand
+			&& __instance.Keywords.Contains(SquKeywords.Enthralled))
 		{
 			__result = true;
 		}

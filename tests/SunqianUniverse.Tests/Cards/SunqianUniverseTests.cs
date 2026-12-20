@@ -105,8 +105,8 @@ public sealed class SunqianUniverseTests : SunqianCombatTestSuite
     private async Task AddFormRecords(GuanDiForm source)
     {
         var context = new BlockingPlayerChoiceContext();
-        await ScriptSystem.UnlockOrUpgradeAsync<GuanYuCivilVer>(context, source, 2, activate: false);
-        await ScriptSystem.UnlockOrUpgradeAsync<GuanYuMartialVer>(context, source, 2, activate: false);
+        await ScriptSystem.UnlockOrUpgradeAsync<GuanYuCivilVer>(context, source, GuanDiForm.BaseReward, activate: false);
+        await ScriptSystem.UnlockOrUpgradeAsync<GuanYuMartialVer>(context, source, GuanDiForm.BaseReward, activate: false);
     }
 
     private async Task ClearHand()

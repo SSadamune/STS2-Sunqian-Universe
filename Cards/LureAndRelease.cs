@@ -65,10 +65,16 @@ public sealed class LureAndRelease : ModCardTemplate
 			return;
 		}
 
-		// 先完成全部弃牌及其插入结算（AfterCardDiscarded、奇巧自动打出），
-		// 再基于候选牌当前所在区域决定本次选牌界面。CardCmd.Discard 是正式
-		// 弃牌入口，会等所有奇巧自动打出结束后才返回。
+		// 0.115 的 Discard 只自动打出从手牌丢弃的奇巧牌。这里从抽牌堆
+		// 丢弃，先记录奇巧，再按弃牌顺序完成自动打出，最后才提供选牌。
+		var slyCards = candidates.Where(card => card.IsSlyThisTurn).ToList();
 		await CardCmd.Discard(choiceContext, candidates);
+		foreach (var card in slyCards)
+		{
+			if (CombatManager.Instance.IsOverOrEnding) return;
+			if (card.Pile?.Type == PileType.Discard)
+				await CardCmd.AutoPlay(choiceContext, card, null, AutoPlayType.SlyDiscard);
+		}
 		if (CombatManager.Instance.IsOverOrEnding)
 		{
 			return;

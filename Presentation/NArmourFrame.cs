@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
 using Squ.Combat;
+using Squ.Settings;
 
 namespace Squ.Presentation;
 
@@ -43,17 +44,31 @@ internal partial class NArmourFrame : Node2D
 		if (rarity == CardRarity.Ancient) return rarity;
 		if (rarity == CardRarity.Token)
 		{
+			// The hover-only Bowang card can also be rebuilt without its live source.
+			var targetId = model is MilkDragonBowangScriptPreview ? ModelDb.Card<BowangParadoxScript>().Id : model.Id;
 			rarity = Revisions.TryGetValue(model, out var revision)
 				? revision.Rarity
-				: RevisionDefaults.ByTarget.GetValueOrDefault(model.Id, CardRarity.Basic);
+				: RevisionDefaults.ByTarget.GetValueOrDefault(targetId, CardRarity.Basic);
 		}
 		return rarity is CardRarity.Basic or CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
 			? rarity : null;
 	}
 
-	private static readonly Dictionary<CardRarity, Texture2D> Faces = new();
+	private static readonly Dictionary<(CardFrameStyle, CardRarity), Texture2D> Faces = new();
+	private static readonly Dictionary<CardRarity, Texture2D> GlassCups = new();
+	private static readonly Dictionary<CardRarity, Texture2D> InkCups = new();
 	private static readonly Dictionary<CardType, Texture2D> Icons = new();
 	private static Texture2D? _cup;
+	private static Texture2D? _attackSeal, _skillSeal, _powerSeal;
+	internal static Texture2D InkCup(CardRarity rarity) =>
+		InkCups.TryGetValue(rarity, out var cup) ? cup : InkCups[rarity] = LoadTexture($"Ink.{rarity}.Cup");
+	internal static Texture2D? InkSeal(string caption) => caption switch
+	{
+		"攻击" or "攻擊" => _attackSeal ??= LoadTexture("Ink.AttackSeal"),
+		"技能" => _skillSeal ??= LoadTexture("Ink.SkillSeal"),
+		"能力" => _powerSeal ??= LoadTexture("Ink.PowerSeal"),
+		_ => null,
+	};
 	internal Texture2D? TypeIcon { get; private set; }
 	internal Color TypeIconColor { get; private set; }
 
@@ -64,10 +79,11 @@ internal partial class NArmourFrame : Node2D
 		return Icons[type] = LoadTexture(type.ToString());
 	}
 
-	private static Texture2D Face(CardRarity rarity)
+	private static Texture2D Face(CardFrameStyle style, CardRarity rarity)
 	{
-		if (Faces.TryGetValue(rarity, out var texture)) return texture;
-		return Faces[rarity] = LoadTexture(rarity.ToString());
+		if (Faces.TryGetValue((style, rarity), out var texture)) return texture;
+		string part = style == CardFrameStyle.Amethyst ? rarity.ToString() : $"{style}.{rarity}";
+		return Faces[(style, rarity)] = LoadTexture(part);
 	}
 
 	private static Texture2D LoadTexture(string part)
@@ -120,7 +136,9 @@ internal partial class NArmourFrame : Node2D
 	private Vector2 _portraitOrigin, _portraitScale;
 	private Texture2D? _face, _shadowTexture;
 	private TextureRect _energy = null!;
-	private Texture2D? _energyTexture;
+	private Texture2D? _energyTexture, _appliedCup;
+	private Texture2D? _glassCup;
+	internal Texture2D? VisibleGlassCup => _energy.Visible ? _glassCup : null;
 	private Color _plaqueColor;
 	private NinePatchRect _plaque = null!;
 	private Color _frameColor, _bannerColor, _borderColor;
@@ -130,7 +148,10 @@ internal partial class NArmourFrame : Node2D
 	private Rect2 _descriptionBounds;
 	private Vector2 _descriptionScale;
 
-	internal void Bind(NCard card, CardType type, CardRarity frameRarity)
+	private CardFaceLayout? _layout;
+	internal void RefreshCostColor() => _layout?.RefreshCostColor();
+
+	internal void Bind(NCard card, CardType type, CardRarity frameRarity, CardFrameStyle style)
 	{
 		if (_frame == null)
 		{
@@ -147,7 +168,10 @@ internal partial class NArmourFrame : Node2D
 			container.AddChild(this);
 			container.MoveChild(this, _frame.GetIndex() + 1);
 		}
-		var face = Face(frameRarity);
+		// Only the retired Astrolabe layout lacks a full-art variant.
+		if (frameRarity == CardRarity.Ancient && style == CardFrameStyle.Astrolabe)
+			style = CardFrameStyle.Amethyst;
+		var face = Face(style, frameRarity);
 		if (_face != face)
 		{
 			Clear();
@@ -165,7 +189,7 @@ internal partial class NArmourFrame : Node2D
 			};
 			QueueRedraw();
 		}
-		var icon = Icon(type);
+		var icon = style == CardFrameStyle.Amethyst ? Icon(type) : null;
 		if (TypeIcon != icon)
 		{
 			TypeIcon = icon;
@@ -192,6 +216,22 @@ internal partial class NArmourFrame : Node2D
 					part.Tint = part.Node.SelfModulate;
 					part.Node.SelfModulate = Colors.Transparent;
 				}
+			}
+			if (style != CardFrameStyle.Amethyst)
+			{
+				_layout = new CardFaceLayout(card, style, _ancient);
+				if (!_ancient) _shadow.Texture = face;
+				if (style == CardFrameStyle.Refraction)
+				{
+					if (!GlassCups.TryGetValue(frameRarity, out _glassCup))
+						GlassCups[frameRarity] = _glassCup = LoadTexture($"Refraction.{frameRarity}.Cup");
+					// NCard updates the native energy icon after the portrait, including X and zero costs.
+					_energy.VisibilityChanged += QueueRedraw;
+					QueueRedraw();
+				}
+			}
+			else if (_ancient)
+			{
 				_description = card.GetNode<Control>("%DescriptionLabel");
 				_descriptionBounds = _description.GetRect();
 				_descriptionScale = _description.Scale;
@@ -211,25 +251,42 @@ internal partial class NArmourFrame : Node2D
 			TextureFilter = TextureFilterEnum.LinearWithMipmaps;
 			Show();
 		}
+		if (_layout != null)
+		{
+			if (_layout.Refresh(_portrait)) QueueRedraw();
+			if (style != CardFrameStyle.Ink) return;
+		}
 		// Reload can supply a fresh icon without changing the frame.
-		if (_energy.Texture != _cup || _cup == null)
+		var cup = style == CardFrameStyle.Ink ? InkCup(frameRarity) : (_cup ??= LoadTexture("Cup"));
+		if (_energy.Texture != cup)
 		{
 			_energyTexture = _energy.Texture;
-			_energy.Texture = _cup ??= LoadTexture("Cup");
+			_energy.Texture = cup;
 		}
+		_appliedCup = cup;
 	}
 
 	internal void Clear()
 	{
 		if (!Visible) return;
+		if (_glassCup != null)
+		{
+			_energy.VisibilityChanged -= QueueRedraw;
+			_glassCup = null;
+		}
+		_layout?.Restore(_portrait);
 		TypeIcon = null;
 		if (_ancient && _ancientTrim != null)
 		{
 			foreach (var part in _ancientTrim) part.Node.SelfModulate = part.Tint;
-			_description.Position = _descriptionBounds.Position;
-			_description.Size = _descriptionBounds.Size;
-			_description.Scale = _descriptionScale;
+			if (_layout == null)
+			{
+				_description.Position = _descriptionBounds.Position;
+				_description.Size = _descriptionBounds.Size;
+				_description.Scale = _descriptionScale;
+			}
 		}
+		_layout = null;
 		_frame.SelfModulate = _frameColor;
 		_banner.SelfModulate = _bannerColor;
 		_border.SelfModulate = _borderColor;
@@ -237,7 +294,9 @@ internal partial class NArmourFrame : Node2D
 		_portrait.Scale = _portraitScale;
 		_plaque.SelfModulate = _plaqueColor;
 		_shadow.Texture = _shadowTexture;
-		if (_cup != null && _energy.Texture == _cup) _energy.Texture = _energyTexture;
+		if (_appliedCup != null && _energy.Texture == _appliedCup)
+			_energy.Texture = _energyTexture;
+		_appliedCup = null;
 		Hide();
 	}
 
@@ -246,6 +305,9 @@ internal partial class NArmourFrame : Node2D
 		Rect2 rect = new(-150, -211, 300, 422);
 		if (_face == null) return;
 		DrawTextureRect(_face, rect, false);
+		if (VisibleGlassCup is { } cup)
+			DrawTextureRect(cup, new Rect2(rect.Position, rect.Size * new Vector2(96f / 360, 96f / 512)), false);
+		_layout?.DrawType(this, TypeIconColor);
 		// Centre the glyph on the inset at (127, 31) relative to the top edge.
 		if (TypeIcon != null) DrawTextureRect(TypeIcon, new Rect2(107, -200, 40, 40), false, TypeIconColor);
 	}

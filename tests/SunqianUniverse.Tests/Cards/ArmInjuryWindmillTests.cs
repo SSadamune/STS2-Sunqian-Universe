@@ -5,7 +5,6 @@ using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Models;
 using Squ.Cards;
-using Squ.Powers;
 using TestTheSpire;
 using Xunit;
 
@@ -15,17 +14,26 @@ public sealed class ArmInjuryWindmillTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) => battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("arm-injury-windmill");
 
-    [Fact]
-    public async Task Upgraded_card_draws_three_and_adds_stats_and_wound()
+    [Theory]
+    [InlineData(false, 2, 3)]
+    [InlineData(true, 3, 4)]
+    public async Task Draws_cards_and_grants_vigor_stretch_and_a_wound(bool upgraded, int drawCount, int amount)
     {
-        CardModel[] draws = [await AddToDrawPileTop<DefendLongtao>(), await AddToDrawPileTop<StrikeLongtao>(), await AddToDrawPileTop<DefendLongtao>()];
-        var card = Upgrade(await AddToHand<ArmInjuryWindmill>());
+        var next = await AddToDrawPileTop<StrikeLongtao>();
+        var draws = new CardModel[drawCount];
+        for (int i = 0; i < drawCount; i++)
+            draws[i] = await AddToDrawPileTop<DefendLongtao>();
+        var card = await AddToHand<ArmInjuryWindmill>();
+        if (upgraded) Upgrade(card);
 
         await Play(card);
 
         Assert.All(draws, drawn => AssertInPile(drawn, PileType.Hand));
+        AssertInPile(next, PileType.Draw);
         Assert.Single(PileType.Hand.GetPile(Player).Cards.OfType<Wound>());
-        CardTestAssertions.AssertPowerAmount<TempDexPower>(Player.Creature, ArmInjuryWindmill.StatAmount);
-        CardTestAssertions.AssertPowerAmount<TempStrFromArmInjuryWindmillPower>(Player.Creature, ArmInjuryWindmill.StatAmount);
+        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, amount);
+        CardTestAssertions.AssertPowerAmount<StretchPower>(Player.Creature, amount);
+        Assert.Null(Player.Creature.GetPower<DexterityPower>());
+        Assert.Null(Player.Creature.GetPower<StrengthPower>());
     }
 }

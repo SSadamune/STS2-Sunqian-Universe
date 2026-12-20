@@ -41,6 +41,11 @@ internal static class ScriptRecordCardFrame
 
     internal static void Apply(NCard card)
     {
+        // Ordinary cards only need this pass when a pooled node still has paper layout.
+        if (card.Model is not ScriptRecordCardTemplate &&
+            (!Layouts.TryGetValue(card, out var previous) || !previous.Applied))
+            return;
+
         var frame = card.GetNode<TextureRect>("%Frame");
         var banner = card.GetNode<TextureRect>("%TitleBanner");
         var border = card.GetNode<TextureRect>("%PortraitBorder");

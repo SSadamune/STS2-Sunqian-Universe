@@ -35,9 +35,10 @@ internal static class RowKeywordsCardPatch
 		ref string __result,
 		Exception? __exception)
 	{
+		var row = __instance as IRowKeywordsCard;
 		if (__exception is not null
-			|| !(__instance is IRowKeywordsCard row ? row.MergeKeywordRows : SelfHarmSystem.HasSelfHarm(__instance))
-			|| string.IsNullOrEmpty(__result))
+			|| string.IsNullOrEmpty(__result) || !__result.Contains('\n')
+			|| !(row?.MergeKeywordRows ?? SelfHarmSystem.HasSelfHarm(__instance)))
 		{
 			return __exception;
 		}
@@ -45,17 +46,18 @@ internal static class RowKeywordsCardPatch
 		List<string> lines = __result.Split('\n').ToList();
 		// Cache only within this render: keywords, temporary Retain and language
 		// can all change between previews of the same card.
-		HashSet<string> belowRules = GetKeywordsBelowRulesMarkers(__instance);
-		HashSet<string> trailing = GetTrailingKeywordMarkers(__instance);
-		MoveKeywordsBelowRules(__instance, lines, belowRules, trailing);
-		MergeLeadingKeywords(__instance, lines);
+		var keywords = __instance.Keywords;
+		HashSet<string> belowRules = GetKeywordMarkers(__instance, keywords, row?.KeywordsBelowRules ?? []);
+		HashSet<string> trailing = GetTrailingKeywordMarkers(keywords);
+		MoveKeywordsBelowRules(keywords, lines, belowRules, trailing);
+		MergeLeadingKeywords(__instance, keywords, lines);
 		MergeTrailingKeywords(__instance, lines, belowRules, trailing);
 		__result = string.Join("\n", lines);
 		return null;
 	}
 
 	private static void MoveKeywordsBelowRules(
-		CardModel card, List<string> lines, HashSet<string> markers, HashSet<string> trailing)
+		IReadOnlySet<CardKeyword> keywords, List<string> lines, HashSet<string> markers, HashSet<string> trailing)
 	{
 		if (markers.Count == 0)
 		{
@@ -82,7 +84,7 @@ internal static class RowKeywordsCardPatch
 
 		// 蓄能整句写在正文里，但仍是后缀块。移下来的关键词接在这一行前面，
 		// 这样「保留」位于正文之后、蓄能之前，并与「蓄能」二字同一行。
-		int chargeLine = IndexOfChargeLine(card, lines);
+		int chargeLine = IndexOfChargeLine(keywords, lines);
 		int insertAt = chargeLine >= 0
 			? chargeLine
 			: lines.Count - CountTrailingKeywordLines(lines, trailing);
@@ -90,9 +92,9 @@ internal static class RowKeywordsCardPatch
 		MergeRange(lines, insertAt, moved.Count + (chargeLine >= 0 ? 1 : 0));
 	}
 
-	private static int IndexOfChargeLine(CardModel card, List<string> lines)
+	private static int IndexOfChargeLine(IReadOnlySet<CardKeyword> keywords, List<string> lines)
 	{
-		if (!card.Keywords.Contains(SquKeywords.Charge))
+		if (!keywords.Contains(SquKeywords.Charge))
 		{
 			return -1;
 		}
@@ -103,15 +105,15 @@ internal static class RowKeywordsCardPatch
 			: lines.FindIndex(line => line.StartsWith(marker, StringComparison.Ordinal));
 	}
 
-	private static void MergeLeadingKeywords(CardModel card, List<string> lines)
+	private static void MergeLeadingKeywords(CardModel card, IReadOnlySet<CardKeyword> keywords, List<string> lines)
 	{
 		HashSet<string> keywordMarkers = GetModKeywordMarkers(
-			card,
+			keywords,
 			ModKeywordCardDescriptionPlacement.BeforeCardDescription);
 
 		foreach (CardKeyword keyword in CardKeywordOrder.beforeDescription)
 		{
-			if (ShouldRenderBeforeDescription(card, keyword))
+			if (ShouldRenderBeforeDescription(card, keywords, keyword))
 			{
 				keywordMarkers.Add(GetKeywordMarker(keyword));
 			}
@@ -154,12 +156,12 @@ internal static class RowKeywordsCardPatch
 		return count;
 	}
 
-	private static HashSet<string> GetTrailingKeywordMarkers(CardModel card)
+	private static HashSet<string> GetTrailingKeywordMarkers(IReadOnlySet<CardKeyword> keywords)
 	{
 		HashSet<string> keywordMarkers = GetModKeywordMarkers(
-			card,
+			keywords,
 			ModKeywordCardDescriptionPlacement.AfterCardDescription);
-		foreach (CardKeyword keyword in CardKeywordOrder.afterDescription.Where(card.Keywords.Contains))
+		foreach (CardKeyword keyword in CardKeywordOrder.afterDescription.Where(keywords.Contains))
 		{
 			keywordMarkers.Add(GetKeywordMarker(keyword));
 		}
@@ -167,22 +169,13 @@ internal static class RowKeywordsCardPatch
 		return keywordMarkers;
 	}
 
-	private static HashSet<string> GetKeywordsBelowRulesMarkers(CardModel card)
-	{
-		if (card is not IRowKeywordsCard rowCard)
-		{
-			return [];
-		}
-
-		return GetKeywordMarkers(card, rowCard.KeywordsBelowRules);
-	}
-
-	private static HashSet<string> GetKeywordMarkers(CardModel card, IEnumerable<CardKeyword> keywords)
+	private static HashSet<string> GetKeywordMarkers(
+		CardModel card, IReadOnlySet<CardKeyword> active, IEnumerable<CardKeyword> keywords)
 	{
 		var markers = new HashSet<string>(StringComparer.Ordinal);
 		foreach (CardKeyword keyword in keywords)
 		{
-			if (!CardShowsKeyword(card, keyword))
+			if (!active.Contains(keyword) && !ShouldRenderBeforeDescription(card, active, keyword))
 			{
 				continue;
 			}
@@ -197,20 +190,12 @@ internal static class RowKeywordsCardPatch
 		return markers;
 	}
 
-	private static bool CardShowsKeyword(CardModel card, CardKeyword keyword) =>
-		card.Keywords.Contains(keyword) || keyword switch
-		{
-			CardKeyword.Sly => card.IsSlyThisTurn,
-			CardKeyword.Retain => card.ShouldRetainThisTurn,
-			_ => false,
-		};
-
 	private static HashSet<string> GetModKeywordMarkers(
-		CardModel card,
+		IReadOnlySet<CardKeyword> keywords,
 		ModKeywordCardDescriptionPlacement placement)
 	{
 		var markers = new HashSet<string>(StringComparer.Ordinal);
-		foreach (CardKeyword keyword in card.Keywords)
+		foreach (CardKeyword keyword in keywords)
 		{
 			if (ModKeywordRegistry.TryGetByCardKeyword(keyword, out ModKeywordDefinition definition)
 				&& definition.CardDescriptionPlacement == placement)
@@ -222,12 +207,12 @@ internal static class RowKeywordsCardPatch
 		return markers;
 	}
 
-	private static bool ShouldRenderBeforeDescription(CardModel card, CardKeyword keyword) =>
+	private static bool ShouldRenderBeforeDescription(CardModel card, IReadOnlySet<CardKeyword> keywords, CardKeyword keyword) =>
 		keyword switch
 		{
 			CardKeyword.Sly => card.IsSlyThisTurn,
 			CardKeyword.Retain => card.ShouldRetainThisTurn,
-			_ => card.Keywords.Contains(keyword),
+			_ => keywords.Contains(keyword),
 		};
 
 	private static string GetKeywordMarker(CardKeyword keyword)

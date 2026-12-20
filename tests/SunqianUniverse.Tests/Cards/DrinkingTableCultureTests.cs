@@ -1,4 +1,6 @@
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
@@ -24,6 +26,25 @@ public sealed class DrinkingTableCultureTests : SunqianCombatTestSuite
         var wine = Assert.Single(PileType.Hand.GetPile(recipient).Cards.OfType<Wine>());
         Assert.True(wine.IsUpgraded);
         Assert.Contains(SquKeywords.Enthralled, wine.Keywords);
+    }
+
+    [Fact]
+    public async Task Enthralled_only_blocks_its_owners_other_manual_plays_while_in_hand()
+    {
+        var recipient = Players.Single(player => player != Player);
+        await Play(await AddToHand<DrinkingTableCulture>(), recipient.Creature);
+        var wine = Assert.Single(PileType.Hand.GetPile(recipient).Cards.OfType<Wine>());
+        var other = await AddCardToPile<DefendLongtao>(PileType.Hand, owner: recipient);
+        var local = await AddToHand<DefendLongtao>();
+
+        Assert.False(Hook.ShouldPlay(Combat, other, out var preventer, AutoPlayType.None));
+        Assert.Same(wine, preventer);
+        Assert.True(Hook.ShouldPlay(Combat, other, out _, AutoPlayType.Default));
+        Assert.True(Hook.ShouldPlay(Combat, local, out _, AutoPlayType.None));
+        Assert.True(Hook.ShouldPlay(Combat, wine, out _, AutoPlayType.None));
+
+        await CardPileCmd.Add(wine, PileType.Discard);
+        Assert.True(Hook.ShouldPlay(Combat, other, out _, AutoPlayType.None));
     }
 
     [Fact]

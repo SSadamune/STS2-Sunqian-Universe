@@ -1,5 +1,6 @@
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
@@ -13,6 +14,22 @@ public sealed class HumanTransmutationTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("human-transmutation");
+
+    [Fact]
+    public void Fool_attacks_must_deal_damage_without_arrows_or_impalement()
+    {
+        static bool Eligible(CardModel card) => HumanTransmutation.IsEligibleAttack(card, card.Rarity);
+
+        var shots = ModelDb.CardPool<FoolCardPool>().AllCards
+            .Where(card => card.Type == CardType.Attack && card.Tags.Contains(CardTag.Shoot))
+            .ToList();
+        Assert.Contains(ModelDb.Card<QuickShot>(), shots);
+        Assert.All(shots, card => Assert.False(Eligible(card)));
+        Assert.False(Eligible(ModelDb.Card<Nail>()));
+        Assert.True(Eligible(ModelDb.Card<BowSmack>()));
+        Assert.True(Eligible(ModelDb.Card<RhythmStrike>()));
+        Assert.True(Eligible(ModelDb.Card<WahHammer>()));
+    }
 
     [Fact]
     public async Task Upgrade_exhausts_three_rarities_and_adds_the_selected_upgraded_enchanted_attack()

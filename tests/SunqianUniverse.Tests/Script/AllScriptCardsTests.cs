@@ -53,10 +53,10 @@ public sealed class AllScriptCardsTests : SunqianCombatTestSuite
         Type[] expected = Cases.Select(testCase => testCase.CardType)
             .OrderBy(type => type.FullName)
             .ToArray();
-        // Include token transforms such as BowangParadoxScript, but not hover-only previews.
+        // Shared scripts can display either character's frame. Include token transforms too.
         Type[] registered = ModelDb.AllCards
             .OfType<ScriptCardTemplate>()
-            .Where(card => card.VisualCardPool == ModelDb.CardPool<SunqianCardPool>())
+            .Where(card => card.VisualCardPool is SunqianCardPool or LiubeiCardPool)
             .Select(card => card.GetType())
             .Distinct()
             .OrderBy(type => type.FullName)
