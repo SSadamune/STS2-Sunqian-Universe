@@ -69,8 +69,8 @@ public sealed class HoverCardUpgradePreviewTests : SunqianCombatTestSuite
         AssertScriptRecordUpgradePreviewIsGreen<BowangParadoxScript, BowangParadoxAdvanceScriptRecord>("9");
         AssertScriptRecordUpgradePreviewIsGreen<BowangParadoxScript, BowangParadoxArsonScriptRecord>("9");
         AssertScriptRecordUpgradePreviewIsGreen<GruntScript, GruntScriptRecord>("4");
-        AssertScriptRecordUpgradePreviewIsGreen<GuanDiForm, GuanYuCivilVer>("50");
-        AssertScriptRecordUpgradePreviewIsGreen<GuanDiForm, GuanYuMartialVer>("50");
+        AssertScriptRecordUpgradePreviewIsGreen<GuanDiForm, GuanYuCivilVer>("6", "6");
+        AssertScriptRecordUpgradePreviewIsGreen<GuanDiForm, GuanYuMartialVer>("6", "6");
     }
 
     [Fact]

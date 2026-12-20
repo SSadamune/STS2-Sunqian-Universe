@@ -1,14 +1,12 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
-using Squ.Cards;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -17,9 +15,9 @@ using STS2RitsuLib.Scaffolding.Content;
 namespace Squ.Powers;
 
 [RegisterPower]
-public sealed class GuanYuCivilVerPower : ScriptPowerTemplate
+public sealed class GuanYuCivilVerPower : GuanYuScriptPower
 {
-    public override string MutuallyExclusiveGroup => GuanYuCivilVer.FormGroup;
+    protected override int Threshold => 8;
 
     public override PowerAssetProfile AssetProfile => new(
         IconPath: "res://images/powers/GuanYuCivilVerPower.png",
@@ -27,24 +25,18 @@ public sealed class GuanYuCivilVerPower : ScriptPowerTemplate
 
     protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
     [
+        HoverTipFactory.FromPower<StretchPower>(),
         HoverTipFactory.Static(StaticHoverTip.Block),
         HoverTipFactory.FromPower<VigorPower>(),
     ];
 
-    public override async Task AfterBlockGained(
+    protected override Task OnScriptApplied(Creature? applier, CardModel? cardSource) =>
+        PowerCmd.Apply<StretchPower>(ActivationChoiceContext, Owner, Amount, Owner, cardSource);
+
+    public override Task AfterBlockGained(
         Creature creature, decimal amount, ValueProp props, CardModel? cardSource)
     {
-        if (creature != Owner || Owner.IsDead
-            || cardSource?.Type != CardType.Skill || cardSource.Owner.Creature != Owner)
-        {
-            return;
-        }
-
-        decimal vigor = decimal.Floor(decimal.Truncate(amount) * Amount / 100m);
-        if (vigor <= 0m) return;
-
-        Flash();
-        await PowerCmd.Apply<VigorPower>(
-            new ThrowingPlayerChoiceContext(), Owner, vigor, Owner, null);
+        if (creature != Owner) return Task.CompletedTask;
+        return Accumulate<VigorPower>(new ThrowingPlayerChoiceContext(), (int)amount);
     }
 }

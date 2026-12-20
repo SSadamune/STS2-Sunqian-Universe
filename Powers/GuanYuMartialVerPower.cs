@@ -7,7 +7,6 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
-using Squ.Cards;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -16,9 +15,9 @@ using STS2RitsuLib.Scaffolding.Content;
 namespace Squ.Powers;
 
 [RegisterPower]
-public sealed class GuanYuMartialVerPower : ScriptPowerTemplate
+public sealed class GuanYuMartialVerPower : GuanYuScriptPower
 {
-    public override string MutuallyExclusiveGroup => GuanYuCivilVer.FormGroup;
+    protected override int Threshold => 12;
 
     public override PowerAssetProfile AssetProfile => new(
         IconPath: "res://images/powers/GuanYuMartialVerPower.png",
@@ -26,10 +25,14 @@ public sealed class GuanYuMartialVerPower : ScriptPowerTemplate
 
     protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
     [
+        HoverTipFactory.FromPower<VigorPower>(),
         HoverTipFactory.FromPower<StretchPower>(),
     ];
 
-    public override async Task AfterDamageGiven(
+    protected override Task OnScriptApplied(Creature? applier, CardModel? cardSource) =>
+        PowerCmd.Apply<VigorPower>(ActivationChoiceContext, Owner, Amount, Owner, cardSource);
+
+    public override Task AfterDamageGiven(
         PlayerChoiceContext choiceContext,
         Creature? dealer,
         DamageResult result,
@@ -37,15 +40,7 @@ public sealed class GuanYuMartialVerPower : ScriptPowerTemplate
         Creature target,
         CardModel? cardSource)
     {
-        if (dealer != Owner || Owner.IsDead || !props.IsPoweredAttack())
-        {
-            return;
-        }
-
-        decimal stretch = decimal.Floor(result.TotalDamage * (decimal)Amount / 100m);
-        if (stretch <= 0m) return;
-
-        Flash();
-        await PowerCmd.Apply<StretchPower>(choiceContext, Owner, stretch, Owner, null);
+        if (dealer != Owner || !props.IsPoweredAttack()) return Task.CompletedTask;
+        return Accumulate<StretchPower>(choiceContext, result.TotalDamage);
     }
 }
