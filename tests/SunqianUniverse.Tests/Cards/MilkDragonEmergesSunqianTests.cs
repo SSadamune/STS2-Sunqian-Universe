@@ -16,8 +16,8 @@ public sealed class MilkDragonEmergesSunqianTests : SunqianCombatTestSuite
         battle.Player<SunqianCharacter>().AddEnemy<BigDummy>().WithSeed("milk-dragon-emerges-sunqian");
 
     [Theory]
-    [InlineData(false, 7)]
-    [InlineData(true, 9)]
+    [InlineData(false, 8)]
+    [InlineData(true, 11)]
     public async Task Sunqian_can_play_milk_dragon_and_choose_advance(bool upgraded, int amount)
     {
         var attack = await AddToHand<StrikeLongtao>();

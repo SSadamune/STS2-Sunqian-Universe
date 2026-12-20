@@ -45,8 +45,8 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
         await PlayAndChooseVigor(await AddToHand<BowangParadoxScript>());
         Assert.NotSame(old, Player.Creature.GetPower<ScriptBowangParadoxAdvancePower>());
         Assert.All(ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards
-            .OfType<ScriptRecordCardTemplate>(), record => Assert.Equal(9, record.StoredAmount));
-        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, 16);
+            .OfType<ScriptRecordCardTemplate>(), record => Assert.Equal(11, record.StoredAmount));
+        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, 19);
         Assert.Equal(2, ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards.Count);
     }
 
@@ -134,7 +134,7 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task BP_07_upgraded_vigor_choice_grants_nine_vigor()
+    public async Task BP_07_upgraded_vigor_choice_grants_eleven_vigor()
     {
         var bowang = Upgrade(await AddToHand<BowangParadoxScript>());
 
@@ -147,7 +147,7 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task BP_08_upgraded_tinder_choice_grants_nine_tinder()
+    public async Task BP_08_upgraded_tinder_choice_grants_eleven_tinder()
     {
         var bowang = Upgrade(await AddToHand<BowangParadoxScript>());
         await PlayAndChooseTinder(bowang);
@@ -240,14 +240,14 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
             BowangParadoxScript.BaseVigor);
         CardTestAssertions.AssertPowerAmount<TinderPower>(
             Player.Creature,
-            BowangParadoxScript.BaseTinderStacks + 2);
+            11);
         BowangParadoxAdvanceScriptRecord record = Assert.Single(
             Squ.Script.ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards
                 .OfType<BowangParadoxAdvanceScriptRecord>());
-        Assert.Equal(BowangParadoxScript.BaseVigor + 2, record.StoredAmount);
+        Assert.Equal(11, record.StoredAmount);
         CardTestAssertions.AssertPowerAmount<ScriptBowangParadoxArsonPower>(
             Player.Creature,
-            BowangParadoxScript.BaseVigor + 2);
+            11);
         AssertOnlyScript<ScriptBowangParadoxArsonPower>();
     }
 

@@ -13,8 +13,8 @@ public abstract class BowangParadoxScriptRecordTemplate<TPower>
     : MaterialReuseScriptRecordCardTemplate<TPower, BowangParadoxScript>
     where TPower : ScriptPowerTemplate
 {
-    protected override int InitialAmount => 7;
-    protected override int AmountPerUpgrade => 2;
+    protected override int InitialAmount => BowangParadoxScript.BaseAmount;
+    protected override int AmountPerUpgrade => BowangParadoxScript.UpgradeBonus;
     public override CardAssetProfile AssetProfile => new(
         PortraitPath: "res://images/cards/BowangParadoxScript.png");
 
