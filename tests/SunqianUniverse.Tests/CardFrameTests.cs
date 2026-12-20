@@ -473,6 +473,47 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         }
     }
 
+    [Fact]
+    public async Task Cups_follow_native_cost_visibility_when_reusing_a_card()
+    {
+        var previous = NCardInlay.Style;
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            var energy = node.GetNode<TextureRect>("%EnergyIcon");
+            var stargazing = Combat.CreateCard<Stargazing>(Player);
+            var upgraded = Upgrade(Combat.CreateCard<Stargazing>(Player));
+            var x = Combat.CreateCard<TransparentHole>(Player);
+            var zero = Combat.CreateCard<GoldenUprising>(Player);
+            var paid = Combat.CreateCard<Phasing>(Player);
+            foreach (var style in new[] { CardFrameStyle.Refraction, CardFrameStyle.Ink })
+            {
+                NCardInlay.SetStyle(style);
+                // The first four share the same rarity, so changing frames cannot mask a stale cup.
+                foreach (var card in new CardModel[] { paid, stargazing, x, upgraded, zero, stargazing, paid })
+                {
+                    node.Model = card;
+                    node.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+                    bool show = card is not Stargazing;
+                    Assert.Equal(show, energy.IsVisibleInTree());
+                    var frame = Assert.Single(node.GetNode<Control>("%Frame").GetParent().GetChildren().OfType<NArmourFrame>());
+                    Assert.Equal(show && style == CardFrameStyle.Refraction, frame.VisibleGlassCup != null);
+                    if (style == CardFrameStyle.Ink && show) Assert.Same(NArmourFrame.InkCup, energy.Texture);
+                }
+                var path = System.Environment.GetEnvironmentVariable("SUNQIAN_CARD_FRAME_PREVIEW");
+                if (!string.IsNullOrEmpty(path) && DisplayServer.GetName() != "headless")
+                    await Capture([stargazing, zero, x, paid, upgraded, zero, x, paid],
+                        System.IO.Path.ChangeExtension(path, style + ".Costs.png"));
+            }
+        }
+        finally
+        {
+            NCardInlay.SetStyle(previous);
+            node.QueueFree();
+        }
+    }
+
     private static CardRarity? ExpectedFrame(CardModel card) => card switch
     {
         ScriptRecordCardTemplate => null,

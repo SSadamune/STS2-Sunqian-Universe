@@ -213,10 +213,10 @@ function Refraction(t) {
             l('M5 147L13 252L5 323', edge, .85) + flare(13, 252, 5));
         return [defs + veil, box(0, 0, 360, 512, 'url(#veil)') +
             glow(0, 518, 207, 116, .22) + glow(360, 8, 157, 88, .18) +
-            upper + lower + head + rays + jewel + cost + bevel + border, 34];
+            upper + lower + head + rays + jewel + bevel + border, 34, cost];
     }
     const accent = (t >= 2 ? star(315, 12, 3.3, white) : '') + (t === 3 ? star(64, 502, 3.8, white) : '');
-    return [defs, base + upper + lower + accent + panel + label + cost + bevel + border, 34];
+    return [defs, base + upper + lower + accent + panel + label + bevel + border, 34, cost];
 }
 
 function roadsidePines(random, ink) {
@@ -462,7 +462,7 @@ function Astrolabe(t) {
         for (const [tier, name] of levels.entries()) {
             if (name === 'Ancient' && draw === Astrolabe) continue;
             if (process.argv.includes('--ancient') && name !== 'Ancient') continue;
-            const [defs, content, r] = draw(tier),
+            const [defs, content, r, cost] = draw(tier),
                 [light, dark, white] = palette[tier];
             const svg = `<svg width="900" height="1266" viewBox="0 0 360 512" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>${defs}${grad('rim', [dark, white, light, dark, white, light], 1, 0.6)}
@@ -471,6 +471,13 @@ function Astrolabe(t) {
             await sharp(Buffer.from(svg))
                 .png()
                 .toFile(path.join(output, draw.name + '.' + name + '.png'));
+            if (cost) {
+                // Clip the removable cup and its shadow just inside the permanent bevel.
+                const layer = `<svg width="240" height="240" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
+                    <defs>${defs}<clipPath id="inset">${box(5, 5, 350, 502, 'fff', r - 5)}</clipPath></defs>
+                    <g clip-path="url(#inset)">${cost}</g></svg>`;
+                await sharp(Buffer.from(layer)).png().toFile(path.join(output, draw.name + '.' + name + '.Cup.png'));
+            }
         }
     }
 })();

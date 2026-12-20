@@ -55,6 +55,7 @@ internal partial class NArmourFrame : Node2D
 	}
 
 	private static readonly Dictionary<(CardFrameStyle, CardRarity), Texture2D> Faces = new();
+	private static readonly Dictionary<CardRarity, Texture2D> GlassCups = new();
 	private static readonly Dictionary<CardType, Texture2D> Icons = new();
 	private static Texture2D? _cup, _inkCup;
 	private static Texture2D? _attackSeal, _skillSeal, _powerSeal;
@@ -134,6 +135,8 @@ internal partial class NArmourFrame : Node2D
 	private Texture2D? _face, _shadowTexture;
 	private TextureRect _energy = null!;
 	private Texture2D? _energyTexture;
+	private Texture2D? _glassCup;
+	internal Texture2D? VisibleGlassCup => _energy.Visible ? _glassCup : null;
 	private Color _plaqueColor;
 	private NinePatchRect _plaque = null!;
 	private Color _frameColor, _bannerColor, _borderColor;
@@ -215,6 +218,14 @@ internal partial class NArmourFrame : Node2D
 			{
 				_layout = new CardFaceLayout(card, style, _ancient);
 				if (!_ancient) _shadow.Texture = face;
+				if (style == CardFrameStyle.Refraction)
+				{
+					if (!GlassCups.TryGetValue(frameRarity, out _glassCup))
+						GlassCups[frameRarity] = _glassCup = LoadTexture($"Refraction.{frameRarity}.Cup");
+					// NCard updates the native energy icon after the portrait, including X and zero costs.
+					_energy.VisibilityChanged += QueueRedraw;
+					QueueRedraw();
+				}
 			}
 			else if (_ancient)
 			{
@@ -254,6 +265,11 @@ internal partial class NArmourFrame : Node2D
 	internal void Clear()
 	{
 		if (!Visible) return;
+		if (_glassCup != null)
+		{
+			_energy.VisibilityChanged -= QueueRedraw;
+			_glassCup = null;
+		}
 		_layout?.Restore(_portrait);
 		TypeIcon = null;
 		if (_ancient && _ancientTrim != null)
@@ -284,6 +300,8 @@ internal partial class NArmourFrame : Node2D
 		Rect2 rect = new(-150, -211, 300, 422);
 		if (_face == null) return;
 		DrawTextureRect(_face, rect, false);
+		if (VisibleGlassCup is { } cup)
+			DrawTextureRect(cup, new Rect2(rect.Position, rect.Size * new Vector2(96f / 360, 96f / 512)), false);
 		_layout?.DrawType(this, TypeIconColor);
 		// Centre the glyph on the inset at (127, 31) relative to the top edge.
 		if (TypeIcon != null) DrawTextureRect(TypeIcon, new Rect2(107, -200, 40, 40), false, TypeIconColor);
