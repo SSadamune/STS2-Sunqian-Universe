@@ -56,7 +56,7 @@
 - 折光用一至四颗星区分基本、普通、罕见和稀有，新三国国道用题签和边框颜色区分这四档。卡面保留游戏控制的费用、升级和动态正文。中文题字优先使用本机的行楷或宋体，缺少相应字体时沿用游戏字体。
 - 模组原创的衍生牌默认使用基本卡框。「稍作修改」生成的衍生牌和悬浮预览继承来源牌的卡框，类型按变化后的牌型显示。图鉴中的衍生牌按固有的「稍作修改」对应关系查找来源。这些规则只影响显示，衍生牌仍为 `Token`。任务、诅咒、状态牌沿用游戏原版卡框。
 - 新三国国道各档共用「攻擊」「技能」「能力」三枚朱印。印文以透明 PNG 随 DLL 分发，玩家无需安装经典繁角隶。其他语言仍显示本地化牌型。重新制印时在 Windows 上运行 `node devtools/violet-frames.cjs --seal`，默认读取当前用户字体目录中的 `经典繁角隶.TTF`，也可以用环境变量 `INK_SEAL_FONT` 指定字体文件的绝对路径。
-- 国道酒爵沿用 `EnergyIconBig.png` 的透明轮廓，用朱漆、墨紫和旧金色重绘。运行 `node devtools/violet-frames.cjs --cup` 可重新生成。费用数字仍由游戏绘制，正文中的能量图标保持原样。
+- 两套模板的酒爵都跟随游戏的费用数字显示。[《夜观天象》等无费用牌隐藏酒爵和暗底，0 费与 X 费牌照常显示](art/card-frames/energy-costs.webp)。折光的五档酒爵随 `--active` 单独输出为透明图层。国道酒爵沿用 `EnergyIconBig.png` 的透明轮廓，用朱漆、墨紫和旧金色重绘，运行 `node devtools/violet-frames.cjs --cup` 可重新生成。正文中的能量图标保持原样。
 - 折光和新三国国道各有先古专框，运行 `node devtools/violet-frames.cjs --ancient` 可单独生成。隐藏的紫水晶与月相天仪仍共用 `node devtools/ancient-card-frame.cjs` 生成的旧先古框。
 - `NArmourFrame` 按需加载随 DLL 分发的透明图层。用安装了 sharp 的 Node.js 运行 `node devtools/card-frames.cjs` 生成紫水晶牌框，运行 `node devtools/violet-frames.cjs --active` 生成折光和新三国国道的十张底框。省略 `--active` 时还会生成月相天仪的四张底框。新模板以 360 × 512 为设计坐标，`CardFaceLayout` 将标题、正文、牌型和费用定位到 300 × 422 的游戏卡面。
 - 只有 `ScriptRecordCardTemplate` 使用毛边牛皮纸，预览与剧本集共用同一版面。已激活的剧本带有磨砂质感的炫彩覆膜，珠光连续覆盖插画和纸面，仅沿纸张毛边裁切。选中时，与剧本集按钮同款的青蓝和紫色光弧带着星芒沿纸页四边和圆角移动。两种标识可同时显示，关闭动态特效后保留静态覆膜和光弧。纸页上的酒杯使用深色描边。
