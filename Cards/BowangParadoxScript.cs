@@ -26,10 +26,12 @@ namespace Squ.Cards;
 public sealed class BowangParadoxScript : ScriptCardTemplate<BowangParadoxAdvanceScriptRecord>
 {
 	protected override bool MergeScriptActivationKeywords => false;
-	public const int BaseVigor = 7;
-	public const int UpgradedVigor = 9;
-	public const int BaseTinderStacks = 7;
-	public const int UpgradedTinderStacks = 9;
+	internal const int BaseAmount = 8;
+	internal const int UpgradeBonus = 3;
+	public const int BaseVigor = BaseAmount;
+	public const int UpgradedVigor = BaseVigor + UpgradeBonus;
+	public const int BaseTinderStacks = BaseAmount;
+	public const int UpgradedTinderStacks = BaseTinderStacks + UpgradeBonus;
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[

@@ -20,8 +20,8 @@ namespace Squ.Cards;
 [RegisterCard(typeof(TokenCardPool), StableEntryStem = "milk_dragon_emerges")]
 public sealed class MilkDragonEmerges : ModCardTemplate
 {
-    internal const int BaseAmount = 7;
-    private const int UpgradeBonus = 2;
+    internal const int BaseAmount = 8;
+    private const int UpgradeBonus = 3;
 
     public override CardPoolModel VisualCardPool => ModelDb.CardPool<SunqianCardPool>();
     public MilkDragonEmerges() : base(1, CardType.Skill, CardRarity.Token, TargetType.Self) { }

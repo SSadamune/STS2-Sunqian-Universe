@@ -20,10 +20,10 @@ public sealed class MilkDragonEmergesTests : SunqianCombatTestSuite
         .AddEnemy<BigDummy>().WithSeed("milk-dragon-emerges");
 
     [Theory]
-    [InlineData(false, false, 7)]
-    [InlineData(false, true, 7)]
-    [InlineData(true, false, 9)]
-    [InlineData(true, true, 9)]
+    [InlineData(false, false, 8)]
+    [InlineData(false, true, 8)]
+    [InlineData(true, false, 11)]
+    [InlineData(true, true, 11)]
     public async Task Immediate_options_apply_without_unlocking_or_activating_scripts(bool upgraded, bool arson, int amount)
     {
         foreach (var existing in Player.PlayerCombatState!.Hand.Cards.ToArray())
