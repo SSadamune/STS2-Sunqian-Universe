@@ -33,7 +33,7 @@ internal sealed class CardFaceLayout
 	}
 	private static readonly ShaderMaterial GlassMask = Mask(Radius(CardFrameStyle.Refraction));
 	private static readonly ShaderMaterial PaperMask = Mask(Radius(CardFrameStyle.Ink));
-	private static readonly Color InkNormal = new("251b32");
+	private readonly Color _inkNormal;
 	private static readonly Color InkDiscount = new("005937");
 	private static readonly Color InkInsufficient = new("a30921");
 	private static readonly Color InkIncrease = new("1545a0");
@@ -78,8 +78,9 @@ internal sealed class CardFaceLayout
 	private readonly ShaderMaterial _mask;
 	private string? _caption;
 
-	internal CardFaceLayout(NCard card, CardFrameStyle style, bool ancient)
+	internal CardFaceLayout(NCard card, CardFrameStyle style, bool ancient, bool prisoner)
 	{
+		_inkNormal = new Color(prisoner ? "43101b" : "251b32");
 		_style = style;
 		_ancient = ancient;
 		_mask = style == CardFrameStyle.Refraction ? GlassMask : PaperMask;
@@ -181,7 +182,7 @@ internal sealed class CardFaceLayout
 		var ink = color == StsColors.green ? InkDiscount
 			: color == StsColors.red ? InkInsufficient
 			: color == StsColors.energyBlue ? InkIncrease
-			: InkNormal;
+			: _inkNormal;
 		_cost.AddThemeColorOverride("font_color", ink);
 		// A thin matching stroke adds weight without changing font metrics or the icon scale.
 		_cost.AddThemeColorOverride("font_outline_color", ink);

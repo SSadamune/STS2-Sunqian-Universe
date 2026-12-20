@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
+using Squ.Character;
 using Squ.Combat;
 using Squ.Settings;
 
@@ -54,14 +55,40 @@ internal partial class NArmourFrame : Node2D
 			? rarity : null;
 	}
 
-	private static readonly Dictionary<(CardFrameStyle, CardRarity), Texture2D> Faces = new();
-	private static readonly Dictionary<CardRarity, Texture2D> GlassCups = new();
-	private static readonly Dictionary<CardRarity, Texture2D> InkCups = new();
+	// The same canonical card can be registered in both pools. Only shared cards
+	// and generated choices follow the actor currently holding them.
+	private static class ActorCards
+	{
+		internal static readonly HashSet<ModelId> Prisoner = ModelDb.CardPool<LiubeiCardPool>()
+			.AllCards.Select(card => card.Id).ToHashSet();
+		internal static readonly HashSet<ModelId> Shared = ModelDb.CardPool<SunqianCardPool>()
+			.AllCards.Select(card => card.Id).Where(Prisoner.Contains).ToHashSet();
+	}
+
+	internal static bool IsPrisoner(CardModel card)
+	{
+		if (ActorCards.Shared.Contains(card.Id) || card.Rarity == CardRarity.Token)
+		{
+			if (card.IsMutable && card.Owner?.Character is { } actor)
+			{
+				if (actor is LiubeiCharacter) return true;
+				if (actor is SunqianCharacter) return false;
+			}
+			return card is BrotherAttackChoice or CompanionSummonChoice or HardToRestrainOutcome
+				|| card.VisualCardPool is LiubeiCardPool;
+		}
+		return ActorCards.Prisoner.Contains(card.Id);
+	}
+
+	private static readonly Dictionary<(CardFrameStyle, CardRarity, bool), Texture2D> Faces = new();
+	private static readonly Dictionary<(CardRarity, bool), Texture2D> GlassCups = new();
+	private static readonly Dictionary<(CardRarity, bool), Texture2D> InkCups = new();
 	private static readonly Dictionary<CardType, Texture2D> Icons = new();
 	private static Texture2D? _cup;
 	private static Texture2D? _attackSeal, _skillSeal, _powerSeal;
-	internal static Texture2D InkCup(CardRarity rarity) =>
-		InkCups.TryGetValue(rarity, out var cup) ? cup : InkCups[rarity] = LoadTexture($"Ink.{rarity}.Cup");
+	internal static Texture2D InkCup(CardRarity rarity, bool prisoner = false) =>
+		InkCups.TryGetValue((rarity, prisoner), out var cup) ? cup :
+			InkCups[(rarity, prisoner)] = LoadTexture($"Ink.{rarity}.Cup", prisoner);
 	internal static Texture2D? InkSeal(string caption) => caption switch
 	{
 		"攻击" or "攻擊" => _attackSeal ??= LoadTexture("Ink.AttackSeal"),
@@ -79,16 +106,16 @@ internal partial class NArmourFrame : Node2D
 		return Icons[type] = LoadTexture(type.ToString());
 	}
 
-	private static Texture2D Face(CardFrameStyle style, CardRarity rarity)
+	private static Texture2D Face(CardFrameStyle style, CardRarity rarity, bool prisoner)
 	{
-		if (Faces.TryGetValue((style, rarity), out var texture)) return texture;
+		if (Faces.TryGetValue((style, rarity, prisoner), out var texture)) return texture;
 		string part = style == CardFrameStyle.Amethyst ? rarity.ToString() : $"{style}.{rarity}";
-		return Faces[(style, rarity)] = LoadTexture(part);
+		return Faces[(style, rarity, prisoner)] = LoadTexture(part, prisoner);
 	}
 
-	private static Texture2D LoadTexture(string part)
+	private static Texture2D LoadTexture(string part, bool prisoner = false)
 	{
-		string name = $"CardFrames.{part}.png";
+		string name = prisoner ? $"CardFrames.Prisoner.{part}.png" : $"CardFrames.{part}.png";
 		using var stream = typeof(NArmourFrame).Assembly.GetManifestResourceStream(name)
 			?? throw new InvalidDataException(name);
 		byte[] bytes = new byte[stream.Length];
@@ -171,7 +198,8 @@ internal partial class NArmourFrame : Node2D
 		// Only the retired Astrolabe layout lacks a full-art variant.
 		if (frameRarity == CardRarity.Ancient && style == CardFrameStyle.Astrolabe)
 			style = CardFrameStyle.Amethyst;
-		var face = Face(style, frameRarity);
+		bool prisoner = style is CardFrameStyle.Refraction or CardFrameStyle.Ink && IsPrisoner(card.Model!);
+		var face = Face(style, frameRarity, prisoner);
 		if (_face != face)
 		{
 			Clear();
@@ -180,7 +208,7 @@ internal partial class NArmourFrame : Node2D
 			// Tint the shared white glyph with a bright midtone from the frame.
 			TypeIconColor = frameRarity switch
 			{
-				CardRarity.Basic => new Color("d18aff"),
+				CardRarity.Basic => new Color(prisoner ? "ff9789" : "d18aff"),
 				CardRarity.Common => new Color("c2d1e5"),
 				CardRarity.Uncommon => new Color("57deff"),
 				CardRarity.Rare => new Color("ffcb52"),
@@ -219,12 +247,12 @@ internal partial class NArmourFrame : Node2D
 			}
 			if (style != CardFrameStyle.Amethyst)
 			{
-				_layout = new CardFaceLayout(card, style, _ancient);
+				_layout = new CardFaceLayout(card, style, _ancient, prisoner);
 				if (!_ancient) _shadow.Texture = face;
 				if (style == CardFrameStyle.Refraction)
 				{
-					if (!GlassCups.TryGetValue(frameRarity, out _glassCup))
-						GlassCups[frameRarity] = _glassCup = LoadTexture($"Refraction.{frameRarity}.Cup");
+					if (!GlassCups.TryGetValue((frameRarity, prisoner), out _glassCup))
+						GlassCups[(frameRarity, prisoner)] = _glassCup = LoadTexture($"Refraction.{frameRarity}.Cup", prisoner);
 					// NCard updates the native energy icon after the portrait, including X and zero costs.
 					_energy.VisibilityChanged += QueueRedraw;
 					QueueRedraw();
@@ -257,7 +285,7 @@ internal partial class NArmourFrame : Node2D
 			if (style != CardFrameStyle.Ink) return;
 		}
 		// Reload can supply a fresh icon without changing the frame.
-		var cup = style == CardFrameStyle.Ink ? InkCup(frameRarity) : (_cup ??= LoadTexture("Cup"));
+		var cup = style == CardFrameStyle.Ink ? InkCup(frameRarity, prisoner) : (_cup ??= LoadTexture("Cup"));
 		if (_energy.Texture != cup)
 		{
 			_energyTexture = _energy.Texture;

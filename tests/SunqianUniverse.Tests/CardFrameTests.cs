@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
+using Squ.Character;
 using Squ.Combat;
 using Squ.Presentation;
 using Squ.Settings;
@@ -621,17 +622,23 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             var faces = new HashSet<Texture2D>();
             var nativeFrames = new Dictionary<ModelId, Texture2D>();
             CardModel[] anchors = [Combat.CreateCard<StrikeLongtao>(Player), Combat.CreateCard<StarryNightStrike>(Player),
-                Combat.CreateCard<Phasing>(Player), Combat.CreateCard<Metamorphosis>(Player)];
+                Combat.CreateCard<Phasing>(Player), Combat.CreateCard<Metamorphosis>(Player),
+                Combat.CreateCard<StrikeLiubei>(Player), Combat.CreateCard<LureAndRelease>(Player),
+                Combat.CreateCard<RevengeStrike>(Player), Combat.CreateCard<DragonEmperorMarch>(Player)];
             foreach (var style in new[] { CardFrameStyle.Default, CardFrameStyle.Refraction, CardFrameStyle.Ink })
             {
                 NCardInlay.SetStyle(style);
-                var reference = new Dictionary<CardRarity, Texture2D>();
+                var reference = new Dictionary<(CardRarity, bool), Texture2D>();
                 foreach (var anchor in anchors)
                 {
                     Display(anchor);
                     if (style == CardFrameStyle.Default) continue;
                     Assert.True(faces.Add(shadow.Texture), $"Duplicate reference frame for {style} {anchor.Id}");
-                    reference.Add(anchor.Rarity, shadow.Texture);
+                    bool prisoner = anchor is StrikeLiubei or LureAndRelease or RevengeStrike or DragonEmperorMarch;
+                    reference.Add((anchor.Rarity, prisoner), shadow.Texture);
+                    using var image = shadow.Texture.GetImage();
+                    var panel = image.GetPixel(image.GetWidth() / 2, image.GetHeight() * 2 / 3);
+                    Assert.True(prisoner ? panel.R > panel.B : panel.B > panel.R, $"{style} {anchor.Id} {panel}");
                 }
                 foreach (var card in cards)
                 {
@@ -654,10 +661,11 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
                     }
                     else
                     {
-                        if (style == CardFrameStyle.Ink) Assert.Same(NArmourFrame.InkCup(rarity!.Value), energy.Texture);
+                        bool prisoner = NArmourFrame.IsPrisoner(card);
+                        if (style == CardFrameStyle.Ink) Assert.Same(NArmourFrame.InkCup(rarity!.Value, prisoner), energy.Texture);
                         if (rarity == CardRarity.Ancient)
                             Assert.True(node.GetNode<Control>("%AncientPortrait").IsVisibleInTree(), $"{style} {card.Id} full art");
-                        else Assert.Same(reference[rarity!.Value], shadow.Texture);
+                        else Assert.Same(reference[(rarity!.Value, prisoner)], shadow.Texture);
                     }
                 }
             }
@@ -736,5 +744,55 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
             }
         }
         finally { layer.QueueFree(); }
+    }
+}
+
+public sealed class SharedCardFrameTests : SunqianCombatTestSuite
+{
+    protected override void ConfigureBattle(CombatTestBattleBuilder battle) => battle.Player<LiubeiCharacter>()
+        .AddRemotePlayer<SunqianCharacter>().AddEnemy<BigDummy>().WithSeed("shared-card-frames");
+
+    [Fact]
+    public void Shared_card_switches_palette_with_its_owner_on_the_same_node()
+    {
+        var previous = NCardInlay.Style;
+        var node = PreloadManager.Cache.GetScene("res://scenes/cards/card.tscn").Instantiate<NCard>();
+        NGame.Instance!.AddChild(node);
+        try
+        {
+            var red = Combat.CreateCard<MilkDragonEmerges>(Player);
+            var purple = Combat.CreateCard<MilkDragonEmerges>(Players[1]);
+            Assert.Equal(new Color("c3273b"), Player.Character.NameColor);
+            Assert.Equal(Player.Character.NameColor, Player.Character.CardPool.DeckEntryCardColor);
+            Assert.Equal(new Color("6b3fa0"), Players[1].Character.NameColor);
+            Assert.True(NArmourFrame.IsPrisoner(ModelDb.Card<StrikeLiubei>()));
+            Assert.False(NArmourFrame.IsPrisoner(ModelDb.Card<StrikeLongtao>()));
+            foreach (var style in new[] { CardFrameStyle.Refraction, CardFrameStyle.Ink })
+            {
+                NCardInlay.SetStyle(style);
+                (Texture2D Face, Texture2D Cup, Color Title) Display(CardModel card)
+                {
+                    node.Model = card;
+                    node.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+                    var overlay = Assert.Single(node.GetNode<Control>("%Frame").GetParent().GetChildren().OfType<NArmourFrame>());
+                    var cup = style == CardFrameStyle.Ink ? node.GetNode<TextureRect>("%EnergyIcon").Texture
+                        : Assert.IsAssignableFrom<Texture2D>(overlay.VisibleGlassCup);
+                    return (node.GetNode<TextureRect>("CardContainer/Shadow").Texture, cup,
+                        node.GetNode<Control>("%TitleLabel").GetThemeColor("font_color"));
+                }
+                var first = Display(red);
+                var second = Display(purple);
+                Assert.NotSame(first.Face, second.Face);
+                Assert.NotSame(first.Cup, second.Cup);
+                Assert.Equal(new Color(style == CardFrameStyle.Ink ? "43101b" : "fff5ed"), first.Title);
+                Assert.Equal(new Color(style == CardFrameStyle.Ink ? "281934" : "faf6ff"), second.Title);
+                Assert.Equal(first, Display(red));
+            }
+        }
+        finally
+        {
+            NCardInlay.SetStyle(previous);
+            node.QueueFree();
+        }
     }
 }

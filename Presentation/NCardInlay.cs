@@ -235,19 +235,20 @@ internal static class ArmourTitlePatch
 			!CardMotif.Owns(model) || NCardInlay.Style == CardFrameStyle.Default ||
 			NArmourFrame.FrameRarity(model) == null) return;
 		var title = __instance.GetNode<Control>("%TitleLabel");
+		bool prisoner = NArmourFrame.IsPrisoner(model);
 		if (NCardInlay.Style == CardFrameStyle.Ink)
 		{
 			bool upgraded = model.CurrentUpgradeLevel > 0;
 			var color = model.Rarity == CardRarity.Ancient
 				? (upgraded ? "a4ffce" : "ffe1a3")
-				: (upgraded ? "176346" : "281934");
+				: (upgraded ? "176346" : prisoner ? "43101b" : "281934");
 			title.AddThemeColorOverride("font_color", new Color(color));
 			title.AddThemeColorOverride("font_outline_color", Colors.Transparent);
 			return;
 		}
 		if (model.CurrentUpgradeLevel > 0) return;
-		title.AddThemeColorOverride("font_color", new Color("faf6ff"));
-		title.AddThemeColorOverride("font_outline_color", new Color("180d2b"));
+		title.AddThemeColorOverride("font_color", new Color(prisoner ? "fff5ed" : "faf6ff"));
+		title.AddThemeColorOverride("font_outline_color", new Color(prisoner ? "300811" : "180d2b"));
 	}
 }
 

@@ -6,6 +6,36 @@ const {
     drawing: { at, box, dot, grad, l, mirror, p, pt, repeat, ring, rng, star },
 } = require('./card-studies/plates.cjs');
 const output = path.resolve(__dirname, '../Presentation/CardFrames');
+// node devtools/violet-frames.cjs --prisoner builds both active frames and their energy cups.
+const prisoner = process.argv.includes('--prisoner');
+const prefix = prisoner ? 'Prisoner.' : '';
+// Replace the purple stock and its reflections before rasterization. Silver, blue,
+// jade and gold are rarity cues, so they keep their original hues.
+const garnet = {
+    // Glass, bevels and energy cup
+    '9161ff': 'c3273b', ab89eb: 'ef7c83', '38204c': '77172c', '34243f': '621827',
+    '202d4e': '521a30', e5cfff: 'ffcec3', '180f2a': '330b17', '1f123c': '570d21',
+    '1e112e': '480d1e', dec5ff: 'ffcbbb', '9376d6': 'e95462', a587df: 'e65359',
+    ece0ff: 'ffbcae', '211332': '430d19', '1a1330': '47101f', '09071a': '230711',
+    '201635': '5a1224', '09061a': '2b0612', '0c091e': '300714', '130e26': '430c1b',
+    '150e28': '4b0e1c', b386ff: 'ff7862', '644bc5': 'b31736',
+    // Full-art veils
+    '100923': '300810', '151032': '520d1e', '191031': '500d1b', '180e2c': '470c19',
+    '100920': '330812', '100922': '380713', '120a24': '3a0915', '251443': '751428',
+    '1a0b17': '400913', '231122': '580c1c', '190c1b': '350912', '190e20': '400a18',
+    '1b0c19': '3b0715', '723135': 'a32130', '1d1225': '370912', '221327': '460d19',
+    // Lacquer, mist, ridges, and pines
+    '20152d': '450f1c', '251933': '531022', '3b2656': '90192e', '21142e': '400c19',
+    'ac283f': 'c3273b', 'c3b3d9': 'efafa1', '1d152e': '310d16', '352846': '5e1824',
+    '584569': 'a94746', '392944': '721e2a', '231b33': '43101b', 'ede3fc': 'ffe7c9',
+    'b39dd2': 'f78672', '796888': 'bd6353', '756585': 'b85349', '453756': '712433',
+    '534567': '95303d', '534260': '902838', '483858': '732030', '514164': '872234',
+    '554560': '924431', '594961': 'ab644b', 'b0a2b9': 'dd9685',
+};
+function render(svg) {
+    if (prisoner) svg = svg.replace(/#([a-f0-9]{6})\b/g, (color, key) => garnet[key] ? '#' + garnet[key] : color);
+    return sharp(Buffer.from(svg)).png();
+}
 
 // Rasterize only on request. Frame builds use the checked-in PNGs.
 async function inkSeals() {
@@ -43,7 +73,7 @@ async function inkSeals() {
 
 // Keep the pool icon's silhouette, including the gaps between the feet.
 // The Ancient cup follows the gilded title instead of the narrow bronze underline.
-const inkPaper = ['e4d6ef', 'faf7ef', 'abe6df', 'ffd88c', 'ffe1a3'];
+const inkPaper = [prisoner ? 'ffb9ac' : 'e4d6ef', 'faf7ef', 'abe6df', 'ffd88c', 'ffe1a3'];
 async function inkCups() {
     const width = 296, height = 296;
     const mask = await sharp(path.join(__dirname, '../images/character/EnergyIconBig.png'))
@@ -53,15 +83,15 @@ async function inkCups() {
     for (const [tier, name] of levels.entries()) {
         const face = await solid(inkPaper[tier]).joinChannel(inset, { raw: { width, height, channels: 1 } })
             .png().toBuffer();
-        await solid('251b32').composite([{ input: face }, { input: mask, blend: 'dest-in' }])
-            .png().toFile(path.join(output, 'Ink.' + name + '.Cup.png'));
+        await solid(prisoner ? '43101b' : '251b32').composite([{ input: face }, { input: mask, blend: 'dest-in' }])
+            .png().toFile(path.join(output, prefix + 'Ink.' + name + '.Cup.png'));
     }
 }
 
 const levels = ['Basic', 'Common', 'Uncommon', 'Rare', 'Ancient'];
 // Frosted lilac, moon silver, aquamarine, warm gold and opal.
 const palette = [
-    ['c599ea', '81649e', 'eddafa'],
+    prisoner ? ['ff877b', 'a01a33', 'ffe5cf'] : ['c599ea', '81649e', 'eddafa'],
     ['e4dfef', '908ba7', 'ffffff'],
     ['76e2e6', '4182b1', 'daffff'],
     ['ffc666', 'ae6932', 'fff0c1'],
@@ -146,7 +176,7 @@ function Refraction(t) {
     const label =
         '<text x="180" y="265" font-size="9" text-anchor="middle" font-family="Consolas" letter-spacing="5" fill="#' +
         light +
-        '">SUNQIAN</text>' +
+        '">' + (prisoner ? 'PRISONER' : 'SUNQIAN') + '</text>' +
         l('M45 445H315', light, 1, .8) +
         marks(t, 180, 464, 19, 7, light) +
         (t >= 2 ? mirror(l('M30 294V455Q30 482 57 482H108', light, 1.3, .8)) : '') +
@@ -441,8 +471,9 @@ function Astrolabe(t) {
 (async () => {
     if (process.argv.includes('--seal')) return inkSeals();
     if (process.argv.includes('--cup')) return inkCups();
+    if (prisoner) await inkCups();
     for (const draw of [Refraction, Ink, Astrolabe]) {
-        if (process.argv.includes('--active') && draw === Astrolabe) continue;
+        if ((prisoner || process.argv.includes('--active')) && draw === Astrolabe) continue;
         for (const [tier, name] of levels.entries()) {
             if (name === 'Ancient' && draw === Astrolabe) continue;
             if (process.argv.includes('--ancient') && name !== 'Ancient') continue;
@@ -452,15 +483,13 @@ function Astrolabe(t) {
                 <defs>${defs}${grad('rim', [dark, white, light, dark, white, light], 1, 0.6)}
                 <clipPath id="trim">${box(0, 0, 360, 512, 'fff', r)}</clipPath></defs>
                 <g clip-path="url(#trim)">${content}</g></svg>`;
-            await sharp(Buffer.from(svg))
-                .png()
-                .toFile(path.join(output, draw.name + '.' + name + '.png'));
+            await render(svg).toFile(path.join(output, prefix + draw.name + '.' + name + '.png'));
             if (cost) {
                 // Clip the removable cup and its shadow just inside the permanent bevel.
                 const layer = `<svg width="240" height="240" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
                     <defs>${defs}<clipPath id="inset">${box(5, 5, 350, 502, 'fff', r - 5)}</clipPath></defs>
                     <g clip-path="url(#inset)">${cost}</g></svg>`;
-                await sharp(Buffer.from(layer)).png().toFile(path.join(output, draw.name + '.' + name + '.Cup.png'));
+                await render(layer).toFile(path.join(output, prefix + draw.name + '.' + name + '.Cup.png'));
             }
         }
     }

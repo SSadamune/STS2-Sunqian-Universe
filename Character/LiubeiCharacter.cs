@@ -19,9 +19,9 @@ public sealed class LiubeiCharacter : ModCharacterTemplate<
 	LiubeiRelicPool,
 	LiubeiPotionPool>
 {
-	public override Color NameColor => new("5D8791");
-	public override Color EnergyLabelOutlineColor => new("263F48");
-	public override Color MapDrawingColor => new("263F48");
+	public override Color NameColor => LiubeiCardPool.ThemeColor;
+	public override Color EnergyLabelOutlineColor => LiubeiCardPool.ThemeOutlineColor;
+	public override Color MapDrawingColor => LiubeiCardPool.ThemeOutlineColor;
 
 	public override CharacterGender Gender => CharacterGender.Masculine;
 

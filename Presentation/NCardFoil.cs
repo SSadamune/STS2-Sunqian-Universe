@@ -23,6 +23,7 @@ internal partial class NCardFoil : Node2D
 		uniform bool forged;
 		uniform float paper_radius;
 		uniform float ink_rank = 0.0;
+		uniform bool prisoner;
 		uniform float motif;
 		uniform float seed;
 		uniform float power;
@@ -42,7 +43,7 @@ internal partial class NCardFoil : Node2D
 		vec4 ink_foil(vec2 p, float t, float bevel, float path, float star) {
 			float rim = streak(bevel - .9, 2.1) + .28 * streak(bevel, 8.0);
 			float shine = rim * (.055 + .035 * sin(t * 1.8 - path * 5.0));
-			vec3 tint = vec3(.82, .70, 1.0);
+			vec3 tint = prisoner ? vec3(1.0, .49, .43) : vec3(.82, .70, 1.0);
 			if (ink_rank >= 2.0) {
 				tint = vec3(.89, .94, 1.0);
 				float paper = 1.0 - smoothstep(.40, .48, p.y);
@@ -219,7 +220,10 @@ internal partial class NCardFoil : Node2D
 				_ => 0,
 			};
 			_material.SetShaderParameter("motif", motif);
-			_material.SetShaderParameter("ink", mark == Motif.Scroll ? new Color("e3acff") : mark.Tint());
+			bool prisoner = NArmourFrame.IsPrisoner(card);
+			_material.SetShaderParameter("prisoner", prisoner);
+			var tint = mark == Motif.Scroll ? new Color("e3acff") : mark.Tint();
+			_material.SetShaderParameter("ink", prisoner ? tint.Lerp(new Color("ff5364"), .6f) : tint);
 		}
 		bool playing = _pile != pile && pile == PileType.Play;
 		_pile = pile;
