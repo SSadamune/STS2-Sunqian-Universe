@@ -1,5 +1,4 @@
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
@@ -141,21 +140,4 @@ public sealed class LaserSwordAssassinationTests : SunqianCombatTestSuite
 
     private static CardModel[] Previews(CardModel card) =>
         IHoverTip.RemoveDupes(card.HoverTips).OfType<CardHoverTip>().Select(tip => tip.Card).ToArray();
-
-    private static void OutsideCombat(Action check)
-    {
-        // TestTheSpire starts every case in combat. Simulate the reward screen synchronously.
-        var turn = AccessTools.Field(typeof(CombatManager), "_turnState").GetValue(CombatManager.Instance)!;
-        var inProgress = AccessTools.Property(turn.GetType(), "IsInProgress");
-        var previous = inProgress.GetValue(turn);
-        try
-        {
-            inProgress.SetValue(turn, false);
-            check();
-        }
-        finally
-        {
-            inProgress.SetValue(turn, previous);
-        }
-    }
 }
