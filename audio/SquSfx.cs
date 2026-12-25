@@ -48,6 +48,7 @@ internal static class SquSfx
 	public const string PartTimeGeneralBothSidesEvent = "event:/sunqian_universe/sfx/兼职将军-需要在两边同时出场";
 	public const string BenevolenceSwordEvent = "event:/sunqian_universe/sfx/仁之剑";
 	public const string GuanDiFormWhoAreYouEvent = "event:/sunqian_universe/sfx/关帝形态-你是何人";
+	public const string GuanDiFormWhoAmIEvent = "event:/sunqian_universe/sfx/关帝形态-我是何人";
 	public const string GuanDiFormCivilSunqianEvent = "event:/sunqian_universe/sfx/关帝形态-文关羽孙乾";
 	public const string GuanDiFormMartialZhouCangEvent = "event:/sunqian_universe/sfx/关帝形态-武关羽周仓";
 	public const string HuaguMianzhangEvent = "event:/sunqian_universe/sfx/化骨绵掌";

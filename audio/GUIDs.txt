@@ -69,6 +69,7 @@
 {438a8ab6-7ed2-435a-9f37-6797691135a0} event:/sunqian_universe/sfx/光剑刺杀-拔刀
 {542eca1e-4347-4fac-97b0-073eff87cedd} event:/sunqian_universe/sfx/光剑刺杀-激光
 {5120aadf-d9f4-43eb-ab7a-81534b3d2efb} event:/sunqian_universe/sfx/关帝形态-你是何人
+{0c75a062-9cf9-4b36-acf0-62f4981b55d7} event:/sunqian_universe/sfx/关帝形态-我是何人
 {0ec1a28b-46e1-4d64-b290-e0a01a63c245} event:/sunqian_universe/sfx/关帝形态-文关羽孙乾
 {b393b56b-e331-438d-8359-16a62d217304} event:/sunqian_universe/sfx/关帝形态-武关羽周仓
 {485200ae-cd5f-40a5-9bc2-a67ae4f451d7} event:/sunqian_universe/sfx/兼职将军-哥们你还会影分身之术

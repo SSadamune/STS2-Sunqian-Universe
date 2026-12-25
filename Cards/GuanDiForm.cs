@@ -7,6 +7,7 @@ using Squ.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using Squ;
+using Squ.Audio;
 using Squ.Character;
 using Squ.Script;
 using STS2RitsuLib.Interop.AutoRegistration;
@@ -42,6 +43,7 @@ public sealed class GuanDiForm : ScriptCardTemplate<GuanYuCivilVer>
 
     protected override async Task PlayScriptAsync(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
+        SquSfx.Play(SquSfx.GuanDiFormWhoAmIEvent);
         var civil = await ScriptSystem.PrepareScriptUpdateAsync<GuanYuCivilVer>(
             this, GetScriptPowerAmountForPreview());
         var martial = await ScriptSystem.PrepareScriptUpdateAsync<GuanYuMartialVer>(
