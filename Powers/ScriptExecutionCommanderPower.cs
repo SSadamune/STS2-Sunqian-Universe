@@ -1,11 +1,14 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ;
+using Squ.Audio;
 using Squ.Combat;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
@@ -30,6 +33,8 @@ public sealed class ScriptExecutionCommanderPower : ScriptPowerTemplate
 		HoverTipFactory.FromKeyword(SquKeywords.MultiTarget),
 	];
 
+	protected override object InitInternalData() => new HashSet<CardModel>();
+
 	public override decimal ModifyDamageMultiplicative(
 		Creature? target,
 		decimal amount,
@@ -38,12 +43,33 @@ public sealed class ScriptExecutionCommanderPower : ScriptPowerTemplate
 		CardModel? card,
 		CardPlay? cardPlay)
 	{
-		if (Amount <= 0m || !ShouldBoost(card, dealer) || !props.IsPoweredAttack())
+		if (amount <= 0m || Amount <= 0m || !ShouldBoost(card, dealer) || !props.IsPoweredAttack())
 		{
 			return 1m;
 		}
 
 		return 1m + Amount / 100m;
+	}
+
+	// 只有实际结算的伤害才会回调。多段命中和额外打出共用一次语音。
+	public override Task AfterModifyingDamageAmount(CardModel? cardSource)
+	{
+		if (cardSource != null && GetInternalData<HashSet<CardModel>>().Add(cardSource))
+		{
+			SquSfx.Play(SquSfx.ExecutionerLooseArrowsEvent);
+		}
+
+		return Task.CompletedTask;
+	}
+
+	public override Task AfterCardPlayedLate(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+	{
+		if (cardPlay.IsLastInSeries)
+		{
+			GetInternalData<HashSet<CardModel>>().Remove(cardPlay.Card);
+		}
+
+		return Task.CompletedTask;
 	}
 
 	private bool ShouldBoost(CardModel? card, Creature? dealer)
