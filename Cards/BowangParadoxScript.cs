@@ -9,7 +9,6 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ;
-using Squ.Audio;
 using Squ.Character;
 using Squ.Powers;
 using Squ.Script;
@@ -61,7 +60,6 @@ public sealed class BowangParadoxScript : ScriptCardTemplate<BowangParadoxAdvanc
 
 	protected override async Task PlayScriptAsync(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
-		SquSfx.Play(SquSfx.BowangParadoxPlayEvent);
 		var advance = await ScriptSystem.PrepareScriptUpdateAsync<BowangParadoxAdvanceScriptRecord>(
 			this, DynamicVars[nameof(VigorPower)].BaseValue);
 		var arson = await ScriptSystem.PrepareScriptUpdateAsync<BowangParadoxArsonScriptRecord>(

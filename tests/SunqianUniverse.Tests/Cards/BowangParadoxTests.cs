@@ -3,12 +3,14 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
+using Squ.Audio;
 using Squ.Cards;
 using Squ.Powers;
 using Squ.Character;
 using Squ.Patches;
 using Squ.Script;
 using Squ.Relics;
+using Squ.Tests.Relics;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using TestTheSpire;
@@ -18,6 +20,28 @@ namespace Squ.Tests.Cards;
 
 public sealed class BowangParadoxTests : SunqianCombatTestSuite
 {
+    [Fact]
+    public async Task Only_the_activated_branch_speaks_on_play_and_collection_reselection()
+    {
+        TestSquSfxPlayPatch.BeginCapture();
+        try
+        {
+            await PlayAndChooseTinder(await AddToHand<BowangParadoxScript>());
+            Assert.Equal(new[] { SquSfx.BowangParadoxArsonEvent }, TestSquSfxPlayPatch.Events);
+
+            var selector = new ScriptedCardSelector().ThenSelectWhere(card => card is BowangParadoxAdvanceScriptRecord);
+            using (UseCardSelector(selector))
+            {
+                Assert.True(await ScriptSystem.ChooseActiveScriptsAsync(
+                    new BlockingPlayerChoiceContext(), Player, cancelable: false));
+            }
+            AssertAllSelectionsConsumed(selector);
+            Assert.Equal(new[] { SquSfx.BowangParadoxArsonEvent, SquSfx.BowangParadoxAdvanceEvent },
+                TestSquSfxPlayPatch.Events);
+        }
+        finally { TestSquSfxPlayPatch.EndCapture(); }
+    }
+
     [Fact]
     public async Task First_play_records_both_scripts_but_activates_only_the_chosen_one()
     {

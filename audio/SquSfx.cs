@@ -223,8 +223,8 @@ internal static class SquSfx
 	public const string AllInStakeEverythingEvent = "event:/sunqian_universe/sfx/倾巢而出-就是要全盘压上";
 	public const string ArmInjuryWindmillEvent = "event:/sunqian_universe/sfx/伤臂大风车-大风车";
 	public const string AuditionEvent = "event:/sunqian_universe/sfx/试镜-每一个演好了都足以笑傲江湖";
-	public const string BowangParadoxPlayEvent = "event:/sunqian_universe/sfx/博望悖论-这一波人马根本就不存在";
-	public const string BowangParadoxRemovedEvent = "event:/sunqian_universe/sfx/博望悖论-你这辈子也等不到南面火起";
+	public const string BowangParadoxAdvanceEvent = "event:/sunqian_universe/sfx/博望悖论-这一波人马根本就不存在";
+	public const string BowangParadoxArsonEvent = "event:/sunqian_universe/sfx/博望悖论-你这辈子也等不到南面火起";
 	public const string BuddyHuEvent = "event:/sunqian_universe/sfx/好哥们胡兄-胡兄是哪位";
 	public const string BuddyTangxiaohuEvent = "event:/sunqian_universe/sfx/好哥们唐小虎-主子爷，小的叫人给打了";
 	public const string BuddyLongtaodiEvent = "event:/sunqian_universe/sfx/好兄弟龙套哥-很努力地上班";
