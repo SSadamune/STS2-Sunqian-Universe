@@ -34,11 +34,27 @@ internal static class RowKeywordsCardPatch
 		ref string __result,
 		Exception? __exception)
 	{
-		if (__exception is not null
-			|| __instance is not IRowKeywordsCard { MergeKeywordRows: true } row
-			|| string.IsNullOrEmpty(__result) || !__result.Contains('\n'))
+		if (__exception is not null || string.IsNullOrEmpty(__result))
 		{
 			return __exception;
+		}
+
+		// The preview body already supplies the green Retain line. Suppress the
+		// automatic gold line without mutating the card or firing KeywordsChanged.
+		if (__instance is LaserSwordAssassination { HighlightRetain: true })
+		{
+			string marker = GetKeywordMarker(CardKeyword.Retain);
+			if (marker.Length > 0)
+			{
+				__result = string.Join('\n', __result.Split('\n')
+					.Where(line => !line.StartsWith(marker, StringComparison.Ordinal)));
+			}
+			return null;
+		}
+
+		if (__instance is not IRowKeywordsCard { MergeKeywordRows: true } row || !__result.Contains('\n'))
+		{
+			return null;
 		}
 
 		List<string> lines = __result.Split('\n').ToList();
