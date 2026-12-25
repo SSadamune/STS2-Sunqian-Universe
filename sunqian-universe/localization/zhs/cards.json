@@ -1,4 +1,8 @@
 {
+  "SUNQIAN_UNIVERSE_CARD_SADNESS.title": "悲伤",
+  "SUNQIAN_UNIVERSE_CARD_SADNESS.description": "",
+  "SUNQIAN_UNIVERSE_CARD_JOY.title": "喜悦",
+  "SUNQIAN_UNIVERSE_CARD_JOY.description": "获得{Energy:energyIcons()}。\n抽{Cards:diff()}张牌。",
   "SUNQIAN_UNIVERSE_CARD_GREAT_WEI_CHOIR.title": "大魏唱诗班",
   "SUNQIAN_UNIVERSE_CARD_GREAT_WEI_CHOIR.description": "每回合{IfUpgraded:show:前两|第一}次有[gold]灼烧熄灭[/gold]后，你获得等量[gold]活力[/gold]。{IfUpgraded:show:\n打出此牌后，触发一次所有敌人的[gold]灼烧[/gold]。|}",
   "SUNQIAN_UNIVERSE_CARD_METAMORPHOSIS.title": "千变万化",

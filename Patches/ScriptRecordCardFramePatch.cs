@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Squ.Cards;
@@ -101,7 +100,7 @@ internal static class ScriptRecordCardFrame
             layout.CaptionInk = caption.Material;
             layout.Applied = true;
         }
-        _texture ??= ModStorage.For(SquMod.ModId).Load<Texture2D>(TextureName);
+        _texture ??= ResourceLoader.Load<Texture2D>(TexturePath);
         frame.Texture = _texture;
         ScriptRecordCardHighlight.Refresh(card);
         card.CardHighlight.Visible = false;

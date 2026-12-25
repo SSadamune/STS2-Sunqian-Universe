@@ -1,11 +1,12 @@
 [CmdletBinding()]
 param(
-    [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2",
+    [string]$GameDir = "$PSScriptRoot\..\.builds\game-0.111.0",
     [string]$RitsuLibDir = "C:\Program Files (x86)\Steam\steamapps\workshop\content\2868840\3747602295",
     [string]$YjcmDir = "C:\Program Files (x86)\Steam\steamapps\workshop\content\2868840\3782162360",
     [string]$NewsanguoDir = "C:\Program Files (x86)\Steam\steamapps\workshop\content\2868840\3784364146",
     [string]$GodotExe = "",
     [int]$TimeoutSeconds = 300,
+    [switch]$YjcmOnly,
     [switch]$ListOnly,
     [switch]$SkipModInstall
 )
@@ -56,14 +57,17 @@ if ($TimeoutSeconds -le 0) {
 }
 
 Sync-WorkshopMod -SourceDir $YjcmDir -ManifestName "mod_manifest.json" -ExpectedId "Yjcm"
-Sync-WorkshopMod -SourceDir $NewsanguoDir -ManifestName "newsanguo.json" -ExpectedId "newsanguo"
+if (-not $YjcmOnly) {
+    Sync-WorkshopMod -SourceDir $NewsanguoDir -ManifestName "newsanguo.json" -ExpectedId "newsanguo"
+}
 
 $RunArgs = @{
     GameDir = $GameDir
     RitsuLibDir = $RitsuLibDir
     Filter = "JointMod"
     TimeoutSeconds = $TimeoutSeconds
-    JointModTests = $true
+    JointModTests = (-not $YjcmOnly)
+    YjcmOnly = $YjcmOnly
 }
 if (-not [string]::IsNullOrWhiteSpace($GodotExe)) {
     $RunArgs.GodotExe = $GodotExe

@@ -175,12 +175,23 @@ internal static class LongtaoFlurryPatch
 					combatState.HittableEnemies.Count(c => c.IsAlive), count) : count;
 				var beat = new FlurryBeat(index++, beats);
 				var target = attackCommand.CardPlay?.Target;
-				motion.PlayFlurry(beat, attackCommand.Attacker, (cascade ? Motif.Spear : Motif.Star).Tint(),
+				motion.PlayFlurry(beat, attackCommand, (cascade ? Motif.Spear : Motif.Star).Tint(),
 					target == null ? null : room?.GetCreatureNode(target)?.VfxSpawnPosition);
 				attackCommand.WithAttackerAnim("Attack", beat.Delay);
 			}
 			return null;
 		});
+	}
+}
+
+[HarmonyPatch(typeof(Hook), nameof(Hook.AfterAttack))]
+internal static class LongtaoFlurryEndPatch
+{
+	private static void Prefix(AttackCommand command)
+	{
+		if (command.ModelSource is (TransparentHole or Vanilla.Peck) &&
+			command.Attacker?.Player?.Character is SunqianCharacter)
+			StagePlayback.Motion(NCombatRoom.Instance?.GetCreatureNode(command.Attacker))?.FinishFlurry(command);
 	}
 }
 

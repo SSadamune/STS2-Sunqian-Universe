@@ -29,6 +29,7 @@ public sealed class RelocateCapitalTests : SunqianCombatTestSuite
         Assert.Equal(hp - RelocateCapital.DamageAmount - 6, enemy.CurrentHp);
         Assert.Equal(6, Player.Creature.Block);
         CardTestAssertions.AssertPowerAmount<TinderPower>(Player.Creature, 6);
+        Assert.NotNull(enchantment);
         Assert.Equal(EnchantmentStatus.Disabled, enchantment.Status);
 
         await CardPileCmd.Add(card, PileType.Hand);

@@ -1,4 +1,6 @@
 {
+  "SUNQIAN_UNIVERSE_POWER_STRETCH_POWER.title": "拉伸",
+  "SUNQIAN_UNIVERSE_POWER_STRETCH_POWER.description": "你打出的下一张获得[gold]格挡[/gold]的牌额外获得[blue]{Amount}[/blue]点[gold]格挡[/gold]。",
   "SUNQIAN_UNIVERSE_POWER_GREAT_WEI_CHOIR_POWER.title": "大魏唱诗班",
   "SUNQIAN_UNIVERSE_POWER_GREAT_WEI_CHOIR_POWER.description": "每回合限一次，任意生物的[gold]灼烧熄灭[/gold]后，你获得等量[gold]活力[/gold]。",
   "SUNQIAN_UNIVERSE_POWER_GREAT_WEI_CHOIR_POWER.smartDescription": "任意生物的[gold]灼烧熄灭[/gold]后，你获得等量[gold]活力[/gold]。每回合至多触发[blue]{Amount}[/blue]次。",

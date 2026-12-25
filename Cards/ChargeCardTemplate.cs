@@ -74,10 +74,10 @@ public abstract class ChargeCardTemplate : ModCardTemplate
 		}
 	}
 
-	protected sealed class ChargedDamageVar(
+	private protected sealed class ChargedDamageVar(
 		decimal value,
 		ValueProp props,
-		Func<CardModel, decimal> printedValue) : DamageVar(value, props)
+		Func<CardModel, decimal> printedValue) : AreaDamageVar(value, props)
 	{
 		public override void UpdateCardPreview(
 			CardModel card,

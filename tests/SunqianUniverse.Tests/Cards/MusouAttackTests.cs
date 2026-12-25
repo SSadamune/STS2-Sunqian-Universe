@@ -1,9 +1,11 @@
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Cards;
 using Squ.Combat;
+using Squ.Powers;
 using TestTheSpire;
 using Xunit;
 
@@ -42,6 +44,12 @@ public sealed class MusouAttackTests : SunqianCombatTestSuite
         var musou = await AddToHand<MusouAttack>();
         var thunder = await AddToHand<ThunderOnStillLake>();
         var poet = await AddToHand<TwoWordPoetScript>();
+        CardModel[] areaAttacks = [await AddToHand<TableFlip>(), await AddToHand<HateTheHeavensStrike>()];
+        foreach (var area in areaAttacks)
+        {
+            area.DynamicVars.Damage.UpdateCardPreview(area, CardPreviewMode.Normal, enemy, true);
+            Assert.Equal(area.DynamicVars.Damage.BaseValue, area.DynamicVars.Damage.PreviewValue);
+        }
         var expectedMusou = MusouAttack.CanonicalDamage + 2 * MusouAttack.CanonicalDexterityMultiplier;
 
         musou.DynamicVars.Damage.UpdateCardPreview(musou, CardPreviewMode.Normal, enemy, true);

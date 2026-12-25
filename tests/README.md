@@ -3,24 +3,15 @@
 本目录使用 [TestTheSpire](https://github.com/shadowversebydmod/TestTheSpire)
 以 headless 模式启动 Slay the Spire 2，并在真实战斗中执行 xUnit 断言。
 
-## 0.115.0 定向验证
+## 公开版 v0.111.0
 
-本机使用游戏 0.115.0、RitsuLib 0.6.19 和 TestTheSpire 0.1.8。RitsuLib 的启动日志显示
-`Host=v0.115.0; runtime=0.114.0`。普通模式验证了穿透伤害、全体攻击预览、毒与灼烧
-的基础预览，以及从导出 PCK 加载剧本牌框和特效场景。
+本分支使用 TestTheSpire 0.1.7。先按 [构建依赖说明](../lib/README.md) 放置游戏程序集。
+安装和测试脚本默认使用仓库下的 `.builds/game-0.111.0/`，可用 `-GameDir` 指定其他
+v0.111.0 安装。启动日志应显示 `release=v0.111.0` 和 RitsuLib 的 `0.111.0` 兼容层。
 
-DefenseAwareDebuffPreview v0.1.3 已适配 115 的六参生命损失钩子。本机安装该版本后，
-独立联动组 9 项全部通过，覆盖毒与灼烧的触发顺序、连续命中间共享防御、
-玩家和召唤物的预览时机，以及预览前后的战斗状态一致性。
-
-## 0.114 验证记录
-
-使用游戏 0.114.0 和 RitsuLib 0.6.16 验证了构建与 `-ListOnly` 启动，可发现
-601 个常规用例。孙乾宇宙初始化未报告 Harmony 补丁挂载失败。
-
-TestTheSpire 0.1.8 已适配 `RunState.CreateForTest` 的新签名。在 Windows 上使用
-`run-tests.ps1 -Filter FlameStrike` 运行了 3 个用例，全部通过。测试项目修复了
-.NET SDK 的 MSBuild 内联任务兼容问题，实测无关模组仍会在测试配置中禁用。
+- 公开版没有愚者，跨角色选牌按当前游戏实际可用的角色池生成。
+- 「拉伸」「悲伤」「喜悦」由模组提供。常规测试覆盖格挡加成、回合末转化和喜悦的抽牌与能量。
+- 原生中毒预览不应用生命损失修正。准确的 DOT 预览联动组单独检查防御效果和触发顺序。
 
 ## 运行
 
@@ -52,7 +43,7 @@ TestTheSpire 0.1.8 已适配 `RunState.CreateForTest` 的新签名。在 Windows
 .\tests\run-tests.ps1 -DefenseAwareDebuffPreviewTests -Filter DefenseAwareDebuffPreview
 ```
 
-在游戏 0.115.0 上，该模式要求 `mods/DefenseAwareDebuffPreview` 中已安装适配版 v0.1.3，
+该模式要求 `mods/DefenseAwareDebuffPreview` 中已安装支持 v0.111.0 的版本，
 并通过 `Sts2RequiredModIds` 将它真正加入 TestTheSpire 载荷。普通模式不会加载它，
 因此两种模式分别覆盖可选模组缺失时的基础色块和存在时的防御感知色块。
 

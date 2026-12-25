@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Models;
 using Squ.Cards;
+using Squ.Powers;
 using TestTheSpire;
 using Xunit;
 
@@ -13,6 +14,20 @@ namespace Squ.Tests.Cards;
 public sealed class ArmInjuryWindmillTests : SunqianCombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) => battle.Player<Ironclad>().AddEnemy<BigDummy>().WithSeed("arm-injury-windmill");
+
+    [Fact]
+    public async Task Stretch_adds_block_only_to_the_next_block_card()
+    {
+        await ApplyPower<StretchPower>(Player.Creature, 4);
+        await Play(await AddToHand<StrikeIronclad>(), EnemyAt(0));
+        var defend = await AddToHand<DefendIronclad>();
+        int block = defend.DynamicVars.Block.IntValue;
+        await Play(defend);
+        Assert.Equal(block + 4, Player.Creature.Block);
+        Assert.Null(Player.Creature.GetPower<StretchPower>());
+        await Play(await AddToHand<DefendIronclad>());
+        Assert.Equal(2 * block + 4, Player.Creature.Block);
+    }
 
     [Theory]
     [InlineData(false, 2, 3)]

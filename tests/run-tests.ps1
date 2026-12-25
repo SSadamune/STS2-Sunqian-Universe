@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2",
+    [string]$GameDir = "$PSScriptRoot\..\.builds\game-0.111.0",
     [string]$RitsuLibDir = "C:\Program Files (x86)\Steam\steamapps\workshop\content\2868840\3747602295",
     [string]$GodotExe = "",
     [string]$Filter = "",
@@ -8,6 +8,7 @@ param(
     [switch]$ListOnly,
     [switch]$SkipModInstall,
     [switch]$JointModTests,
+    [switch]$YjcmOnly,
     [switch]$DefenseAwareDebuffPreviewTests
 )
 
@@ -31,8 +32,8 @@ if (-not (Test-Path -LiteralPath $TestProject -PathType Leaf)) {
 if ($TimeoutSeconds -le 0) {
     throw "TimeoutSeconds must be greater than zero."
 }
-if ($JointModTests -and $DefenseAwareDebuffPreviewTests) {
-    throw "JointModTests and DefenseAwareDebuffPreviewTests are separate test modes."
+if (([int]$JointModTests.IsPresent + [int]$YjcmOnly.IsPresent + [int]$DefenseAwareDebuffPreviewTests.IsPresent) -gt 1) {
+    throw "Choose just one of JointModTests, YjcmOnly or DefenseAwareDebuffPreviewTests."
 }
 
 $RitsuManifestPath = Join-Path $RitsuLibDir "mod_manifest.json"
@@ -78,8 +79,11 @@ $MsBuildArgs = @(
 if (-not [string]::IsNullOrWhiteSpace($Filter)) {
     $MsBuildArgs += "-p:Sts2TestArgs=--sts2-test-filter=$Filter"
 }
-if ($JointModTests) {
+if ($JointModTests -or $YjcmOnly) {
     $MsBuildArgs += "-p:Sts2JointModTests=true"
+}
+if ($YjcmOnly) {
+    $MsBuildArgs += "-p:Sts2YjcmOnly=true"
 }
 if ($DefenseAwareDebuffPreviewTests) {
     $MsBuildArgs += "-p:Sts2DefenseAwareDebuffPreviewTests=true"

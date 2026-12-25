@@ -80,7 +80,7 @@ internal static class StageImpactPatch
 		else if (cardSource is ThunderOnStillLake or TableFlip or LoyaltyOverKin || bloodArcs)
 			motion?.ContactOnImpact(Gesture.Slam);
 		if (!owned || !StagePlayback.Effects || results.TotalDamage <= 0 ||
-			room.GetCreatureNodeIncludingDying(target) is not { } victim)
+			room.GetCreatureNode(target) is not { } victim)
 			return;
 
 		Effect effect = StageEffects.Impact(cardSource, results.WasFullyBlocked);

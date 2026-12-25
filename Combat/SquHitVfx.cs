@@ -469,7 +469,7 @@ internal sealed class BloodArcSequence
 			return;
 		}
 
-		// 0.114 的 CreatureCmd.Damage 在扣血后固定 CustomScaledWait(0.1f, 0.2f)。
+		// 0.111 的 CreatureCmd.Damage 在扣血后固定 CustomScaledWait(0.1f, 0.2f)。
 		// 高弧到达时间包含追击的攻击动画等待，快速模式按原版规则缩短。
 		float minFollowUpArrival =
 			NChickenFootCheeseProjectileVfx.TravelSeconds

@@ -14,6 +14,10 @@
 .\tests\run-joint-mod-tests.ps1
 ```
 
+只验证一将成名时，运行 `.\tests\run-joint-mod-tests.ps1 -YjcmOnly`。此模式只同步一将成名和 RitsuLib，测试程序只编译一将成名专属的联动用例，避免在发现测试时加载新三国的角色。
+
+脚本默认使用 `.builds/game-0.111.0/`。请确认联动模组支持 v0.111.0。若工坊版本要求更新的游戏，使用 `-YjcmDir` 或 `-NewsanguoDir` 指定兼容版本。
+
 脚本默认读取以下 Steam Workshop 正式版目录：
 
 - 一将成名：`C:\Program Files (x86)\Steam\steamapps\workshop\content\2868840\3782162360`

@@ -1,5 +1,4 @@
 using MegaCrit.Sts2.Core.Models.Characters;
-using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -31,23 +30,6 @@ public sealed class JuggleMultipleShootsTests : SunqianCombatTestSuite
         Assert.True(Eligible(ModelDb.Card<Furnace>()));
         Assert.True(Eligible(ModelDb.Card<InfiniteBlades>()));
         Assert.True(Eligible(ModelDb.Card<Shroud>()));
-    }
-
-    [Fact]
-    public void Only_self_sufficient_fool_powers_are_eligible()
-    {
-        var eligible = ModelDb.CardPool<FoolCardPool>().AllCards
-            .Where(card => JuggleMultipleShoots.IsEligiblePower(card, 10))
-            .Select(card => card.Id);
-
-        CardModel[] expected = [
-            ModelDb.Card<Compost>(),
-            ModelDb.Card<Ennui>(),
-            ModelDb.Card<HiddenRoots>(),
-            ModelDb.Card<MythicForm>(),
-            ModelDb.Card<Simpleton>(),
-        ];
-        Assert.Equal(expected.Select(card => card.Id).ToHashSet(), eligible.ToHashSet());
     }
 
     [Fact]

@@ -17,6 +17,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Audio;
 using Squ.Character;
 using Squ.Combat;
+using Squ.Powers;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -151,7 +152,7 @@ public sealed class MusouAttack : ModCardTemplate
 	private sealed class MusouDamageVar : DamageVar
 	{
 		public MusouDamageVar(decimal baseValue)
-			: base(baseValue, ValueProp.Move | ValueProp.IsAoe)
+			: base(baseValue, ValueProp.Move)
 		{
 		}
 

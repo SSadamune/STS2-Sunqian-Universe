@@ -1,6 +1,6 @@
 #nullable enable
 using Godot;
-using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Models;
 
 namespace Squ.Presentation;
@@ -20,7 +20,7 @@ internal partial class NLongtaoMotion : Node2D
 	private Color _original;
 	private Gesture _move;
 	private FlurryBeat _beat;
-	private Creature? _flurryAttacker;
+	private AttackCommand? _flurry;
 	private SpearPose? _lastJab;
 	private Color _light;
 	private SpearPose _pose, _start;
@@ -74,7 +74,7 @@ internal partial class NLongtaoMotion : Node2D
 
 	internal void Play(Gesture move, Color light, bool quickOrder = false)
 	{
-		_flurryAttacker = null;
+		_flurry = null;
 		_lastJab = null;
 		_charge = _chainAt = _grace = 0;
 		_thunderHit = 0;
@@ -87,17 +87,22 @@ internal partial class NLongtaoMotion : Node2D
 		_light = light;
 	}
 
-	internal void PlayFlurry(FlurryBeat beat, Creature attacker, Color light, Vector2? target)
+	internal void PlayFlurry(FlurryBeat beat, AttackCommand command, Color light, Vector2? target)
 	{
 		float advance = _advance;
 		SpearPose? previous = !beat.First && _move == Gesture.DashFlurry ? Sample(SpearPose.Contact) : null;
 		Play(Gesture.DashFlurry, light);
 		_lastJab = previous;
-		_flurryAttacker = attacker;
+		_flurry = command;
 		_beat = beat;
 		_strikeRate = SpearPose.Contact / beat.Delay;
 		if (beat.First) Aim(target);
 		else _advance = advance;
+	}
+
+	internal void FinishFlurry(AttackCommand command)
+	{
+		if (_flurry == command) _flurry = null;
 	}
 
 	internal void Aim(Vector2? target)
@@ -231,8 +236,8 @@ internal partial class NLongtaoMotion : Node2D
 		// salute, then keep pointing through the impact and short follow-ups.
 		_elapsed += _move == Gesture.Volley ? step / speed : step;
 		// Death effects and reactions can outlast the normal damage wait.
-		// AttackCommand clears IsAttacking even if no next target survives.
-		if (_flurryAttacker is { IsAttacking: true } && !_beat.Final)
+		// Hook.AfterAttack releases the pose even when the last target dies early.
+		if (_flurry != null && !_beat.Final)
 			_elapsed = Mathf.Min(_elapsed, SpearPose.FlurryReady);
 		// One damage command can wait for a separate hit reaction on each enemy.
 		// Hold at the end of the sweep briefly rather than rewinding on hit two.
@@ -647,7 +652,7 @@ internal partial class NLongtaoMotion : Node2D
 	{
 		if (!_showing) return;
 		_showing = Visible = false;
-		_flurryAttacker = null;
+		_flurry = null;
 		_charge = _chainAt = 0;
 		_thunderHit = 0;
 		_elapsed = SpearPose.Duration;

@@ -49,7 +49,6 @@ internal static class MetamorphosisCharacterCatalog
 				ModelDb.CardPool<DefectCardPool>(),
 				ModelDb.CardPool<NecrobinderCardPool>(),
 				ModelDb.CardPool<RegentCardPool>(),
-				ModelDb.CardPool<FoolCardPool>(),
 				ModelDb.CardPool<SunqianCardPool>(),
 			];
 			if (NewsanguoMetamorphosisInterop.GetCaoWeiCardPool() is { } caoWeiPool)
@@ -90,8 +89,6 @@ internal static class MetamorphosisCharacterCatalog
 		NecrobinderCardPool => ModelDb.Character<MegaCrit.Sts2.Core.Models.Characters.Necrobinder>()
 			.Title.GetFormattedText() ?? pool.Title,
 		RegentCardPool => ModelDb.Character<MegaCrit.Sts2.Core.Models.Characters.Regent>()
-			.Title.GetFormattedText() ?? pool.Title,
-		FoolCardPool => ModelDb.Character<MegaCrit.Sts2.Core.Models.Characters.Fool>()
 			.Title.GetFormattedText() ?? pool.Title,
 		SunqianCardPool => ModelDb.Character<SunqianCharacter>()
 			.Title.GetFormattedText() ?? pool.Title,
@@ -250,7 +247,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 	/// 23 = Supermassive generated-card density; 24 = Colossus vulnerable intent;
 	/// 25 = No Escape doom stacks; 26 = Compact hand status density;
 	/// 27 = Flak Cannon pile status density; 28 = Summon Forth Sovereign Blade;
-	/// 29 = Conqueror Sovereign Blade; 30 = Stretch with a block card in hand.
+	/// 29 = Conqueror Sovereign Blade.
 	/// </summary>
 	private static bool MatchesStep(
 		OfferContext offer,
@@ -292,7 +289,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 			SelectionStep.SpecialConditionCards => matchesRoleCondition
 				&& offer.Playable(card)
 				&& (MatchesExcessBlockCondition(player, offer, card)
-					|| MatchesStretchCondition(hand, card)
 					|| MatchesAllForOneDensityCondition(player, card)
 					|| MatchesIterationStatusDensityCondition(player, card)
 					|| MatchesSleightOfFleshDebuffDensityCondition(player, card)
@@ -370,7 +366,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		ICombatState combatState,
 		CardModel card) =>
 		combatState.HittableEnemies.Count >= 3
-		&& (card is Whirlwind or Misery or FireNova or WahSweep
+		&& (card is Whirlwind or Misery or FireNova
 			|| NewsanguoMetamorphosisInterop.IsCard(
 				card,
 				NewsanguoMetamorphosisInterop.MaClanQuadBlastEntry));
@@ -394,7 +390,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		OfferContext offer,
 		CardModel card) =>
 		offer.Stranded
-			&& (card is Wine or Production or ForgottenRitual or Turbo or WahCho
+			&& (card is Wine or Production or ForgottenRitual or Turbo
 				|| NewsanguoMetamorphosisInterop.IsCard(
 					card,
 					NewsanguoMetamorphosisInterop.AutoPilotEntry));
@@ -411,7 +407,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		int cardsPlayedThisTurn = TurnCardHistory.Get(combatState).FinishedFirstPlays(player);
 		return (remainingEnergy > attacksAndSkills || cardsPlayedThisTurn <= 1)
 			&& (card is Backflip
-				or KiChant
 				or BurningPact
 				or Skim
 				or BuddyLongtaodi
@@ -440,10 +435,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 			&& card is Afterimage;
 	}
 
-	private static bool MatchesStretchCondition(IReadOnlyList<CardModel> hand, CardModel card) =>
-		card is DeepStretch or Bounce
-		&& hand.Any(candidate => candidate.GainsBlock || candidate.Enchantment?.GainsBlock == true);
-
 	private static bool MatchesHighOffensiveResourcesCondition(
 		Player player,
 		CardModel card)
@@ -452,7 +443,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 			+ player.Creature.GetPowerAmount<StrengthPower>()
 			+ NewsanguoMetamorphosisInterop.GetDrunkenMight(player);
 		return total > 5
-			&& (card is Whirlwind or TwoWordPoetScript or WahKi
+			&& (card is Whirlwind or TwoWordPoetScript
 				|| NewsanguoMetamorphosisInterop.IsCard(
 					card,
 					NewsanguoMetamorphosisInterop.MaClanQuadBlastEntry)
@@ -481,7 +472,7 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		CardModel card) =>
 		combatState.Enemies.Any(enemy =>
 			enemy.IsAlive && enemy.HasPower<VitalSparkPower>())
-		&& (card is Fisticuffs or EternalArmor or WaterFireInvincible or Dash or WahChoKi
+		&& (card is Fisticuffs or EternalArmor or WaterFireInvincible or Dash
 			|| NewsanguoMetamorphosisInterop.IsCard(
 				card,
 				NewsanguoMetamorphosisInterop.UnclesAndAuntsEntry));
@@ -532,8 +523,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 		CardModel card) =>
 		offer.TotalDamage - player.Creature.Block >= 20
 		&& card is Bulwark
-			or ChoBarbs
-			or WahChoKi
 			or FightThrough
 			or Defy
 			or Backflip
@@ -737,14 +726,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 			or FlakCannon
 			or SummonForth
 			or Conqueror
-			or WahSweep
-			or WahKi
-			or WahCho
-			or WahChoKi
-			or KiChant
-			or ChoBarbs
-			or DeepStretch
-			or Bounce
 		|| NewsanguoMetamorphosisInterop.IsCard(
 			card,
 			NewsanguoMetamorphosisInterop.MyThreeGeneralsEntry)
@@ -881,18 +862,6 @@ internal sealed class DefaultMetamorphosisCandidateProvider : IMetamorphosisCand
 			ModelDb.Card<Hologram>(),
 			ModelDb.Card<Compact>(),
 			ModelDb.Card<FlakCannon>(),
-			// Fool
-			ModelDb.Card<WahSweep>(),
-			ModelDb.Card<WahKi>(),
-			ModelDb.Card<WahTouch>(),
-			ModelDb.Card<WahCho>(),
-			ModelDb.Card<WahChoKi>(),
-			ModelDb.Card<KiWhip>(),
-			ModelDb.Card<KiChant>(),
-			ModelDb.Card<ChoBarbs>(),
-			ModelDb.Card<DeepStretch>(),
-			ModelDb.Card<HiddenRoots>(),
-			ModelDb.Card<Bounce>(),
 			// Supporting Actor
 			ModelDb.Card<Wine>(),
 			ModelDb.Card<OpenDefecation>(),

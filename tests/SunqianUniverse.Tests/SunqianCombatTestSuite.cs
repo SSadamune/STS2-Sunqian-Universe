@@ -1,5 +1,4 @@
 using HarmonyLib;
-using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -39,7 +38,7 @@ public abstract class SunqianCombatTestSuite : CombatTestSuite
     }
 
     protected static IDisposable UseCardSelector(ScriptedCardSelector selector) =>
-        CardSelectorStack.SetTestSelector(selector);
+        CardSelectCmd.UseSelector(selector);
 
     protected static void AssertAllSelectionsConsumed(ScriptedCardSelector selector) =>
         Assert.Equal(0, selector.PendingSteps);

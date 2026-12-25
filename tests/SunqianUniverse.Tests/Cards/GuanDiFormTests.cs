@@ -13,7 +13,6 @@ using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
-using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Cards;
 using Squ.Patches;
@@ -43,7 +42,7 @@ public sealed class GuanDiFormTests : SunqianCombatTestSuite
             var servant = await AddToHand<ServantScript>();
             await ScriptSystem.UnlockOrUpgradeAsync<ServantScriptRecord>(context, servant, 1, activate: false);
         }
-        using (RunManager.Instance.CardSelectorStack.PushSelector(Player, new VakuuCardSelector()))
+        using (CardSelectCmd.PushSelector(new VakuuCardSelector()))
             await CardCmd.AutoPlay(new BlockingPlayerChoiceContext(), form, null).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.NotNull(Player.Creature.GetPower<GuanYuCivilVerPower>());
         Assert.Null(Player.Creature.GetPower<GuanYuMartialVerPower>());

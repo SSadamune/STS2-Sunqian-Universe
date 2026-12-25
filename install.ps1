@@ -1,5 +1,5 @@
 param(
-    [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2",
+    [string]$GameDir = "$PSScriptRoot\.builds\game-0.111.0",
     [string]$GodotExe = ""
 )
 

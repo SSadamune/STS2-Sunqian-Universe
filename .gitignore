@@ -7,6 +7,7 @@
 .builds/
 .decompile/
 lib/*.dll
+lib/0.111.0/
 .export/
 tools/
 .sts2probe/

@@ -1,13 +1,16 @@
-# Local build dependencies
+# Local build dependencies for the public branch
 
-Place `sts2.dll` and `0Harmony.dll` from your Slay the Spire 2 installation in
-this directory before building. Use the versions matching your installed game.
-These local dependency binaries are ignored by Git.
+This branch targets **Slay the Spire 2 v0.111.0**. Copy `sts2.dll` and
+`0Harmony.dll` from that installation's `data_sts2_windows_x86_64` directory
+into `lib/0.111.0/`. The directory is ignored by Git. This leaves the
+assemblies used by `main` in `lib/` untouched.
 
-The current target is **0.115.0**. Copy both DLLs from the game's
-`data_sts2_windows_x86_64` directory after updating the game; building against an
-old local DLL does not verify compatibility with the updated game.
+The install and test scripts default to `.builds/game-0.111.0/`. Use
+`-GameDir` for another v0.111.0 installation. Check that its data directory
+belongs to that version as well, especially if using directory junctions.
 
-RitsuLib is restored from NuGet at exactly **0.6.19**. Install the matching
-RitsuLib runtime in the game (including its `compat/0.114.0` and `shared`
-directories). Do not distribute its DLLs with Sunqian Universe.
+NuGet package `STS2.RitsuLib` **0.6.2** supplies the 0.111.0 compile-time API.
+At runtime use Workshop RitsuLib **0.6.19 or later** with its
+`compat/0.111.0` and `shared` directories. The multi-version loader selects
+the runtime for the host game. Do not distribute game or RitsuLib DLLs with
+Sunqian Universe.

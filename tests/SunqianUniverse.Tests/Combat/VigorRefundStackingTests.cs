@@ -42,6 +42,7 @@ public sealed class VigorRefundStackingTests : SunqianCombatTestSuite
         await Play(attack, victim);
 
         Assert.Equal(expected, Player.Creature.GetPower<VigorPower>()?.Amount ?? 0);
+        Assert.NotNull(enchantment);
         Assert.Equal(EnchantmentStatus.Disabled, enchantment.Status);
         if (dancing) Assert.Null(Player.Creature.GetPower<KeepVigorPower>());
     }

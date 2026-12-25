@@ -82,6 +82,21 @@ public sealed class CelebrateMourningTests : SunqianCombatTestSuite
         Assert.Null(Player.Creature.GetPower<CelebrateMourningPower>());
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task Joy_grants_energy_draws_one_and_exhausts(bool upgraded, int energy)
+    {
+        var joy = await AddToHand<Joy>();
+        if (upgraded) Upgrade(joy);
+        var draw = await AddToDrawPileTop<DefendIronclad>();
+        int before = Player.PlayerCombatState!.Energy;
+        await Play(joy);
+        Assert.Equal(before + energy, Player.PlayerCombatState.Energy);
+        AssertInPile(draw, PileType.Hand);
+        AssertInPile(joy, PileType.Exhaust);
+    }
+
     [Fact]
     public async Task Upgrade_grants_retain()
     {

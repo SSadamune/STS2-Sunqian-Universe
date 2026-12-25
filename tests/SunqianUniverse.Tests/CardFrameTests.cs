@@ -581,7 +581,7 @@ public sealed class CardFrameTests : SunqianCombatTestSuite
         BurnCity => ModelDb.Card<RelocateCapital>().Rarity,
         LensPreShoot => ModelDb.Card<LensReshoot>().Rarity,
         SaidNotAfraidOfAcid => ModelDb.Card<NotAfraidOfAcid>().Rarity,
-        SalvoStrike or ThrowHimOut or ExactlyWhatToEat or ShangfangguSigh or MilkDragonEmerges or MilkDragonOption => CardRarity.Basic,
+        Joy or SalvoStrike or ThrowHimOut or ExactlyWhatToEat or ShangfangguSigh or MilkDragonEmerges or MilkDragonOption => CardRarity.Basic,
         { Rarity: CardRarity.Token } => throw new InvalidOperationException($"Check new token {card.Id}"),
         _ => card.Rarity,
     };

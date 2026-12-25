@@ -12,17 +12,17 @@
     <EmbeddedResource Include="Presentation/Illustrations/*.png" LogicalName="Longtao.%(Filename).png" />
     <EmbeddedResource Include="Presentation/CardFrames/*.png" LogicalName="CardFrames.%(Filename).png" />
     <Reference Include="sts2">
-      <HintPath>lib\sts2.dll</HintPath>
+      <HintPath>lib\0.111.0\sts2.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">
-      <HintPath>lib\0Harmony.dll</HintPath>
+      <HintPath>lib\0.111.0\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <!-- 运行时由玩家安装的 RitsuLib 提供。 -->
-    <PackageReference Include="STS2.RitsuLib" Version="[0.6.19]">
+    <!-- 0.6.2 提供 0.111.0 编译接口。运行时由工坊版 RitsuLib 按宿主版本选择。 -->
+    <PackageReference Include="STS2.RitsuLib" Version="[0.6.2]">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
   </ItemGroup>

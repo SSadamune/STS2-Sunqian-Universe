@@ -27,7 +27,7 @@ public sealed class TwoWordPoetScript : ScriptCardTemplate<TwoWordPoetScriptReco
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
-		new DamageVar(CanonicalDamage, ValueProp.Move),
+		new AreaDamageVar(CanonicalDamage, ValueProp.Move),
 		new RepeatVar(CanonicalHits),
 	];
 
@@ -70,12 +70,6 @@ public sealed class TwoWordPoetScript : ScriptCardTemplate<TwoWordPoetScriptReco
 			configureRecord: record => StoreConsumedVigor(
 				record,
 				vigorToStore + drunkenMightToStore));
-	}
-
-	protected override void OnUpgrade()
-	{
-		base.OnUpgrade();
-		DynamicVars.Damage.Props |= ValueProp.IsAoe;
 	}
 
 	private void StoreConsumedVigor(TwoWordPoetScriptRecord record, int amount)

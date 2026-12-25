@@ -411,9 +411,9 @@ public sealed class ScriptSystemTests : SunqianCombatTestSuite
             : new ScriptedCardSelector().ThenSkip();
 
         // Only the local selector should handle this UI-only choice.
-        using (RunManager.Instance.CardSelectorStack.UseLocalSelector(selector))
+        using (CardSelectCmd.UseSelector(selector, localOnly: true))
         {
-            Assert.Null(RunManager.Instance.CardSelectorStack.GetSelector(Player));
+            Assert.Null(CardSelectCmd.Selector);
             Assert.Equal(confirm, await relic.ReselectFromScriptCollectionAsync());
         }
 

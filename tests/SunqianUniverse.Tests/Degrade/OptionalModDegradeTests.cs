@@ -42,8 +42,9 @@ public sealed class OptionalModDegradeTests : SunqianCombatTestSuite
         HealthBarForecastSegment[] segments =
             burning.GetHealthBarForecastSegments(new(enemy)).ToArray();
 
-        Assert.Equal(1, poison.CalculateTotalDamageNextTurn());
-        Assert.Equal(1, GetOrderedPoisonSegment(poison).Amount);
+        // In 0.111 the vanilla forecast does not apply HP-loss modifiers.
+        Assert.Equal(4, poison.CalculateTotalDamageNextTurn());
+        Assert.Equal(4, GetOrderedPoisonSegment(poison).Amount);
         Assert.Equal(4, Assert.Single(segments).Amount);
     }
 

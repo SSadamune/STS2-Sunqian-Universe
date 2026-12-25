@@ -1,6 +1,6 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
@@ -44,11 +44,11 @@ public sealed class RuthlessStrikeTests : SunqianCombatTestSuite
         await ApplyPower<BufferPower>(enemy, 1);
         int hp = enemy.CurrentHp;
 
-        var preview = CreatureCmd.GetDamageResultsPreview(
+        var preview = Hook.ModifyHpLost(
             Player.RunState, enemy.CombatState, enemy, RuthlessStrike.UpgradedDamage,
-            ValueProp.Move | ValueProp.Unblockable, Player.Creature, card, DamagePreviewTiming.Immediate);
+            ValueProp.Move | ValueProp.Unblockable, Player.Creature, card, HpLossHookPhase.AfterOsty, out _);
 
-        Assert.Equal(RuthlessStrike.UpgradedDamage, Assert.Single(preview).TotalDamage);
+        Assert.Equal(RuthlessStrike.UpgradedDamage, preview);
         Assert.Equal(hp, enemy.CurrentHp);
         Assert.Equal(1, enemy.GetPower<BufferPower>()?.Amount);
         await Play(card, enemy);
