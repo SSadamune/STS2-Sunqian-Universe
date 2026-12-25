@@ -40,6 +40,7 @@ public sealed class LaserSwordAssassination : ModCardTemplate, IPenetratingDamag
 	private const string IsAmplifiedVarName = "IsAmplified";
 
 	private bool IsUpgradePreview => UpgradePreviewType != CardUpgradePreviewType.None;
+	internal bool HighlightRetain => IsUpgradePreview && CurrentUpgradeLevel == MaximumUpgradeLevel;
 
 	internal static readonly ValueProp DamageProps = ValueProp.Move | ValueProp.Unblockable;
 
@@ -68,11 +69,6 @@ public sealed class LaserSwordAssassination : ModCardTemplate, IPenetratingDamag
 				yield return HoverTipFactory.FromKeyword(SquKeywords.PiercingDamage);
 			}
 
-			if (IsUpgradePreview && CurrentUpgradeLevel >= MaximumUpgradeLevel)
-			{
-				yield return HoverTipFactory.FromKeyword(CardKeyword.Retain);
-			}
-
 			if (IsUpgradePreview
 				|| CombatManager.Instance.IsInProgress
 				|| CurrentUpgradeLevel >= MaximumUpgradeLevel)
@@ -82,7 +78,12 @@ public sealed class LaserSwordAssassination : ModCardTemplate, IPenetratingDamag
 
 			for (int level = CurrentUpgradeLevel + 1; level <= MaximumUpgradeLevel; level++)
 			{
-				LaserSwordAssassination preview = CreateUpgradePreview(level);
+				LaserSwordAssassination? preview = CreateUpgradePreview(level);
+				if (preview is null)
+				{
+					yield break;
+				}
+
 				yield return new UpgradeLevelCardHoverTip(preview);
 				foreach (IHoverTip hoverTip in preview.HoverTips)
 				{
@@ -183,7 +184,6 @@ public sealed class LaserSwordAssassination : ModCardTemplate, IPenetratingDamag
 		};
 		var body = new LocString("cards", bodyKey);
 		body.Add(DynamicVars.Damage);
-		bool highlightRetain = IsUpgradePreview && CurrentUpgradeLevel == MaximumUpgradeLevel;
 		string damageTypeKey = DealsPenetratingDamage && IsUpgradePreview && CurrentUpgradeLevel == 2
 			? ".piercingDamagePreview"
 			: DealsPenetratingDamage
@@ -192,14 +192,9 @@ public sealed class LaserSwordAssassination : ModCardTemplate, IPenetratingDamag
 		body.Add("DamageType", new LocString("cards", Id.Entry + damageTypeKey).GetFormattedText());
 		body.Add("TripleWord", PreviewText(".tripleWord", CurrentUpgradeLevel == 1));
 		body.Add("TripledWord", PreviewText(".tripledWord", CurrentUpgradeLevel == 1));
-		if (highlightRetain)
-		{
-			RemoveKeyword(CardKeyword.Retain);
-		}
-
 		body.Add(
 			"RetainPreviewLine",
-			highlightRetain
+			HighlightRetain
 				? new LocString("cards", Id.Entry + ".retainPreviewLine").GetFormattedText()
 				: string.Empty);
 		body.Add("RemainingUpgradesText", GetRemainingUpgradesText());
@@ -274,13 +269,18 @@ public sealed class LaserSwordAssassination : ModCardTemplate, IPenetratingDamag
 		return new LocString("cards", Id.Entry + keyStem + suffix).GetFormattedText();
 	}
 
-	private LaserSwordAssassination CreateUpgradePreview(int targetLevel)
+	private LaserSwordAssassination? CreateUpgradePreview(int targetLevel)
 	{
 		var preview = (LaserSwordAssassination)MutableClone();
 		preview.UpgradePreviewType = CardUpgradePreviewType.Deck;
-		while (preview.CurrentUpgradeLevel < targetLevel)
+		for (int level = preview.CurrentUpgradeLevel + 1; level <= targetLevel; level++)
 		{
 			preview.UpgradeInternal();
+			// A mod may suppress or redirect an upgrade. Never retry it on the UI thread.
+			if (preview.CurrentUpgradeLevel != level)
+			{
+				return null;
+			}
 		}
 
 		return preview;
