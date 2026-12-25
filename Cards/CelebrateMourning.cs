@@ -37,7 +37,7 @@ public sealed class CelebrateMourning : ModCardTemplate
 
 	protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
-		SquSfx.Play(SquSfx.CelebrateMourningCongratulateLordEvent);
+		SquSfx.Play(SquSfx.CelebrateMourningCaoCaoWeepsEvent);
 		await PowerCmd.Apply<CelebrateMourningPower>(
 			choiceContext,
 			Owner.Creature,

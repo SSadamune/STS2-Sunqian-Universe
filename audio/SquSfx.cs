@@ -115,6 +115,7 @@ internal static class SquSfx
 	public const string FenghuangRebirthLubuEvent = "event:/sunqian_universe/sfx/凤凰涅槃-吕布";
 	public const string FenghuangRebirthDiaochanEvent = "event:/sunqian_universe/sfx/凤凰涅槃-貂蝉";
 	public const string ArrowCurtainEvent = "event:/sunqian_universe/sfx/箭幕";
+	public const string CelebrateMourningCaoCaoWeepsEvent = "event:/sunqian_universe/sfx/闻丧贺喜-曹操哭丧";
 	public const string CelebrateMourningCongratulateLordEvent = "event:/sunqian_universe/sfx/闻丧贺喜-给主公道喜";
 	public const string CelebrateMourningGrieveForLordEvent = "event:/sunqian_universe/sfx/闻丧贺喜-为主公悲伤";
 	public const string SelfDecapitationEvent = "event:/sunqian_universe/sfx/自刎归天";
