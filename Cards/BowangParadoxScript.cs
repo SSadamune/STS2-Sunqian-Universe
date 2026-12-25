@@ -7,10 +7,8 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Squ;
-using Squ.Audio;
 using Squ.Character;
 using Squ.Powers;
 using Squ.Script;
@@ -23,15 +21,16 @@ using STS2RitsuLib.Scaffolding.Content;
 
 namespace Squ.Cards;
 
-[RegisterCard(typeof(TokenCardPool), StableEntryStem = "bowang_paradox_script")]
+[RegisterCard(typeof(SunqianCardPool), StableEntryStem = "bowang_paradox_script")]
 public sealed class BowangParadoxScript : ScriptCardTemplate<BowangParadoxAdvanceScriptRecord>
 {
-	public override CardPoolModel VisualCardPool => ModelDb.CardPool<SunqianCardPool>();
 	protected override bool MergeScriptActivationKeywords => false;
-	public const int BaseVigor = 7;
-	public const int UpgradedVigor = 9;
-	public const int BaseTinderStacks = 7;
-	public const int UpgradedTinderStacks = 9;
+	internal const int BaseAmount = 8;
+	internal const int UpgradeBonus = 3;
+	public const int BaseVigor = BaseAmount;
+	public const int UpgradedVigor = BaseVigor + UpgradeBonus;
+	public const int BaseTinderStacks = BaseAmount;
+	public const int UpgradedTinderStacks = BaseTinderStacks + UpgradeBonus;
 
 	protected override IEnumerable<DynamicVar> CanonicalVars =>
 	[
@@ -55,13 +54,12 @@ public sealed class BowangParadoxScript : ScriptCardTemplate<BowangParadoxAdvanc
 		PortraitPath: "res://images/cards/BowangParadoxScript.png");
 
 	public BowangParadoxScript()
-		: base(1, CardType.Skill, CardRarity.Token, TargetType.Self, true)
+		: base(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, true)
 	{
 	}
 
 	protected override async Task PlayScriptAsync(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
-		SquSfx.Play(SquSfx.BowangParadoxPlayEvent);
 		var advance = await ScriptSystem.PrepareScriptUpdateAsync<BowangParadoxAdvanceScriptRecord>(
 			this, DynamicVars[nameof(VigorPower)].BaseValue);
 		var arson = await ScriptSystem.PrepareScriptUpdateAsync<BowangParadoxArsonScriptRecord>(

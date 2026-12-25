@@ -3,12 +3,14 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
+using Squ.Audio;
 using Squ.Cards;
 using Squ.Powers;
 using Squ.Character;
 using Squ.Patches;
 using Squ.Script;
 using Squ.Relics;
+using Squ.Tests.Relics;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using TestTheSpire;
@@ -18,6 +20,28 @@ namespace Squ.Tests.Cards;
 
 public sealed class BowangParadoxTests : SunqianCombatTestSuite
 {
+    [Fact]
+    public async Task Only_the_activated_branch_speaks_on_play_and_collection_reselection()
+    {
+        TestSquSfxPlayPatch.BeginCapture();
+        try
+        {
+            await PlayAndChooseTinder(await AddToHand<BowangParadoxScript>());
+            Assert.Equal(new[] { SquSfx.BowangParadoxArsonEvent }, TestSquSfxPlayPatch.Events);
+
+            var selector = new ScriptedCardSelector().ThenSelectWhere(card => card is BowangParadoxAdvanceScriptRecord);
+            using (UseCardSelector(selector))
+            {
+                Assert.True(await ScriptSystem.ChooseActiveScriptsAsync(
+                    new BlockingPlayerChoiceContext(), Player, cancelable: false));
+            }
+            AssertAllSelectionsConsumed(selector);
+            Assert.Equal(new[] { SquSfx.BowangParadoxArsonEvent, SquSfx.BowangParadoxAdvanceEvent },
+                TestSquSfxPlayPatch.Events);
+        }
+        finally { TestSquSfxPlayPatch.EndCapture(); }
+    }
+
     [Fact]
     public async Task First_play_records_both_scripts_but_activates_only_the_chosen_one()
     {
@@ -45,8 +69,8 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
         await PlayAndChooseVigor(await AddToHand<BowangParadoxScript>());
         Assert.NotSame(old, Player.Creature.GetPower<ScriptBowangParadoxAdvancePower>());
         Assert.All(ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards
-            .OfType<ScriptRecordCardTemplate>(), record => Assert.Equal(9, record.StoredAmount));
-        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, 16);
+            .OfType<ScriptRecordCardTemplate>(), record => Assert.Equal(11, record.StoredAmount));
+        CardTestAssertions.AssertPowerAmount<VigorPower>(Player.Creature, 19);
         Assert.Equal(2, ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards.Count);
     }
 
@@ -134,7 +158,7 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task BP_07_upgraded_vigor_choice_grants_nine_vigor()
+    public async Task BP_07_upgraded_vigor_choice_grants_eleven_vigor()
     {
         var bowang = Upgrade(await AddToHand<BowangParadoxScript>());
 
@@ -147,7 +171,7 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task BP_08_upgraded_tinder_choice_grants_nine_tinder()
+    public async Task BP_08_upgraded_tinder_choice_grants_eleven_tinder()
     {
         var bowang = Upgrade(await AddToHand<BowangParadoxScript>());
         await PlayAndChooseTinder(bowang);
@@ -240,14 +264,14 @@ public sealed class BowangParadoxTests : SunqianCombatTestSuite
             BowangParadoxScript.BaseVigor);
         CardTestAssertions.AssertPowerAmount<TinderPower>(
             Player.Creature,
-            BowangParadoxScript.BaseTinderStacks + 2);
+            11);
         BowangParadoxAdvanceScriptRecord record = Assert.Single(
             Squ.Script.ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards
                 .OfType<BowangParadoxAdvanceScriptRecord>());
-        Assert.Equal(BowangParadoxScript.BaseVigor + 2, record.StoredAmount);
+        Assert.Equal(11, record.StoredAmount);
         CardTestAssertions.AssertPowerAmount<ScriptBowangParadoxArsonPower>(
             Player.Creature,
-            BowangParadoxScript.BaseVigor + 2);
+            11);
         AssertOnlyScript<ScriptBowangParadoxArsonPower>();
     }
 

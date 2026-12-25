@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
+using Squ.Audio;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -29,8 +30,11 @@ public sealed class GuanYuMartialVerPower : GuanYuScriptPower
         HoverTipFactory.FromPower<StretchPower>(),
     ];
 
-    protected override Task OnScriptApplied(Creature? applier, CardModel? cardSource) =>
-        PowerCmd.Apply<VigorPower>(ActivationChoiceContext, Owner, Amount, Owner, cardSource);
+    protected override Task OnScriptApplied(Creature? applier, CardModel? cardSource)
+    {
+        SquSfx.Play(SquSfx.GuanDiFormMartialZhouCangEvent);
+        return PowerCmd.Apply<VigorPower>(ActivationChoiceContext, Owner, Amount, Owner, cardSource);
+    }
 
     public override Task AfterDamageGiven(
         PlayerChoiceContext choiceContext,

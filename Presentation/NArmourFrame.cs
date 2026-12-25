@@ -44,11 +44,9 @@ internal partial class NArmourFrame : Node2D
 		if (rarity == CardRarity.Ancient) return rarity;
 		if (rarity == CardRarity.Token)
 		{
-			// The hover-only Bowang card can also be rebuilt without its live source.
-			var targetId = model is MilkDragonBowangScriptPreview ? ModelDb.Card<BowangParadoxScript>().Id : model.Id;
 			rarity = Revisions.TryGetValue(model, out var revision)
 				? revision.Rarity
-				: RevisionDefaults.ByTarget.GetValueOrDefault(targetId, CardRarity.Basic);
+				: RevisionDefaults.ByTarget.GetValueOrDefault(model.Id, CardRarity.Basic);
 		}
 		return rarity is CardRarity.Basic or CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
 			? rarity : null;

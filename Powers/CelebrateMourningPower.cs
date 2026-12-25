@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
+using Squ.Audio;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -75,7 +76,11 @@ public sealed class CelebrateMourningPower : ModPowerTemplate
 		}
 
 		// 手牌已满时，官方 AddGeneratedCardsToCombat 会把悲伤放入弃牌堆。
-		await CardPileCmd.AddGeneratedCardsToCombat(sadnesses, PileType.Hand, player);
+		var results = await CardPileCmd.AddGeneratedCardsToCombat(sadnesses, PileType.Hand, player);
+		if (results.Any(result => result.success && result.cardAdded is Sadness))
+		{
+			SquSfx.Play(SquSfx.CelebrateMourningGrieveForLordEvent);
+		}
 	}
 
 	public override async Task AfterSideTurnEnd(
@@ -123,7 +128,11 @@ public sealed class CelebrateMourningPower : ModPowerTemplate
 
 		if (transformations.Count > 0)
 		{
-			await CardCmd.Transform(transformations, null, CardPreviewStyle.None);
+			var results = await CardCmd.Transform(transformations, null, CardPreviewStyle.None);
+			if (results.Any(result => result.success && result.cardAdded is Joy))
+			{
+				SquSfx.Play(SquSfx.CelebrateMourningCongratulateLordEvent);
+			}
 		}
 	}
 }

@@ -1,4 +1,6 @@
+using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -13,12 +15,29 @@ using Xunit;
 namespace Squ.Tests;
 
 /// <summary>
-/// Shared helpers for Sunqian Universe combat tests.  Every helper goes through
-/// the game's commands and waits for the action queue instead of mutating piles
+/// Shared helpers for Sunqian Universe combat tests.  Pile operations go through
+/// the game's commands and wait for the action queue instead of mutating piles
 /// directly, so tests exercise the same hooks as normal combat.
 /// </summary>
 public abstract class SunqianCombatTestSuite : CombatTestSuite
 {
+    protected static void OutsideCombat(Action check)
+    {
+        // TestTheSpire starts every case in combat. Simulate the reward screen synchronously.
+        var turn = AccessTools.Field(typeof(CombatManager), "_turnState").GetValue(CombatManager.Instance)!;
+        var inProgress = AccessTools.Property(turn.GetType(), "IsInProgress");
+        var previous = inProgress.GetValue(turn);
+        try
+        {
+            inProgress.SetValue(turn, false);
+            check();
+        }
+        finally
+        {
+            inProgress.SetValue(turn, previous);
+        }
+    }
+
     protected static IDisposable UseCardSelector(ScriptedCardSelector selector) =>
         CardSelectorStack.SetTestSelector(selector);
 

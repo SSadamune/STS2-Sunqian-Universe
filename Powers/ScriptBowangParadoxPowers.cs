@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
+using Squ.Audio;
 using STS2RitsuLib.Interop.AutoRegistration;
 using STS2RitsuLib.Scaffolding.Content;
 
@@ -31,7 +32,8 @@ public abstract class ScriptBowangParadoxPowerTemplate : ScriptPowerTemplate
         {
             return;
         }
-        await Squ.Combat.BowangParadoxEffects.Apply(ActivationChoiceContext, player, Amount, IsArson, cardSource);
+        SquSfx.Play(IsArson ? SquSfx.BowangParadoxArsonEvent : SquSfx.BowangParadoxAdvanceEvent);
+        await Squ.Combat.AdvanceOrArsonEffects.Apply(ActivationChoiceContext, player, Amount, IsArson, cardSource);
     }
 }
 

@@ -15,7 +15,7 @@ namespace Squ.Cards;
 public abstract class MilkDragonOption : ModCardTemplate
 {
     internal abstract bool IsArson { get; }
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Amount", BowangParadoxScript.BaseVigor)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Amount", MilkDragonEmerges.BaseAmount)];
     public MilkDragonOption() : base(0, CardType.Skill, CardRarity.Token, TargetType.Self, showInCardLibrary: false) { }
     public override CardAssetProfile AssetProfile => new(PortraitPath: "res://images/cards/BowangParadoxScript.png");
     internal void SetAmount(decimal amount) => DynamicVars["Amount"].BaseValue = amount;

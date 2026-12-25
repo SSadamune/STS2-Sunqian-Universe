@@ -10,7 +10,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Powers;
 namespace Squ.Combat;
 
-internal static class BowangParadoxEffects
+internal static class AdvanceOrArsonEffects
 {
     internal static async Task Apply(PlayerChoiceContext context, Player player, decimal amount, bool arson, CardModel? source)
     {

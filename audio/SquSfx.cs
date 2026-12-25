@@ -48,6 +48,7 @@ internal static class SquSfx
 	public const string PartTimeGeneralBothSidesEvent = "event:/sunqian_universe/sfx/兼职将军-需要在两边同时出场";
 	public const string BenevolenceSwordEvent = "event:/sunqian_universe/sfx/仁之剑";
 	public const string GuanDiFormWhoAreYouEvent = "event:/sunqian_universe/sfx/关帝形态-你是何人";
+	public const string GuanDiFormWhoAmIEvent = "event:/sunqian_universe/sfx/关帝形态-我是何人";
 	public const string GuanDiFormCivilSunqianEvent = "event:/sunqian_universe/sfx/关帝形态-文关羽孙乾";
 	public const string GuanDiFormMartialZhouCangEvent = "event:/sunqian_universe/sfx/关帝形态-武关羽周仓";
 	public const string HuaguMianzhangEvent = "event:/sunqian_universe/sfx/化骨绵掌";
@@ -114,6 +115,7 @@ internal static class SquSfx
 	public const string FenghuangRebirthLubuEvent = "event:/sunqian_universe/sfx/凤凰涅槃-吕布";
 	public const string FenghuangRebirthDiaochanEvent = "event:/sunqian_universe/sfx/凤凰涅槃-貂蝉";
 	public const string ArrowCurtainEvent = "event:/sunqian_universe/sfx/箭幕";
+	public const string CelebrateMourningCaoCaoWeepsEvent = "event:/sunqian_universe/sfx/闻丧贺喜-曹操哭丧";
 	public const string CelebrateMourningCongratulateLordEvent = "event:/sunqian_universe/sfx/闻丧贺喜-给主公道喜";
 	public const string CelebrateMourningGrieveForLordEvent = "event:/sunqian_universe/sfx/闻丧贺喜-为主公悲伤";
 	public const string SelfDecapitationEvent = "event:/sunqian_universe/sfx/自刎归天";
@@ -221,8 +223,8 @@ internal static class SquSfx
 	public const string AllInStakeEverythingEvent = "event:/sunqian_universe/sfx/倾巢而出-就是要全盘压上";
 	public const string ArmInjuryWindmillEvent = "event:/sunqian_universe/sfx/伤臂大风车-大风车";
 	public const string AuditionEvent = "event:/sunqian_universe/sfx/试镜-每一个演好了都足以笑傲江湖";
-	public const string BowangParadoxPlayEvent = "event:/sunqian_universe/sfx/博望悖论-这一波人马根本就不存在";
-	public const string BowangParadoxRemovedEvent = "event:/sunqian_universe/sfx/博望悖论-你这辈子也等不到南面火起";
+	public const string BowangParadoxAdvanceEvent = "event:/sunqian_universe/sfx/博望悖论-这一波人马根本就不存在";
+	public const string BowangParadoxArsonEvent = "event:/sunqian_universe/sfx/博望悖论-你这辈子也等不到南面火起";
 	public const string BuddyHuEvent = "event:/sunqian_universe/sfx/好哥们胡兄-胡兄是哪位";
 	public const string BuddyTangxiaohuEvent = "event:/sunqian_universe/sfx/好哥们唐小虎-主子爷，小的叫人给打了";
 	public const string BuddyLongtaodiEvent = "event:/sunqian_universe/sfx/好兄弟龙套哥-很努力地上班";
