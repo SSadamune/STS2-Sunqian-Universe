@@ -418,7 +418,7 @@ internal static class SquHitVfx
 }
 
 /// <summary>
-/// 一次出牌共享的两段血红弹道节奏。
+/// 一次出牌共享的血红弹道序列，首个追击之后的高弧按次发射。
 /// 第一段低弧在首个 beforeDamage 立即起飞；高弧节点同一时刻入树，但带固定起飞延迟，
 /// 因此第二段伤害可以在第一段飞行结束前就排好队，只等待高弧命中的剩余时间。
 /// Instant/TestMode/没有可视节点时不创建节点也不等待，伤害照常结算。
@@ -431,7 +431,6 @@ internal sealed class BloodArcSequence
 	private readonly Creature _source;
 	private Task? _followUpWait;
 	private bool _firstStarted;
-	private bool _followUpStarted;
 
 	public BloodArcSequence(Creature source)
 	{
@@ -495,18 +494,22 @@ internal sealed class BloodArcSequence
 		await Cmd.Wait(NChickenFootCheeseProjectileVfx.TravelSeconds);
 	}
 
-	// The script and redirected basic strikes share the exact same second attack.
-	internal async Task ExecuteFollowUp(CardPlay play, PlayerChoiceContext context,
-		IReadOnlyCollection<Creature> targets, decimal damage)
+	internal async Task ExecuteFollowUps(CardPlay play, PlayerChoiceContext context,
+		IReadOnlyCollection<Creature> targets, decimal damage, int count)
 	{
-		if (play.Card.CombatState is not { } combat || targets.Count == 0) return;
-		var attack = DamageCmd.Attack(damage)
-			.FromCard(play.Card, play)
-			.TargetingAllOpponents(combat)
-			.TargetingFiltered(targets)
-			.WithFollowUpMotion(play, Gesture.Slam)
-			.BeforeDamage(() => BeforeFollowUp(targets.Where(target => target.IsAlive)));
-		await attack.Execute(context);
+		for (int i = 0; i < count; i++)
+		{
+			if (play.Card.CombatState is not { } combat) return;
+			var living = targets.Where(target => target.IsAlive && target.CombatState == combat).ToList();
+			if (living.Count == 0) return;
+			await DamageCmd.Attack(damage)
+				.FromCard(play.Card, play)
+				.TargetingAllOpponents(combat)
+				.TargetingFiltered(living)
+				.WithFollowUpMotion(play, Gesture.Slam)
+				.BeforeDamage(() => BeforeFollowUp(living))
+				.Execute(context);
+		}
 	}
 
 	/// <summary>
@@ -515,12 +518,6 @@ internal sealed class BloodArcSequence
 	/// </summary>
 	private async Task BeforeFollowUp(IEnumerable<Creature> targets)
 	{
-		if (_followUpStarted)
-		{
-			return;
-		}
-
-		_followUpStarted = true;
 		if (_followUpWait is { } scheduled)
 		{
 			_followUpWait = null;

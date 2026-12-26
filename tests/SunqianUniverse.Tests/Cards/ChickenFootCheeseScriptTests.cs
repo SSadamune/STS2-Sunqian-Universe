@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Models;
@@ -9,6 +11,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using Squ.Cards;
 using Squ.Combat;
 using Squ.Powers;
+using Squ.Script;
 using STS2RitsuLib.Models.Capabilities;
 using TestTheSpire;
 using Xunit;
@@ -47,8 +50,6 @@ public sealed class ChickenFootCheeseScriptTests : SunqianCombatTestSuite
         card.DynamicVars.Damage.UpdateCardPreview(card, CardPreviewMode.Normal, first, true);
         card.DynamicVars[ChickenFootCheeseScript.FollowUpDamageVarName]
             .UpdateCardPreview(card, CardPreviewMode.Normal, first, true);
-        card.DynamicVars[ChickenFootCheeseScript.ScriptFollowUpDamageVarName]
-            .UpdateCardPreview(card, CardPreviewMode.Normal, first, true);
 
         Assert.Equal(8, card.DynamicVars.Damage.PreviewValue);
         Assert.Equal(5, card.DynamicVars[ChickenFootCheeseScript.FollowUpDamageVarName].PreviewValue);
@@ -61,43 +62,65 @@ public sealed class ChickenFootCheeseScriptTests : SunqianCombatTestSuite
             + (ChickenFootCheeseScript.BaseFollowUpDamage + 2);
         Assert.Equal(firstHpBefore - expectedDamage, first.CurrentHp);
         Assert.Equal(secondHpBefore - expectedDamage, second.CurrentHp);
-        Assert.Equal(
-            ScriptChickenFootCheesePower.BaseFollowUpDamage,
-            Assert.IsType<ScriptChickenFootCheesePower>(
-                Player.Creature.GetPower<ScriptChickenFootCheesePower>()).FollowUpDamage);
+        Assert.Equal(1, Player.Creature.GetPower<ScriptChickenFootCheesePower>()!.FollowUpCount);
     }
 
     [Fact]
-    public async Task Upgraded_card_deals_six_then_nine_and_stores_nine_in_script()
+    public void Upgrade_preview_highlights_the_follow_up_count_once()
     {
-        var first = EnemyAt(0);
-        var second = EnemyAt(1);
-        int firstHpBefore = first.CurrentHp;
-        int secondHpBefore = second.CurrentHp;
-        var card = Upgrade(await AddToHand<ChickenFootCheeseScript>());
+        var card = Combat.CreateCard<ChickenFootCheeseScript>(Player);
+        card.UpgradePreviewType = CardUpgradePreviewType.Deck;
+        card.UpgradeInternal();
+        Assert.Contains("再造成3点伤害[green]2次[/green]", card.GetDescriptionForUpgradePreview());
+    }
 
-        Assert.Equal(
-            ChickenFootCheeseScript.UpgradedFollowUpDamage,
-            card.DynamicVars[ChickenFootCheeseScript.FollowUpDamageVarName].BaseValue);
-        Assert.Equal(
-            ChickenFootCheeseScript.UpgradedFollowUpDamage,
-            card.DynamicVars[ChickenFootCheeseScript.ScriptFollowUpDamageVarName].BaseValue);
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task Upgraded_card_hits_each_enemy_for_six_then_three_twice(int vigor)
+    {
+        if (vigor > 0) await ApplyPower<VigorPower>(Player.Creature, vigor);
+        var card = Upgrade(await AddToHand<ChickenFootCheeseScript>());
         var strikePreview = Upgrade(Combat.CreateCard<ChickenFootCheeseScriptStrikePreview>(Player));
-        Assert.Equal(ChickenFootCheeseScript.BaseDamage, strikePreview.DynamicVars.Damage.BaseValue);
-        Assert.Equal(
-            ChickenFootCheeseScript.UpgradedFollowUpDamage,
-            strikePreview.DynamicVars[ChickenFootCheeseScriptStrikePreview.FollowUpDamageVarName].BaseValue);
+        foreach (CardModel preview in new CardModel[] { card, strikePreview })
+        {
+            Assert.Equal(3, preview.DynamicVars[ChickenFootCheeseScript.FollowUpDamageVarName].BaseValue);
+            Assert.Equal(2, preview.DynamicVars[ChickenFootCheeseScript.FollowUpCountVarName].BaseValue);
+            Assert.Contains("再造成3点伤害2次", preview.GetDescriptionForPile(PileType.Deck));
+        }
 
         await PlayAndActivateScript(card);
 
-        const int expectedDamage = ChickenFootCheeseScript.BaseDamage
-            + ChickenFootCheeseScript.UpgradedFollowUpDamage;
-        Assert.Equal(firstHpBefore - expectedDamage, first.CurrentHp);
-        Assert.Equal(secondHpBefore - expectedDamage, second.CurrentHp);
-        Assert.Equal(
-            ScriptChickenFootCheesePower.UpgradedFollowUpDamage,
-            Assert.IsType<ScriptChickenFootCheesePower>(
-                Player.Creature.GetPower<ScriptChickenFootCheesePower>()).FollowUpDamage);
+        AssertHits(6 + vigor, 3 + vigor, 3 + vigor);
+        var power = Assert.IsType<ScriptChickenFootCheesePower>(Player.Creature.GetPower<ScriptChickenFootCheesePower>());
+        Assert.Equal(2, power.FollowUpCount);
+        Assert.Contains("追加2次3点伤害", power.SmartDescription.GetFormattedText());
+    }
+
+    [Fact]
+    public async Task Replaying_base_card_keeps_upgraded_script_but_only_hits_twice_itself()
+    {
+        await PlayAndActivateScript(Upgrade(await AddToHand<ChickenFootCheeseScript>()));
+        var strike = await AddToHand<StrikeLongtao>();
+        await PlayAndActivateScript(await AddToHand<ChickenFootCheeseScript>());
+
+        var record = Assert.Single(ScriptSystem.ScriptCollectionPile.GetPile(Player).Cards
+            .OfType<ChickenFootCheeseScriptRecord>());
+        Assert.True(record.IsUpgraded);
+        Assert.Contains("追加2次3点伤害", record.GetDescriptionForPile(PileType.Deck));
+        Assert.Equal(2, Player.Creature.GetPower<ScriptChickenFootCheesePower>()!.FollowUpCount);
+        Assert.Equal("对随机两名敌人先造成6点伤害，再造成3点伤害2次。", strike.GetDescriptionForPile(PileType.Hand));
+        await Play(strike);
+
+        AssertHits(6, 3, 3, 6, 3, 6, 3, 3);
+    }
+
+    private void AssertHits(params int[] expected)
+    {
+        foreach (var enemy in new[] { EnemyAt(0), EnemyAt(1) })
+            Assert.Equal(expected, CombatManager.Instance.History.Entries.OfType<DamageReceivedEntry>()
+                .Where(entry => entry.Receiver == enemy)
+                .Select(entry => entry.Result.UnblockedDamage));
     }
 
     [Fact]
@@ -164,7 +187,7 @@ public sealed class ChickenFootCheeseScriptTests : SunqianCombatTestSuite
     }
 
     [Fact]
-    public async Task Upgraded_script_grants_nine_follow_up_regardless_of_strike_upgrade()
+    public async Task Upgraded_script_grants_two_follow_ups_regardless_of_strike_upgrade()
     {
         await PlayAndActivateScript(Upgrade(await AddToHand<ChickenFootCheeseScript>()));
         var normalStrike = await AddToHand<StrikeIronclad>();
@@ -179,25 +202,19 @@ public sealed class ChickenFootCheeseScriptTests : SunqianCombatTestSuite
         upgradedCapability.DynamicVars[ChickenFootCheeseStrikeCapability.FollowUpDamageVarName]
             .UpdateCardPreview(upgradedStrike, CardPreviewMode.Normal, EnemyAt(0), true);
         Assert.Equal(
-            ScriptChickenFootCheesePower.UpgradedFollowUpDamage,
+            3,
             normalCapability.DynamicVars[ChickenFootCheeseStrikeCapability.FollowUpDamageVarName].PreviewValue);
         Assert.Equal(
-            ScriptChickenFootCheesePower.UpgradedFollowUpDamage,
+            3,
             upgradedCapability.DynamicVars[ChickenFootCheeseStrikeCapability.FollowUpDamageVarName].PreviewValue);
-        Assert.Contains("9", normalStrike.GetDescriptionForPile(PileType.Hand));
+        Assert.Contains("再造成3点伤害2次", normalStrike.GetDescriptionForPile(PileType.Hand));
+        Assert.Contains("再造成3点伤害2次", upgradedStrike.GetDescriptionForPile(PileType.Hand));
 
         await ApplyPower<VigorPower>(Player.Creature, 2);
-        var first = EnemyAt(0);
-        var second = EnemyAt(1);
-        int firstHpBefore = first.CurrentHp;
-        int secondHpBefore = second.CurrentHp;
         await Play(upgradedStrike);
-
-        const int expectedDamage = (9 + 2)
-            + (ScriptChickenFootCheesePower.UpgradedFollowUpDamage + 2);
-        Assert.Equal(firstHpBefore - expectedDamage, first.CurrentHp);
-        Assert.Equal(secondHpBefore - expectedDamage, second.CurrentHp);
+        AssertHits(6, 3, 3, 11, 5, 5);
     }
+
     [Theory]
     [InlineData(PileType.Hand)]
     [InlineData(PileType.Play)]
@@ -220,9 +237,9 @@ public sealed class ChickenFootCheeseScriptTests : SunqianCombatTestSuite
             damage.UpdateCardPreview(strike, CardPreviewMode.Normal, EnemyAt(0), globalHooks);
             string text = strike.GetDescriptionForPile(pile);
             bool onTable = pile is PileType.Hand or PileType.Play;
-            Assert.Equal(onTable ? (globalHooks ? 11 : 9) : 3, damage.PreviewValue);
+            Assert.Equal(onTable && globalHooks ? 5 : 3, damage.PreviewValue);
             Assert.Equal(3, damage.BaseValue);
-            Assert.Equal(onTable, text.Contains("再造成"));
+            Assert.Equal(onTable, text.Contains("点伤害2次"));
             Assert.Equal(before, Serialize(strike));
             Assert.Equal(capabilityState, capability.SaveState()?.ToJsonString());
         }

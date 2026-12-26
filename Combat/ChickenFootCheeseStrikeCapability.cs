@@ -29,8 +29,16 @@ public sealed class ChickenFootCheeseStrikeCapability : CardCapability, ICardDes
 		}
 
 		yield return new CardDescriptionFragment(
-			new LocString("cards", "SUNQIAN_UNIVERSE_CHICKEN_FOOT_CHEESE_STRIKE.descriptionFragment"),
+			CreateDescription(context.Card),
 			CardDescriptionFragmentPlacement.AfterBase);
+	}
+
+	internal static LocString CreateDescription(CardModel card)
+	{
+		var description = new LocString("cards", "SUNQIAN_UNIVERSE_CHICKEN_FOOT_CHEESE_STRIKE.descriptionFragment");
+		var power = card.Owner.Creature.GetPower<ScriptChickenFootCheesePower>();
+		description.Add("DoubleFollowUp", power?.FollowUpCount == ScriptChickenFootCheesePower.UpgradedFollowUpCount);
+		return description;
 	}
 
 	private sealed class ScriptFollowUpDamageVar()
@@ -48,13 +56,7 @@ public sealed class ChickenFootCheeseStrikeCapability : CardCapability, ICardDes
 				return;
 			}
 
-			decimal followUp = card.Owner.Creature.GetPower<ScriptChickenFootCheesePower>()!.FollowUpDamage;
-			// Capability BaseValue is saved and checksummed. Local UI previews must
-			// only copy display fields, including the baseline for damage highlighting.
-			var preview = new DamageVar(Name, followUp, Props);
-			preview.UpdateCardPreview(card, previewMode, target, runGlobalHooks);
-			EnchantedValue = preview.EnchantedValue;
-			PreviewValue = preview.PreviewValue;
+			base.UpdateCardPreview(card, previewMode, target, runGlobalHooks);
 		}
 	}
 }
