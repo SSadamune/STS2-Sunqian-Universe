@@ -3,9 +3,7 @@ using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
-using MegaCrit.Sts2.Core.ValueProps;
 using Squ.Combat;
 using Squ.Powers;
 using STS2RitsuLib.Interop.AutoRegistration;
@@ -19,14 +17,7 @@ namespace Squ.Cards;
 [RegisterCard(typeof(TokenCardPool), StableEntryStem = "chicken_foot_cheese_script_strike_preview")]
 public sealed class ChickenFootCheeseScriptStrikePreview : ModCardTemplate, IRandomEnemyTargetCount
 {
-	public const int BaseDamage = 6;
-	public const string FollowUpDamageVarName = "FollowUpDamage";
-
-	protected override IEnumerable<DynamicVar> CanonicalVars =>
-	[
-		new DamageVar(BaseDamage, ValueProp.Move),
-		new DamageVar(FollowUpDamageVarName, ScriptChickenFootCheesePower.BaseFollowUpDamage, ValueProp.Move),
-	];
+	protected override IEnumerable<DynamicVar> CanonicalVars => ChickenFootCheeseScript.CreateAttackVars();
 
 	protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
 
@@ -42,32 +33,9 @@ public sealed class ChickenFootCheeseScriptStrikePreview : ModCardTemplate, IRan
 
 	public int GetRandomEnemyTargetCount() => ScriptChickenFootCheesePower.RedirectRandomEnemyCount;
 
-	protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-	{
-		List<MegaCrit.Sts2.Core.Entities.Creatures.Creature> targets =
-			SquRandomEnemyTargeting.SelectRandomEnemies(
-				this,
-				GetRandomEnemyTargetCount(),
-				cardPlay.Target);
-		SquVigorSnapshot.AttackSequence damageSequence =
-			SquVigorSnapshot.BeginAttackSequence(Owner.Creature, this);
-		BloodArcSequence bloodArcs = SquHitVfx.CreateBloodArcSequence(Owner.Creature);
-		await SquRandomEnemyTargeting.ExecuteDamageAgainstTargets(
-			this,
-			choiceContext,
-			targets,
-			damageSequence.ResolveNextAttackDamage(),
-			hitFx: null,
-			cardPlay: cardPlay,
-			beforeHit: bloodArcs.BeforeFirst);
-		await bloodArcs.ExecuteFollowUp(cardPlay, choiceContext, targets,
-			damageSequence.ResolveNextAttackDamage(DynamicVars[FollowUpDamageVarName].BaseValue));
-	}
+	protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
+		ChickenFootCheeseScript.ExecuteAttack(choiceContext, cardPlay);
 
-	protected override void OnUpgrade()
-	{
-		DynamicVars[FollowUpDamageVarName].UpgradeValueBy(
-			ScriptChickenFootCheesePower.UpgradedFollowUpDamage
-			- ScriptChickenFootCheesePower.BaseFollowUpDamage);
-	}
+	protected override void OnUpgrade() =>
+		ChickenFootCheeseScript.UpgradeFollowUpCount(this);
 }

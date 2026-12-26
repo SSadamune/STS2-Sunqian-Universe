@@ -15,14 +15,14 @@ namespace Squ.Powers;
 
 /// <summary>
 /// 「剧本：鸡脚芝士」：剧本存续期间，基础 <see cref="CardTag.Strike"/> 牌改为随机两名敌人目标，
-/// 并追加 3 点伤害；强化剧本改为追加 9 点伤害。
+/// 每次追加 3 点伤害，普通剧本追加一次，升级后追加两次。
 /// </summary>
 [RegisterPower]
 public sealed class ScriptChickenFootCheesePower : ScriptPowerTemplate
 {
 	private sealed class Data
 	{
-		public int FollowUpDamage = BaseFollowUpDamage;
+		public int FollowUpCount = BaseFollowUpCount;
 	}
 
 	public override PowerAssetProfile AssetProfile => new(
@@ -31,12 +31,13 @@ public sealed class ScriptChickenFootCheesePower : ScriptPowerTemplate
 
 	public const int RedirectRandomEnemyCount = 2;
 	public const int BaseFollowUpDamage = 3;
-	public const int UpgradedFollowUpDamage = 9;
+	public const int BaseFollowUpCount = 1;
+	public const int UpgradedFollowUpCount = 2;
 
-	public int FollowUpDamage => GetInternalData<Data>().FollowUpDamage;
+	public int FollowUpCount => GetInternalData<Data>().FollowUpCount;
 
 	protected override string SmartDescriptionLocKey =>
-		FollowUpDamage >= UpgradedFollowUpDamage
+		FollowUpCount == UpgradedFollowUpCount
 			? base.Id.Entry + ".smartDescriptionUpgraded"
 			: base.SmartDescriptionLocKey;
 
@@ -69,10 +70,9 @@ public sealed class ScriptChickenFootCheesePower : ScriptPowerTemplate
 
 	protected override Task OnScriptApplied(Creature? applier, CardModel? cardSource)
 	{
-		int damage = cardSource is { IsUpgraded: true }
-			? UpgradedFollowUpDamage
-			: BaseFollowUpDamage;
-		GetInternalData<Data>().FollowUpDamage = damage;
+		GetInternalData<Data>().FollowUpCount = cardSource is { IsUpgraded: true }
+			? UpgradedFollowUpCount
+			: BaseFollowUpCount;
 		SquStrikeRedirectPatches.EnsureApplied();
 		if (Owner.Player is { } player)
 		{

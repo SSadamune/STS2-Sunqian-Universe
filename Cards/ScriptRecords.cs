@@ -130,19 +130,16 @@ public sealed class ChickenFootCheeseScriptRecord : ScriptRecordCardTemplate<Scr
 {
 	public override bool CanUpgradeScript => true;
 
-	protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("FollowUpDamage", ScriptChickenFootCheesePower.BaseFollowUpDamage)];
+	protected override IEnumerable<DynamicVar> CanonicalVars =>
+	[
+		new DynamicVar(ChickenFootCheeseScript.FollowUpDamageVarName, ScriptChickenFootCheesePower.BaseFollowUpDamage),
+		new DynamicVar(ChickenFootCheeseScript.FollowUpCountVarName, ScriptChickenFootCheesePower.BaseFollowUpCount),
+	];
 
 	public override CardAssetProfile AssetProfile => new(PortraitPath: "res://images/cards/ChickenFootCheeseScript.png");
 
-	protected override void SyncDisplayVars() =>
-		DynamicVars["FollowUpDamage"].BaseValue = SourceUpgraded
-			? ScriptChickenFootCheesePower.UpgradedFollowUpDamage
-			: ScriptChickenFootCheesePower.BaseFollowUpDamage;
-
 	protected override void OnUpgrade() =>
-		DynamicVars["FollowUpDamage"].UpgradeValueBy(
-			ScriptChickenFootCheesePower.UpgradedFollowUpDamage
-			- ScriptChickenFootCheesePower.BaseFollowUpDamage);
+		ChickenFootCheeseScript.UpgradeFollowUpCount(this);
 
 	protected override IEnumerable<IHoverTip> AdditionalHoverTips =>
 	[
