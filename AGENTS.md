@@ -52,6 +52,10 @@ These rules apply when the user requests delegation to DeepSeek Harness / DSH or
 
 # 孙乾宇宙项目约定
 
+## AI 开发指南
+
+[按任务查阅开发指南](docs/ai/README.md)，涵盖卡牌与剧本、画面与音效、排障与测试、分支与发布。历史案例中的版本、分支和授权仅适用于当时的任务。
+
 ## Steam 创意工坊更新日志
 
 每次更新模组版本时，同步更新工坊工作区 `sunqian-universe/workshop.json` 中的 `changeNote`。以上一版正式发布的内容为基准，概括玩家能感知到的最终变化。
