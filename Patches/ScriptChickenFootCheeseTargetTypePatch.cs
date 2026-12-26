@@ -35,8 +35,6 @@ internal static class ScriptChickenFootCheeseDescriptionPatch
 {
 	private static readonly MethodInfo AddExtraArgsMethod =
 		AccessTools.Method(typeof(CardModel), "AddExtraArgsToDescription");
-	private const string DescriptionKey =
-		"SUNQIAN_UNIVERSE_CHICKEN_FOOT_CHEESE_STRIKE.descriptionFragment";
 
 	private static MethodBase TargetMethod() =>
 		AccessTools.GetDeclaredMethods(typeof(CardModel)).Single(method =>
@@ -60,7 +58,7 @@ internal static class ScriptChickenFootCheeseDescriptionPatch
 		// nested LocStrings (BodyText), rather than a standalone Damage template.
 		AddExtraArgsMethod.Invoke(__instance, [originalDescription]);
 		string baseDescription = originalDescription.GetFormattedText() ?? string.Empty;
-		LocString redirectedDescription = new("cards", DescriptionKey);
+		LocString redirectedDescription = ChickenFootCheeseStrikeCapability.CreateDescription(__instance);
 		string replacement = Format(
 			redirectedDescription,
 			__instance.DynamicVars.Values.Concat(capability.DynamicVars.Values));

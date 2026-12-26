@@ -89,7 +89,7 @@ public sealed class PortalTests : SunqianCombatTestSuite
         if (cheese)
         {
             var power = Assert.IsType<ScriptChickenFootCheesePower>(active);
-            Assert.Equal(upgraded ? 9 : 3, power.FollowUpDamage);
+            Assert.Equal(upgraded ? 2 : 1, power.FollowUpCount);
             Assert.Single(records.OfType<ChickenFootCheeseScriptRecord>());
         }
         else

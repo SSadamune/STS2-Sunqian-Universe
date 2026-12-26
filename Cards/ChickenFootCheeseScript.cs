@@ -1,11 +1,9 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models.CardPools;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Squ;
 using Squ.Audio;
@@ -24,16 +22,17 @@ public sealed class ChickenFootCheeseScript : ScriptCardTemplate<ChickenFootChee
 {
 	public const int BaseDamage = 6;
 	public const int BaseFollowUpDamage = ScriptChickenFootCheesePower.BaseFollowUpDamage;
-	public const int UpgradedFollowUpDamage = ScriptChickenFootCheesePower.UpgradedFollowUpDamage;
-	public const int RandomEnemyTargetCount = 2;
+	public const int RandomEnemyTargetCount = ScriptChickenFootCheesePower.RedirectRandomEnemyCount;
 	public const string FollowUpDamageVarName = "FollowUpDamage";
-	public const string ScriptFollowUpDamageVarName = "ScriptFollowUpDamage";
+	public const string FollowUpCountVarName = "FollowUpCount";
 
-	protected override IEnumerable<DynamicVar> CanonicalVars =>
+	protected override IEnumerable<DynamicVar> CanonicalVars => CreateAttackVars();
+
+	internal static IEnumerable<DynamicVar> CreateAttackVars() =>
 	[
 		new DamageVar(BaseDamage, ValueProp.Move),
 		new DamageVar(FollowUpDamageVarName, BaseFollowUpDamage, ValueProp.Move),
-		new DynamicVar(ScriptFollowUpDamageVarName, BaseFollowUpDamage),
+		new DynamicVar(FollowUpCountVarName, ScriptChickenFootCheesePower.BaseFollowUpCount),
 	];
 
 	public override IEnumerable<CardKeyword> CanonicalKeywords =>
@@ -57,33 +56,33 @@ public sealed class ChickenFootCheeseScript : ScriptCardTemplate<ChickenFootChee
 	protected override async Task PlayScriptAsync(PlayerChoiceContext choiceContext, CardPlay cardPlay)
 	{
 		SquSfx.Play(SquSfx.ChickenFootCheeseScriptChenGongEvent);
-		List<MegaCrit.Sts2.Core.Entities.Creatures.Creature> targets =
-			SquRandomEnemyTargeting.SelectRandomEnemies(
-				this,
-				RandomEnemyTargetCount,
-				cardPlay.Target);
-		SquVigorSnapshot.AttackSequence damageSequence =
-			SquVigorSnapshot.BeginAttackSequence(Owner.Creature, this);
-		BloodArcSequence bloodArcs = SquHitVfx.CreateBloodArcSequence(Owner.Creature);
+		await ExecuteAttack(choiceContext, cardPlay);
+		await UnlockScriptAsync(choiceContext);
+	}
+
+	internal static async Task ExecuteAttack(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+	{
+		CardModel card = cardPlay.Card;
+		var targets = SquRandomEnemyTargeting.SelectRandomEnemies(card, RandomEnemyTargetCount, cardPlay.Target);
+		var damageSequence = SquVigorSnapshot.BeginAttackSequence(card.Owner.Creature, card);
+		var bloodArcs = SquHitVfx.CreateBloodArcSequence(card.Owner.Creature);
 		await SquRandomEnemyTargeting.ExecuteDamageAgainstTargets(
-			this,
+			card,
 			choiceContext,
 			targets,
 			damageSequence.ResolveNextAttackDamage(),
 			hitFx: null,
 			cardPlay: cardPlay,
 			beforeHit: bloodArcs.BeforeFirst);
-		await bloodArcs.ExecuteFollowUp(cardPlay, choiceContext, targets,
-			damageSequence.ResolveNextAttackDamage(DynamicVars[FollowUpDamageVarName].BaseValue));
-
-		await UnlockScriptAsync(choiceContext);
+		await bloodArcs.ExecuteFollowUps(cardPlay, choiceContext, targets,
+			damageSequence.ResolveNextAttackDamage(card.DynamicVars[FollowUpDamageVarName].BaseValue),
+			card.DynamicVars[FollowUpCountVarName].IntValue);
 	}
 
-	protected override void OnUpgrade()
-	{
-		int increase = UpgradedFollowUpDamage - BaseFollowUpDamage;
-		DynamicVars[FollowUpDamageVarName].UpgradeValueBy(increase);
-		DynamicVars[ScriptFollowUpDamageVarName].UpgradeValueBy(increase);
-	}
+	protected override void OnUpgrade() =>
+		UpgradeFollowUpCount(this);
 
+	internal static void UpgradeFollowUpCount(CardModel card) =>
+		card.DynamicVars[FollowUpCountVarName].UpgradeValueBy(
+			ScriptChickenFootCheesePower.UpgradedFollowUpCount - ScriptChickenFootCheesePower.BaseFollowUpCount);
 }

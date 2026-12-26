@@ -35,7 +35,7 @@ public static class SquBasicStrikeRedirect
 
 		public required List<Creature> Targets { get; init; }
 
-		public required int FollowUpDamage { get; init; }
+		public required int FollowUpCount { get; init; }
 
 		public required int VigorSnapshot { get; init; }
 
@@ -81,8 +81,7 @@ public static class SquBasicStrikeRedirect
 			OriginalTarget = cardPlay.Target,
 			Dealer = dealer,
 			Targets = targets,
-			FollowUpDamage = power?.FollowUpDamage
-				?? ScriptChickenFootCheesePower.BaseFollowUpDamage,
+			FollowUpCount = power?.FollowUpCount ?? ScriptChickenFootCheesePower.BaseFollowUpCount,
 			VigorSnapshot = SquVigorSnapshot.GetEffectiveAmount(dealer, card),
 			ProjectileSequence = SquHitVfx.CreateBloodArcSequence(dealer),
 		};
@@ -165,8 +164,9 @@ public static class SquBasicStrikeRedirect
 			decimal carriedVigor = scope.SawPoweredAttack
 				? System.Math.Max(0, scope.VigorSnapshot - currentVigor)
 				: 0m;
-			await scope.ProjectileSequence.ExecuteFollowUp(
-				scope.CardPlay, choiceContext, scope.Targets, scope.FollowUpDamage + carriedVigor);
+			await scope.ProjectileSequence.ExecuteFollowUps(
+				scope.CardPlay, choiceContext, scope.Targets,
+				ScriptChickenFootCheesePower.BaseFollowUpDamage + carriedVigor, scope.FollowUpCount);
 		}
 		finally
 		{
